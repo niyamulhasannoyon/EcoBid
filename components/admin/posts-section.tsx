@@ -179,35 +179,34 @@ export function PostsSection({
       </Card>
 
       {loading ? (
-        <Card className="h-72 animate-pulse p-6" />
+        <div className="h-72 rounded-xl bg-ledger-recessed" />
       ) : posts.length === 0 ? (
         <EmptyState
-          variant="ledger"
-          title="No waste posts found"
-          description="Try clearing your filters or search query."
+          title="No posts found"
+          description="Try clearing your filters or search."
         />
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-ledger-border bg-ledger-recessed/70 font-mono text-[10px] uppercase tracking-wider text-ledger-muted">
+              <thead className="border-b border-ledger-border bg-ledger-recessed text-xs font-medium text-ledger-muted">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-semibold">
-                    Listing
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Post
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
-                    Seller & Area
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Seller
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold text-right">
+                  <th scope="col" className="px-4 py-3 text-right font-medium">
                     Weight
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
-                    Bids / Buyer
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Bids
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+                  <th scope="col" className="px-4 py-3 font-medium">
                     Status
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right font-semibold">
+                  <th scope="col" className="px-4 py-3 text-right font-medium">
                     Actions
                   </th>
                 </tr>
@@ -218,16 +217,11 @@ export function PostsSection({
                   return (
                     <tr
                       key={post.id}
-                      className="transition hover:bg-ledger-recessed/40"
+                      className="transition hover:bg-ledger-recessed/50"
                     >
                       <td className="px-4 py-3.5">
-                        <p className="font-bold text-ledger-ink">{post.title}</p>
-                        <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ledger-muted">
-                          <span
-                            aria-hidden="true"
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: meta.swatchColor }}
-                          />
+                        <p className="font-semibold text-ledger-ink">{post.title}</p>
+                        <p className="mt-0.5 text-[11px] text-ledger-muted">
                           {meta.shortLabel} ·{" "}
                           {new Date(post.createdAt).toLocaleDateString("en-BD")}
                         </p>

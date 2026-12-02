@@ -21,9 +21,7 @@ export function CreatePostScreen() {
 
   return (
     <MobileAppShell<HouseholdNavTab>
-      title="New Waste Post"
-      subtitle="List recyclables for local ৳/kg bids"
-      roleBadge="Seller"
+      title="New post"
       activeTab="post"
       onTabChange={handleTabChange}
       tabs={[

@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     const errorUrl =
       platform === "android"
         ? `${ANDROID_APP_CALLBACK_URL}?error=google_not_configured`
-        : new URL("/login?error=google_not_configured", origin);
+        : new URL("/login?admin=1&error=google_not_configured", origin);
     return NextResponse.redirect(errorUrl);
   }
 

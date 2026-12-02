@@ -101,35 +101,34 @@ export function UsersSection({ refreshKey }: { refreshKey: number }) {
       </Card>
 
       {loading ? (
-        <Card className="h-72 animate-pulse p-6" />
+        <div className="h-72 rounded-xl bg-ledger-recessed" />
       ) : users.length === 0 ? (
         <EmptyState
-          variant="ledger"
           title="No users found"
-          description="Try adjusting your role filter or search query."
+          description="Try a different filter or search."
         />
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-ledger-border bg-ledger-recessed/70 font-mono text-[10px] uppercase tracking-wider text-ledger-muted">
+              <thead className="border-b border-ledger-border bg-ledger-recessed text-xs font-medium text-ledger-muted">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+                  <th scope="col" className="px-4 py-3 font-medium">
                     User
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
-                    Contact & Area
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Contact
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+                  <th scope="col" className="px-4 py-3 font-medium">
                     Role
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+                  <th scope="col" className="px-4 py-3 font-medium">
                     Activity
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+                  <th scope="col" className="px-4 py-3 font-medium">
                     Rating
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right font-semibold">
+                  <th scope="col" className="px-4 py-3 text-right font-medium">
                     Joined
                   </th>
                 </tr>

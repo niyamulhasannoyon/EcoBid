@@ -35,13 +35,13 @@ type RegistrationRole = "HOUSEHOLD" | "RECYCLER";
 const roles: { value: RegistrationRole; title: string; subtitle: string }[] = [
   {
     value: "HOUSEHOLD",
-    title: "Household Seller",
-    subtitle: "Sell recyclables",
+    title: "Household",
+    subtitle: "Sell waste",
   },
   {
     value: "RECYCLER",
-    title: "Recycler Buyer",
-    subtitle: "Bid & collect",
+    title: "Recycler",
+    subtitle: "Buy & collect",
   },
 ];
 
@@ -256,24 +256,19 @@ export function RegisterForm({
 
   return (
     <section>
-      <header className="mb-5">
-        <h1 className="text-[26px] font-bold leading-tight tracking-[-0.03em] text-ledger-ink">
-          Create your account
-        </h1>
-        <p className="mt-1.5 text-sm text-ledger-secondary">
-          Join EcoBid to sell sorted scrap or bid on local pickups.
-        </p>
-      </header>
+      <h1 className="mb-6 text-[26px] font-bold leading-tight tracking-[-0.03em] text-ledger-ink">
+        Create account
+      </h1>
 
       <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4" noValidate>
         <fieldset>
           <legend className="mb-1.5 text-xs font-semibold text-ledger-secondary">
-            I want to
+            Account type
           </legend>
           <div
             role="radiogroup"
             aria-label="Account role"
-            className="rounded-xl border border-ledger-border bg-ledger-recessed p-1"
+            className="rounded-xl bg-ledger-recessed p-1"
           >
             <div className="relative grid grid-cols-2">
               <span
@@ -283,7 +278,7 @@ export function RegisterForm({
                     role === "RECYCLER" ? "translateX(100%)" : "translateX(0%)",
                   transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
                 }}
-                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-lg bg-ledger-surface shadow-ledger ring-1 ring-ledger-forest transition-transform duration-200"
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-lg border border-ledger-border bg-ledger-surface transition-transform duration-200"
               />
               {roles.map(({ value, title, subtitle }) => {
                 const selected = role === value;
@@ -384,27 +379,18 @@ export function RegisterForm({
             className="w-full justify-center"
           >
             {gpsBusy ? (
-              <span className="relative inline-flex items-center justify-center">
-                <span
-                  aria-hidden="true"
-                  className="eco-dot-pulse absolute -inset-1 rounded-full bg-ledger-forest/20"
-                />
-                <LoaderCircle size={15} className="relative animate-spin text-ledger-forest" />
-              </span>
+              <LoaderCircle size={15} className="animate-spin text-ledger-forest" />
             ) : (
-              <LocateFixed size={15} className="text-ledger-forest" />
+              <LocateFixed size={15} className="text-ledger-secondary" />
             )}
             {gpsBusy
               ? "Reading GPS..."
               : typeof lat === "number" && typeof lng === "number"
-                ? "Update current GPS"
-                : "Use current GPS (optional)"}
+                ? "Update GPS"
+                : "Use GPS (optional)"}
           </Button>
           {gpsNotice ? (
-            <p
-              key={gpsNotice}
-              className="eco-pop flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-ledger-forest"
-            >
+            <p className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-ledger-forest">
               <Check size={13} /> {gpsNotice}
             </p>
           ) : null}
@@ -459,7 +445,7 @@ export function RegisterForm({
                       }
                       className={`min-h-[44px] rounded-xl border font-mono text-xs tabular-nums transition active:scale-[0.98] ${
                         selected
-                          ? "border-ledger-forest bg-ledger-forest font-semibold text-ledger-forestInk"
+                          ? "border-ledger-ink bg-ledger-ink font-semibold text-ledger-canvas"
                           : "border-ledger-border bg-ledger-recessed text-ledger-secondary hover:text-ledger-ink"
                       }`}
                     >

@@ -32,7 +32,6 @@ export function BrandMark({ size = 32 }: { size?: number }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="18" cy="18" r="2.1" fill="#ECFDF5" />
     </svg>
   );
 }

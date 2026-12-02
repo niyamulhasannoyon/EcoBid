@@ -30,7 +30,7 @@ function redirectWithError(
   const target =
     platform === "android"
       ? `${ANDROID_APP_CALLBACK_URL}?error=${encodeURIComponent(code)}`
-      : new URL(`/login?error=${encodeURIComponent(code)}`, origin);
+      : new URL(`/login?admin=1&error=${encodeURIComponent(code)}`, origin);
 
   const response = NextResponse.redirect(target);
   response.cookies.delete(GOOGLE_OAUTH_STATE_COOKIE);

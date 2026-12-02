@@ -27,8 +27,6 @@ interface MobileAppShellProps<T extends string> {
 
 export function MobileAppShell<T extends string>({
   title,
-  subtitle,
-  roleBadge,
   onRefresh,
   refreshing = false,
   headerRight,
@@ -40,29 +38,15 @@ export function MobileAppShell<T extends string>({
   const visibleTabs = tabs.slice(0, 4);
 
   return (
-    <div className="min-h-[100dvh] bg-ledger-surface md:flex md:items-center md:justify-center md:bg-[#F1F3F2] md:px-4 md:py-6">
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-ledger-surface max-md:rounded-none max-md:border-0 max-md:shadow-none md:h-[min(844px,calc(100dvh-3rem))] md:min-h-0 md:overflow-y-auto md:rounded-[28px] md:border md:border-black/[0.06] md:shadow-[0_20px_60px_-20px_rgba(15,23,42,0.12)]">
-        <header className="sticky top-0 z-30 border-b border-ledger-border bg-ledger-surface/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur-sm">
+    <div className="min-h-[100dvh] bg-ledger-canvas md:flex md:items-center md:justify-center md:bg-ledger-recessed md:px-4 md:py-6">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-ledger-canvas max-md:rounded-none max-md:border-0 md:h-[min(844px,calc(100dvh-3rem))] md:min-h-0 md:overflow-y-auto md:rounded-2xl md:border md:border-ledger-border">
+        <header className="sticky top-0 z-30 border-b border-ledger-border bg-ledger-canvas pt-[env(safe-area-inset-top,0px)]">
           <div className="flex h-14 items-center justify-between gap-2 px-4">
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center">
               {title ? (
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h1 className="truncate text-base font-bold tracking-tight text-ledger-ink">
-                      {title}
-                    </h1>
-                    {roleBadge ? (
-                      <span className="shrink-0 rounded-md border border-ledger-border bg-ledger-recessed px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-ledger-secondary">
-                        {roleBadge}
-                      </span>
-                    ) : null}
-                  </div>
-                  {subtitle ? (
-                    <p className="truncate text-[11px] text-ledger-muted">
-                      {subtitle}
-                    </p>
-                  ) : null}
-                </div>
+                <h1 className="truncate text-[17px] font-bold tracking-tight text-ledger-ink">
+                  {title}
+                </h1>
               ) : (
                 <Brand compact href="#" />
               )}
@@ -76,7 +60,7 @@ export function MobileAppShell<T extends string>({
                   onClick={onRefresh}
                   disabled={refreshing}
                   aria-label="Refresh"
-                  className="flex h-12 w-12 items-center justify-center rounded-xl text-ledger-secondary transition active:scale-[0.98] hover:bg-ledger-recessed hover:text-ledger-ink disabled:opacity-50"
+                  className="flex h-11 w-11 items-center justify-center rounded-xl text-ledger-secondary transition active:scale-[0.98] hover:bg-ledger-recessed hover:text-ledger-ink disabled:opacity-50"
                 >
                   <RefreshCw
                     size={18}
@@ -88,7 +72,7 @@ export function MobileAppShell<T extends string>({
           </div>
         </header>
 
-        <main className="flex-1 px-4 pt-4 pb-5">
+        <main className="flex-1 px-4 pt-5 pb-6">
           <div key={activeTab} className="eco-fade-in">
             {children}
           </div>
@@ -96,7 +80,7 @@ export function MobileAppShell<T extends string>({
 
         <nav
           aria-label="Primary navigation"
-          className="sticky bottom-0 z-30 w-full border-t border-ledger-border bg-ledger-surface/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-sm"
+          className="sticky bottom-0 z-30 w-full border-t border-ledger-border bg-ledger-canvas pb-[env(safe-area-inset-bottom,0px)]"
         >
           <div className="grid h-16 grid-flow-col auto-cols-fr">
             {visibleTabs.map(({ id, label, icon: Icon, badge }) => {
@@ -115,25 +99,21 @@ export function MobileAppShell<T extends string>({
                 >
                   <span
                     aria-hidden="true"
-                    className={`absolute top-0 h-[2.5px] w-8 rounded-full bg-ledger-forest transition-transform duration-200 ease-out ${
+                    className={`absolute top-0 h-[2px] w-7 rounded-full bg-ledger-forest transition-transform duration-150 ease-out ${
                       active ? "scale-x-100" : "scale-x-0"
                     }`}
                   />
-                  <span
-                    className={`relative transition-transform duration-150 ${
-                      active ? "scale-105" : "scale-100"
-                    }`}
-                  >
-                    <Icon size={20} strokeWidth={active ? 2.25 : 1.75} />
+                  <span className="relative">
+                    <Icon size={20} strokeWidth={active ? 2.2 : 1.75} />
                     {typeof badge === "number" && badge > 0 ? (
-                      <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-ochre px-1 font-mono text-[10px] font-bold tabular-nums text-[#FAF9F6]">
+                      <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-ink px-1 font-mono text-[10px] font-bold tabular-nums text-ledger-canvas">
                         {badge > 9 ? "9+" : badge}
                       </span>
                     ) : null}
                   </span>
                   <span
                     className={`text-[11px] leading-none ${
-                      active ? "font-bold" : "font-medium"
+                      active ? "font-semibold" : "font-medium"
                     }`}
                   >
                     {label}

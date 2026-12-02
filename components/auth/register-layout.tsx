@@ -26,8 +26,8 @@ export function RegisterLayout({
   }, [loading, user, router]);
 
   return (
-    <div className="min-h-[100dvh] bg-ledger-surface md:flex md:items-center md:justify-center md:bg-[#F1F3F2] md:px-4 md:py-6">
-      <main className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-ledger-surface px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] max-md:rounded-none max-md:border-0 max-md:shadow-none md:max-h-[calc(100dvh-3rem)] md:min-h-0 md:overflow-y-auto md:rounded-[28px] md:border md:border-black/[0.06] md:p-6 md:shadow-[0_20px_60px_-20px_rgba(15,23,42,0.12)]">
+    <div className="min-h-[100dvh] bg-ledger-canvas md:flex md:items-center md:justify-center md:bg-ledger-recessed md:px-4 md:py-6">
+      <main className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-ledger-canvas px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] max-md:rounded-none max-md:border-0 md:max-h-[calc(100dvh-3rem)] md:min-h-0 md:overflow-y-auto md:rounded-2xl md:border md:border-ledger-border md:p-6">
         <header className="flex shrink-0 items-center justify-between">
           <Link
             href="/"

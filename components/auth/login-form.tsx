@@ -42,7 +42,11 @@ const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
     "Unable to read your Google profile. Please try again.",
 };
 
-export function LoginForm() {
+export function LoginForm({
+  showAdminAccess = false,
+}: {
+  showAdminAccess?: boolean;
+}) {
   const router = useRouter();
   const { user, loading, setSession } = useAuth();
   const { showToast } = useToast();
@@ -146,18 +150,13 @@ export function LoginForm() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-[26px] font-bold leading-tight tracking-[-0.03em] text-ledger-ink">
-          Welcome back
-        </h1>
-        <p className="mt-1.5 text-sm text-ledger-secondary">
-          Sign in with your phone number or email.
-        </p>
-      </div>
+      <h1 className="mb-6 text-[26px] font-bold leading-tight tracking-[-0.03em] text-ledger-ink">
+        Sign in
+      </h1>
 
       <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4" noValidate>
         <Field
-          label="Phone number or email"
+          label="Phone or email"
           placeholder="01XXXXXXXXX or name@example.com"
           autoComplete="username"
           autoCorrect="off"
@@ -232,67 +231,69 @@ export function LoginForm() {
         </Button>
       </form>
 
-      <div className="mt-5">
-        <div className="relative flex items-center py-2">
-          <div className="flex-grow border-t border-ledger-border" />
-          <span className="mx-3 shrink-0 font-mono text-[10px] font-semibold uppercase tracking-wider text-ledger-muted">
-            Admin Panel Access
-          </span>
-          <div className="flex-grow border-t border-ledger-border" />
-        </div>
+      {showAdminAccess ? (
+        <div className="mt-6">
+          <div className="relative flex items-center py-2">
+            <div className="flex-grow border-t border-ledger-border" />
+            <span className="mx-3 shrink-0 text-xs text-ledger-muted">
+              Admin
+            </span>
+            <div className="flex-grow border-t border-ledger-border" />
+          </div>
 
-        <a
-          href="/api/auth/google/admin"
-          onClick={(e) => {
-            setGoogleRedirecting(true);
-            if (isNativePlatform() && typeof window !== "undefined") {
-              e.preventDefault();
-              const base =
-                process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, "") ||
-                window.location.origin;
-              window.open(
-                `${base}/api/auth/google/admin?platform=android`,
-                "_system",
-              );
-              setTimeout(() => setGoogleRedirecting(false), 1500);
-            }
-          }}
-          className="mt-2 inline-flex h-[48px] w-full items-center justify-center gap-2.5 rounded-xl border border-ledger-border bg-ledger-surface px-4 text-sm font-semibold text-ledger-ink shadow-ledger transition hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ledger-forest"
-        >
-          {googleRedirecting ? (
-            <LoaderCircle size={17} className="animate-spin" />
-          ) : (
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                fill="#4285F4"
-                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-              />
-            </svg>
-          )}
-          <span>
-            {googleRedirecting
-              ? "Redirecting to Google..."
-              : "Sign in with Google (Admin)"}
-          </span>
-        </a>
-      </div>
+          <a
+            href="/api/auth/google/admin"
+            onClick={(e) => {
+              setGoogleRedirecting(true);
+              if (isNativePlatform() && typeof window !== "undefined") {
+                e.preventDefault();
+                const base =
+                  process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, "") ||
+                  window.location.origin;
+                window.open(
+                  `${base}/api/auth/google/admin?platform=android`,
+                  "_system",
+                );
+                setTimeout(() => setGoogleRedirecting(false), 1500);
+              }
+            }}
+            className="mt-2 inline-flex h-[48px] w-full items-center justify-center gap-2.5 rounded-xl border border-ledger-border bg-ledger-surface px-4 text-sm font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ledger-forest"
+          >
+            {googleRedirecting ? (
+              <LoaderCircle size={17} className="animate-spin" />
+            ) : (
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  fill="#4285F4"
+                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                />
+              </svg>
+            )}
+            <span>
+              {googleRedirecting
+                ? "Redirecting to Google..."
+                : "Sign in with Google (Admin)"}
+            </span>
+          </a>
+        </div>
+      ) : null}
 
       <p className="mt-6 text-center text-sm text-ledger-secondary">
         New to EcoBid?{" "}
@@ -307,8 +308,7 @@ export function LoginForm() {
       <BottomSheet
         open={resetOpen}
         onClose={() => setResetOpen(false)}
-        title="Reset Password"
-        subtitle="Request verification with EcoBid support"
+        title="Reset password"
       >
         {resetNotice ? (
           <div className="space-y-4">

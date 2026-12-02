@@ -10,7 +10,6 @@ import {
   Navigation,
   Phone,
   Search,
-  ShieldAlert,
   Star,
   Truck,
   User as UserIcon,
@@ -26,7 +25,6 @@ import {
 } from "@/components/mobile/shared-ui";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, TextareaField } from "@/components/ui/field";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
@@ -476,15 +474,13 @@ export function RecyclerDashboard() {
     <MobileAppShell<RecyclerTab>
       title={
         activeTab === "feed"
-          ? "Nearby Feed"
+          ? "Nearby"
           : activeTab === "bids"
-            ? "My Bids"
+            ? "Bids"
             : activeTab === "pickups"
               ? "Pickups"
               : "Profile"
       }
-      subtitle={`${user?.recyclerProfile?.serviceRadiusKm ?? 10} km radius · ${user?.area ?? "Dhaka"}`}
-      roleBadge={isVerified ? "Verified" : "Recycler"}
       onRefresh={() => void loadData(true)}
       refreshing={refreshing}
       activeTab={activeTab}
@@ -502,43 +498,25 @@ export function RecyclerDashboard() {
       ]}
     >
       {!isVerified ? (
-        <Card
-          className={`mb-4 p-3.5 ${
-            verificationStatus === "REJECTED"
-              ? "border-ledger-crimson/40"
-              : "border-ledger-ochre/40"
-          }`}
-        >
-          <div className="flex items-start gap-2.5">
-            <ShieldAlert
-              size={18}
-              className={`mt-0.5 shrink-0 ${
-                verificationStatus === "REJECTED"
-                  ? "text-ledger-crimson"
-                  : "text-ledger-ochre"
-              }`}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-bold text-ledger-ink">
-                  {verificationStatus === "REJECTED"
-                    ? "NID Verification Rejected"
-                    : "NID Verification Pending"}
-                </h2>
-                <StatusBadge status={verificationStatus} />
-              </div>
-              <p className="mt-1 text-xs leading-relaxed text-ledger-secondary">
-                {verificationStatus === "REJECTED"
-                  ? "Your NID submission could not be approved. Contact EcoBid support."
-                  : "An admin is reviewing your NID details. You can browse posts, and bidding unlocks once approved."}
-              </p>
-            </div>
+        <div className="mb-5 rounded-xl bg-ledger-recessed p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold text-ledger-ink">
+              {verificationStatus === "REJECTED"
+                ? "NID verification rejected"
+                : "NID verification pending"}
+            </h2>
+            <StatusBadge status={verificationStatus} />
           </div>
-        </Card>
+          <p className="mt-1 text-xs leading-relaxed text-ledger-secondary">
+            {verificationStatus === "REJECTED"
+              ? "Your NID could not be approved. Contact support."
+              : "An admin is reviewing your NID. Bidding unlocks once approved."}
+          </p>
+        </div>
       ) : null}
 
       {activeTab === "feed" ? (
-        <div className="space-y-3">
+        <div className="space-y-4">
           <search>
             <div className="relative flex items-center">
               <Search
@@ -550,19 +528,19 @@ export function RecyclerDashboard() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search area or material..."
-                className="min-h-[48px] w-full rounded-xl border border-ledger-border bg-ledger-recessed pl-10 pr-3.5 text-base text-ledger-ink outline-none placeholder:text-ledger-muted focus:border-[1.5px] focus:border-ledger-forest focus:bg-ledger-surface"
+                className="min-h-[46px] w-full rounded-xl border border-ledger-border bg-ledger-recessed pl-10 pr-3.5 text-base text-ledger-ink outline-none placeholder:text-ledger-muted focus:border-[1.5px] focus:border-ledger-forest focus:bg-ledger-surface"
               />
             </div>
           </search>
 
-          <div className="eco-mask-fade-r no-scrollbar flex gap-1.5 overflow-x-auto pb-1 pr-8">
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
             <button
               type="button"
               onClick={() => setCategoryFilter("ALL")}
-              className={`min-h-[42px] shrink-0 rounded-xl border px-3 text-xs font-semibold transition active:scale-[0.98] ${
+              className={`min-h-[38px] shrink-0 rounded-xl border px-3 text-xs font-semibold transition active:scale-[0.98] ${
                 categoryFilter === "ALL"
-                  ? "border-ledger-forest bg-ledger-forest text-ledger-forestInk"
-                  : "border-ledger-border bg-ledger-surface text-ledger-secondary shadow-ledger"
+                  ? "border-ledger-ink bg-ledger-ink text-ledger-canvas"
+                  : "border-ledger-border bg-ledger-surface text-ledger-secondary"
               }`}
             >
               All
@@ -575,30 +553,23 @@ export function RecyclerDashboard() {
                   key={cat}
                   type="button"
                   onClick={() => setCategoryFilter(cat)}
-                  className={`inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition active:scale-[0.98] ${
+                  className={`inline-flex min-h-[38px] shrink-0 items-center rounded-xl border px-3 text-xs font-semibold transition active:scale-[0.98] ${
                     selected
-                      ? "border-ledger-forest bg-ledger-forest text-ledger-forestInk"
-                      : "border-ledger-border bg-ledger-surface text-ledger-secondary shadow-ledger"
+                      ? "border-ledger-ink bg-ledger-ink text-ledger-canvas"
+                      : "border-ledger-border bg-ledger-surface text-ledger-secondary"
                   }`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 rounded-full"
-                    style={{
-                      backgroundColor: selected ? "#FAF9F6" : meta.swatchColor,
-                    }}
-                  />
                   {meta.shortLabel}
                 </button>
               );
             })}
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-ledger-border bg-ledger-recessed/70 p-1">
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-ledger-recessed p-1">
             {(
               [
                 ["nearest", "Nearest"],
-                ["weight", "Highest Weight"],
+                ["weight", "Heaviest"],
                 ["newest", "Newest"],
               ] as const
             ).map(([key, label]) => {
@@ -608,9 +579,9 @@ export function RecyclerDashboard() {
                   key={key}
                   type="button"
                   onClick={() => setSortBy(key)}
-                  className={`min-h-[36px] flex-1 rounded-lg px-2 text-[11px] font-semibold transition ${
+                  className={`min-h-[34px] rounded-lg px-2 text-xs font-semibold transition ${
                     active
-                      ? "bg-ledger-surface text-ledger-ink shadow-ledger"
+                      ? "bg-ledger-surface text-ledger-ink"
                       : "text-ledger-muted hover:text-ledger-ink"
                   }`}
                 >
@@ -621,65 +592,50 @@ export function RecyclerDashboard() {
           </div>
 
           {loading ? (
-            <div className="space-y-3">
+            <div>
               <ListingCardSkeleton />
               <ListingCardSkeleton />
               <ListingCardSkeleton />
             </div>
           ) : sortedFeedPosts.length === 0 ? (
             <EmptyState
-              variant="scale"
-              title="No open listings in your radius"
-              description="Try expanding your service radius in Profile or check back shortly."
+              title="No open posts nearby"
+              description="Expand your service radius in Profile or check back later."
             />
           ) : (
-            <>
-              {sortedFeedPosts.map((post, idx) => {
+            <div className="divide-y divide-ledger-border border-t border-ledger-border">
+              {sortedFeedPosts.map((post) => {
                 const myExistingBid = post.bids.find(
                   (b) => b.recyclerId === user?.id,
                 );
                 const highestBid = post.bids[0];
                 const meta = WASTE_CATEGORY_META[post.category];
                 return (
-                  <Card
-                    key={post.id}
-                    style={
-                      idx < 6
-                        ? { animationDelay: `${idx * 35}ms` }
-                        : undefined
-                    }
-                    className="eco-fade-up p-4"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span
-                            aria-hidden="true"
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: meta.swatchColor }}
-                          />
-                          <span className="text-[11px] font-semibold text-ledger-secondary">
-                            {meta.shortLabel}
-                          </span>
-                          <span className="font-mono text-[11px] font-semibold tabular-nums text-ledger-ochre">
+                  <article key={post.id} className="py-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-xs text-ledger-secondary">
+                          {meta.shortLabel} ·{" "}
+                          <span className="font-mono font-medium tabular-nums text-ledger-ink">
                             {post.estimatedWeightKg} kg
                           </span>
                           {typeof post.distanceKm === "number" ? (
-                            <span className="font-mono text-[11px] tabular-nums text-ledger-muted">
+                            <span className="font-mono tabular-nums text-ledger-muted">
+                              {" "}
                               · {post.distanceKm} km
                             </span>
                           ) : null}
-                        </div>
-                        <h2 className="mt-1 text-sm font-bold text-ledger-ink">
+                        </p>
+                        <h2 className="text-sm font-semibold text-ledger-ink">
                           {post.title}
                         </h2>
                       </div>
                       {highestBid ? (
                         <div className="shrink-0 text-right">
-                          <span className="block text-[10px] font-medium text-ledger-muted">
+                          <span className="block text-[11px] text-ledger-muted">
                             Top bid
                           </span>
-                          <span className="font-mono text-xs font-bold tabular-nums text-ledger-ochre">
+                          <span className="font-mono text-xs font-semibold tabular-nums text-ledger-ink">
                             ৳{highestBid.pricePerKg}/kg
                           </span>
                         </div>
@@ -717,12 +673,12 @@ export function RecyclerDashboard() {
                       </div>
                     ) : null}
 
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-ledger-border pt-3">
+                    <div className="mt-3 flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="flex items-center gap-1 truncate text-xs font-medium text-ledger-ink">
                           <MapPin
                             size={12}
-                            className="shrink-0 text-ledger-forest"
+                            className="shrink-0 text-ledger-secondary"
                           />
                           <span className="truncate">{post.area}</span>
                         </p>
@@ -738,289 +694,270 @@ export function RecyclerDashboard() {
                       >
                         {myExistingBid
                           ? `Update (৳${myExistingBid.pricePerKg})`
-                          : "Place Bid"}
+                          : "Place bid"}
                       </Button>
                     </div>
-                  </Card>
+                  </article>
                 );
               })}
 
               {nextCursor ? (
-                <Button
-                  variant="secondary"
-                  className="w-full"
-                  disabled={loadingMore}
-                  onClick={handleLoadMore}
-                >
-                  {loadingMore ? (
-                    <>
-                      <LoaderCircle size={15} className="animate-spin" /> Loading
-                      more...
-                    </>
-                  ) : (
-                    "Load More Listings"
-                  )}
-                </Button>
+                <div className="pt-4">
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    disabled={loadingMore}
+                    onClick={handleLoadMore}
+                  >
+                    {loadingMore ? (
+                      <>
+                        <LoaderCircle size={15} className="animate-spin" /> Loading...
+                      </>
+                    ) : (
+                      "Load more"
+                    )}
+                  </Button>
+                </div>
               ) : null}
-            </>
+            </div>
           )}
         </div>
       ) : null}
 
       {activeTab === "bids" ? (
-        <div className="space-y-3">
+        <div>
           {loading ? (
-            <div className="space-y-3">
+            <div>
               <ListingCardSkeleton />
               <ListingCardSkeleton />
             </div>
           ) : myBids.length === 0 ? (
             <EmptyState
-              variant="ledger"
-              title="No bids placed yet"
-              description="Browse the Nearby Feed and offer a competitive ৳/kg rate."
+              title="No bids yet"
+              description="Browse Nearby to send per-kg offers."
             />
           ) : (
-            myBids.map((bid) => {
-              const meta = WASTE_CATEGORY_META[bid.post.category];
-              return (
-                <Card key={bid.id} className="p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-ledger-secondary">
-                        <span
-                          aria-hidden="true"
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: meta.swatchColor }}
-                        />
-                        {meta.shortLabel} ·{" "}
-                        <span className="font-mono tabular-nums text-ledger-ink">
-                          {bid.post.estimatedWeightKg} kg
-                        </span>
-                      </span>
-                      <h2 className="mt-0.5 truncate text-sm font-bold text-ledger-ink">
-                        {bid.post.title}
-                      </h2>
-                      <p className="mt-0.5 text-xs text-ledger-secondary">
-                        {bid.post.area} · {bid.post.pickupWindow}
-                      </p>
+            <div className="divide-y divide-ledger-border border-t border-ledger-border">
+              {myBids.map((bid) => {
+                const meta = WASTE_CATEGORY_META[bid.post.category];
+                return (
+                  <article key={bid.id} className="py-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-xs text-ledger-secondary">
+                          {meta.shortLabel} ·{" "}
+                          <span className="font-mono tabular-nums text-ledger-ink">
+                            {bid.post.estimatedWeightKg} kg
+                          </span>
+                        </p>
+                        <h2 className="truncate text-sm font-semibold text-ledger-ink">
+                          {bid.post.title}
+                        </h2>
+                        <p className="text-xs text-ledger-secondary">
+                          {bid.post.area} · {bid.post.pickupWindow}
+                        </p>
+                      </div>
+                      <StatusBadge status={bid.status} />
                     </div>
-                    <StatusBadge status={bid.status} />
-                  </div>
 
-                  <div className="mt-3 flex items-center justify-between border-t border-ledger-border pt-3">
-                    <div>
-                      <p className="font-mono text-sm font-bold tabular-nums text-ledger-forest">
-                        ৳{bid.pricePerKg}/kg
-                      </p>
-                      <p className="font-mono text-[11px] tabular-nums text-ledger-muted">
-                        Est. total ৳{bid.estimatedTotalBdt}
-                      </p>
+                    <div className="mt-3 flex items-center justify-between">
+                      <div>
+                        <p className="font-mono text-sm font-bold tabular-nums text-ledger-ink">
+                          ৳{bid.pricePerKg}/kg
+                        </p>
+                        <p className="font-mono text-[11px] tabular-nums text-ledger-muted">
+                          Est. ৳{bid.estimatedTotalBdt}
+                        </p>
+                      </div>
+                      {bid.status === "PENDING" ? (
+                        <Button
+                          size="small"
+                          variant="danger"
+                          disabled={actionBusyId === bid.id}
+                          onClick={() => handleWithdrawBid(bid.id)}
+                        >
+                          {actionBusyId === bid.id ? (
+                            <LoaderCircle size={14} className="animate-spin" />
+                          ) : null}
+                          Withdraw
+                        </Button>
+                      ) : bid.status === "ACCEPTED" ? (
+                        <Button
+                          size="small"
+                          variant="secondary"
+                          onClick={() => setActiveTab("pickups")}
+                        >
+                          View pickup
+                        </Button>
+                      ) : null}
                     </div>
-                    {bid.status === "PENDING" ? (
-                      <Button
-                        size="small"
-                        variant="danger"
-                        disabled={actionBusyId === bid.id}
-                        onClick={() => handleWithdrawBid(bid.id)}
-                      >
-                        {actionBusyId === bid.id ? (
-                          <LoaderCircle size={14} className="animate-spin" />
-                        ) : null}
-                        Withdraw
-                      </Button>
-                    ) : bid.status === "ACCEPTED" ? (
-                      <Button
-                        size="small"
-                        variant="secondary"
-                        onClick={() => setActiveTab("pickups")}
-                      >
-                        Go to Pickups
-                      </Button>
-                    ) : null}
-                  </div>
-                </Card>
-              );
-            })
+                  </article>
+                );
+              })}
+            </div>
           )}
         </div>
       ) : null}
 
       {activeTab === "pickups" ? (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {pickupSuccessMsg ? (
-            <div className="eco-pop flex items-center gap-2.5 rounded-xl border border-ledger-forest/35 bg-ledger-forest/10 px-3.5 py-3 text-xs font-semibold text-ledger-forest">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                className="h-4 w-4 shrink-0 text-ledger-forest"
-              >
-                <path
-                  d="M5 13l4 4L19 7"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="eco-check-draw"
-                />
-              </svg>
-              <span>{pickupSuccessMsg}</span>
+            <div className="rounded-xl bg-ledger-recessed px-3.5 py-3 text-xs font-semibold text-ledger-forest">
+              {pickupSuccessMsg}
             </div>
           ) : null}
           {loading ? (
-            <div className="space-y-3">
+            <div>
               <ListingCardSkeleton />
               <ListingCardSkeleton />
             </div>
           ) : pickups.length === 0 ? (
             <EmptyState
-              variant="scale"
-              title="No assigned pickups yet"
-              description="Accepted offers will appear here with the household's address and phone."
+              title="No pickups yet"
+              description="Accepted offers appear here with the seller's address and phone."
             />
           ) : (
-            pickups.map((post) => (
-              <Card key={post.id} className="p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <span className="text-[11px] font-semibold text-ledger-forest">
-                      {WASTE_CATEGORY_META[post.category].label}
-                    </span>
-                    <h2 className="mt-0.5 text-sm font-bold text-ledger-ink">
-                      {post.title}
-                    </h2>
+            <div className="divide-y divide-ledger-border border-t border-ledger-border">
+              {pickups.map((post) => (
+                <article key={post.id} className="py-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-xs text-ledger-secondary">
+                        {WASTE_CATEGORY_META[post.category].shortLabel}
+                      </p>
+                      <h2 className="text-sm font-semibold text-ledger-ink">
+                        {post.title}
+                      </h2>
+                    </div>
+                    <StatusBadge status={post.status} />
                   </div>
-                  <StatusBadge status={post.status} />
-                </div>
 
-                <div className="mt-2.5 space-y-1 rounded-xl border border-ledger-border bg-ledger-recessed/65 p-3 text-xs">
-                  <p className="font-medium text-ledger-ink">
-                    Seller: {post.seller?.fullName}
-                    {post.seller?.phone ? (
-                      <span className="ml-1.5 font-mono font-semibold tabular-nums text-ledger-forest">
-                        {post.seller.phone}
-                      </span>
-                    ) : null}
-                  </p>
-                  <p className="text-ledger-secondary">
-                    Pickup: {post.address}, {post.area}
-                  </p>
-                  <p className="font-mono tabular-nums text-ledger-secondary">
-                    Agreed rate: ৳{post.acceptedBid?.pricePerKg}/kg · Est.{" "}
-                    {post.estimatedWeightKg} kg
-                  </p>
-                </div>
+                  <div className="mt-3 space-y-1 rounded-xl bg-ledger-recessed p-3 text-xs">
+                    <p className="font-medium text-ledger-ink">
+                      {post.seller?.fullName}
+                      {post.seller?.phone ? (
+                        <span className="ml-1.5 font-mono font-semibold tabular-nums text-ledger-secondary">
+                          {post.seller.phone}
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="text-ledger-secondary">
+                      {post.address}, {post.area}
+                    </p>
+                    <p className="font-mono tabular-nums text-ledger-secondary">
+                      ৳{post.acceptedBid?.pricePerKg}/kg · Est.{" "}
+                      {post.estimatedWeightKg} kg
+                    </p>
+                  </div>
 
-                {post.status === "BID_ACCEPTED" ||
-                post.status === "PICKUP_IN_PROGRESS" ? (
-                  <div className="mt-2.5 grid grid-cols-2 gap-2">
-                    {post.seller?.phone ? (
+                  {post.status === "BID_ACCEPTED" ||
+                  post.status === "PICKUP_IN_PROGRESS" ? (
+                    <div className="mt-2.5 grid grid-cols-2 gap-2">
+                      {post.seller?.phone ? (
+                        <a
+                          href={`tel:${post.seller.phone}`}
+                          className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-semibold text-ledger-ink transition active:scale-[0.98]"
+                        >
+                          <Phone size={14} /> Call
+                        </a>
+                      ) : null}
                       <a
-                        href={`tel:${post.seller.phone}`}
-                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-semibold text-ledger-ink shadow-ledger transition active:scale-[0.98]"
+                        href={
+                          typeof post.lat === "number" &&
+                          typeof post.lng === "number"
+                            ? `https://www.google.com/maps/dir/?api=1&destination=${post.lat},${post.lng}`
+                            : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+                                `${post.address}, ${post.area}, Bangladesh`,
+                              )}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-semibold text-ledger-ink transition active:scale-[0.98] ${
+                          post.seller?.phone ? "" : "col-span-2"
+                        }`}
                       >
-                        <Phone size={14} className="text-ledger-forest" /> Call
-                        Seller
+                        <Navigation size={14} /> Directions
                       </a>
-                    ) : null}
-                    <a
-                      href={
-                        typeof post.lat === "number" &&
-                        typeof post.lng === "number"
-                          ? `https://www.google.com/maps/dir/?api=1&destination=${post.lat},${post.lng}`
-                          : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-                              `${post.address}, ${post.area}, Bangladesh`,
-                            )}`
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-semibold text-ledger-ink shadow-ledger transition active:scale-[0.98] ${
-                        post.seller?.phone ? "" : "col-span-2"
-                      }`}
-                    >
-                      <Navigation size={14} className="text-ledger-forest" />{" "}
-                      Directions
-                    </a>
-                  </div>
-                ) : null}
-
-                {post.transaction ? (
-                  <div className="mt-3 flex items-center justify-between rounded-xl border border-ledger-forest/35 bg-ledger-forest/10 px-3 py-2.5 text-xs">
-                    <span className="flex items-center gap-1.5 font-semibold text-ledger-forest">
-                      <BadgeCheck size={14} /> Completed (
-                      {PAYMENT_METHOD_LABELS[post.transaction.paymentMethod]})
-                    </span>
-                    <span className="font-mono font-bold tabular-nums text-ledger-ink">
-                      {post.transaction.actualWeightKg} kg · ৳
-                      {post.transaction.totalAmountBdt}
-                    </span>
-                  </div>
-                ) : null}
-
-                <div className="mt-3 space-y-2">
-                  {post.status === "BID_ACCEPTED" ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      <Button
-                        size="small"
-                        variant="secondary"
-                        disabled={actionBusyId === post.id}
-                        onClick={() => handleStartPickup(post.id)}
-                      >
-                        {actionBusyId === post.id ? (
-                          <LoaderCircle size={14} className="animate-spin" />
-                        ) : (
-                          <Truck size={14} />
-                        )}
-                        Start Pickup
-                      </Button>
-                      <Button size="small" onClick={() => openCompleteModal(post)}>
-                        <Banknote size={14} /> Weigh &amp; OTP
-                      </Button>
                     </div>
                   ) : null}
 
-                  {post.status === "PICKUP_IN_PROGRESS" ? (
-                    <Button
-                      className="w-full"
-                      onClick={() => openCompleteModal(post)}
-                    >
-                      <Banknote size={16} /> Weigh, Pay &amp; Verify OTP
-                    </Button>
+                  {post.transaction ? (
+                    <div className="mt-3 flex items-center justify-between rounded-xl bg-ledger-recessed px-3.5 py-2.5 text-xs">
+                      <span className="flex items-center gap-1.5 font-medium text-ledger-ink">
+                        <BadgeCheck size={14} className="text-ledger-forest" />{" "}
+                        {PAYMENT_METHOD_LABELS[post.transaction.paymentMethod]}
+                      </span>
+                      <span className="font-mono font-bold tabular-nums text-ledger-forest">
+                        {post.transaction.actualWeightKg} kg · ৳
+                        {post.transaction.totalAmountBdt}
+                      </span>
+                    </div>
                   ) : null}
 
-                  {post.status === "COMPLETED" &&
-                  !post.ratings.some((r) => r.fromUserId === user?.id) ? (
+                  <div className="mt-3 space-y-2">
+                    {post.status === "BID_ACCEPTED" ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          size="small"
+                          variant="secondary"
+                          disabled={actionBusyId === post.id}
+                          onClick={() => handleStartPickup(post.id)}
+                        >
+                          {actionBusyId === post.id ? (
+                            <LoaderCircle size={14} className="animate-spin" />
+                          ) : (
+                            <Truck size={14} />
+                          )}
+                          Start pickup
+                        </Button>
+                        <Button size="small" onClick={() => openCompleteModal(post)}>
+                          <Banknote size={14} /> Weigh &amp; OTP
+                        </Button>
+                      </div>
+                    ) : null}
+
+                    {post.status === "PICKUP_IN_PROGRESS" ? (
+                      <Button
+                        className="w-full"
+                        onClick={() => openCompleteModal(post)}
+                      >
+                        <Banknote size={16} /> Weigh &amp; verify OTP
+                      </Button>
+                    ) : null}
+
+                    {post.status === "COMPLETED" &&
+                    !post.ratings.some((r) => r.fromUserId === user?.id) ? (
+                      <Button
+                        size="small"
+                        className="w-full"
+                        onClick={() =>
+                          setRatingTarget({
+                            postId: post.id,
+                            name: post.seller?.fullName ?? "Household",
+                          })
+                        }
+                      >
+                        <Star size={14} /> Rate seller
+                      </Button>
+                    ) : null}
+
                     <Button
                       size="small"
+                      variant="ghost"
                       className="w-full"
                       onClick={() =>
-                        setRatingTarget({
+                        setDisputeTarget({
                           postId: post.id,
-                          name: post.seller?.fullName ?? "Household",
+                          title: post.title,
                         })
                       }
                     >
-                      <Star size={14} /> Rate Household
+                      Report issue
                     </Button>
-                  ) : null}
-
-                  <Button
-                    size="small"
-                    variant="ghost"
-                    className="w-full"
-                    onClick={() =>
-                      setDisputeTarget({
-                        postId: post.id,
-                        title: post.title,
-                      })
-                    }
-                  >
-                    Report Issue
-                  </Button>
-                </div>
-              </Card>
-            ))
+                  </div>
+                </article>
+              ))}
+            </div>
           )}
         </div>
       ) : null}
@@ -1073,14 +1010,11 @@ export function RecyclerDashboard() {
               onChange={(e) => setPricePerKg(e.target.value)}
             />
 
-            <div className="flex items-center justify-between rounded-xl border border-ledger-forest/30 bg-ledger-forest/10 px-3.5 py-2.5">
+            <div className="flex items-center justify-between rounded-xl bg-ledger-recessed px-3.5 py-2.5">
               <span className="text-xs font-medium text-ledger-secondary">
                 Estimated total ({bidPost.estimatedWeightKg} kg)
               </span>
-              <span
-                key={estimatedBidTotal}
-                className="eco-value-pop font-mono text-base font-bold tabular-nums text-ledger-forest"
-              >
+              <span className="font-mono text-base font-bold tabular-nums text-ledger-ink">
                 ৳{estimatedBidTotal}
               </span>
             </div>
@@ -1125,24 +1059,20 @@ export function RecyclerDashboard() {
       <BottomSheet
         open={Boolean(completePost)}
         onClose={() => setCompletePost(null)}
-        title="Complete Pickup"
+        title="Complete pickup"
         subtitle={completePost?.title}
       >
         {completePost ? (
           <form onSubmit={handleCompletePickup} className="space-y-4">
-            <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-ledger-border bg-ledger-recessed/75 p-3">
+            <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-ledger-recessed p-3">
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-wider text-ledger-muted">
-                  Estimated Weight
-                </p>
+                <p className="text-xs text-ledger-muted">Estimated</p>
                 <p className="mt-1 font-mono text-lg font-bold tabular-nums text-ledger-secondary">
                   {completePost.estimatedWeightKg} kg
                 </p>
               </div>
               <div className="border-l border-ledger-border pl-3">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-ledger-ochre">
-                  Scale Weight
-                </p>
+                <p className="text-xs text-ledger-secondary">On scale</p>
                 <p className="mt-1 font-mono text-lg font-bold tabular-nums text-ledger-ink">
                   {Number.isFinite(parsedActualWeight) && parsedActualWeight > 0
                     ? `${parsedActualWeight} kg`
@@ -1152,7 +1082,7 @@ export function RecyclerDashboard() {
             </div>
 
             <Field
-              label="Measured weight on scale (kg)"
+              label="Measured weight (kg)"
               type="number"
               step="0.1"
               min="0.1"
@@ -1163,13 +1093,13 @@ export function RecyclerDashboard() {
               onChange={(e) => setActualWeightKg(e.target.value)}
             />
 
-            <div className="rounded-xl border border-dashed border-ledger-forest/45 bg-ledger-forest/10 px-4 py-3">
+            <div className="rounded-xl bg-ledger-recessed px-4 py-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ledger-secondary">
-                    Final Payout Receipt
+                  <p className="text-xs font-medium text-ledger-secondary">
+                    Total payout
                   </p>
-                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ledger-secondary">
+                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ledger-muted">
                     {Number.isFinite(parsedActualWeight) &&
                     parsedActualWeight > 0
                       ? parsedActualWeight
@@ -1177,10 +1107,7 @@ export function RecyclerDashboard() {
                     kg × ৳{completePost.acceptedBid?.pricePerKg}/kg
                   </p>
                 </div>
-                <span
-                  key={finalPayoutBdt}
-                  className="eco-value-pop font-mono text-2xl font-bold tabular-nums text-ledger-forest"
-                >
+                <span className="font-mono text-2xl font-bold tabular-nums text-ledger-forest">
                   ৳{finalPayoutBdt}
                 </span>
               </div>

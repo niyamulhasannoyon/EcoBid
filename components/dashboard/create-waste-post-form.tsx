@@ -14,7 +14,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ChangeEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Field, TextareaField } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
@@ -73,7 +72,6 @@ export function CreateWastePostForm({
   const [createBusy, setCreateBusy] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [createError, setCreateError] = useState("");
-  const [weightPopKey, setWeightPopKey] = useState(0);
 
   useEffect(() => {
     if (initialRates && initialRates.length > 0) {
@@ -107,7 +105,6 @@ export function CreateWastePostForm({
       Math.min(5000, Math.round((base + delta) * 10) / 10),
     );
     setEstimatedWeightKg(String(next));
-    setWeightPopKey((k) => k + 1);
     void triggerHaptic("light");
   };
 
@@ -289,10 +286,10 @@ export function CreateWastePostForm({
   const nativeMode = isNativePlatform();
 
   return (
-    <form onSubmit={handleCreatePost} className="space-y-5">
-      <Card className="p-4">
+    <form onSubmit={handleCreatePost} className="space-y-6">
+      <div>
         <p className="mb-2.5 text-xs font-semibold text-ledger-secondary">
-          Waste category
+          Category
         </p>
         <div className="grid grid-cols-2 gap-2">
           {WASTE_CATEGORIES.map((cat) => {
@@ -307,27 +304,20 @@ export function CreateWastePostForm({
                   setCategory(cat);
                   void triggerHaptic("light");
                 }}
-                className={`flex min-h-[56px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-[transform,border-color,background-color] duration-150 active:scale-95 ${
+                className={`flex min-h-[54px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-[transform,border-color,background-color] duration-150 active:scale-95 ${
                   selected
-                    ? "scale-[1.02] border-ledger-forest bg-ledger-forest/10 ring-1 ring-ledger-forest"
-                    : "border-ledger-border bg-ledger-recessed/60 hover:bg-ledger-recessed"
+                    ? "border-ledger-ink bg-ledger-ink text-ledger-canvas"
+                    : "border-ledger-border bg-ledger-recessed text-ledger-ink hover:bg-ledger-surface"
                 }`}
               >
-                <span className="flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: meta.swatchColor }}
-                  />
-                  <span
-                    className={`text-xs font-bold ${
-                      selected ? "text-ledger-forest" : "text-ledger-ink"
-                    }`}
-                  >
-                    {meta.shortLabel}
-                  </span>
+                <span className="text-xs font-semibold">
+                  {meta.shortLabel}
                 </span>
-                <span className="mt-0.5 font-mono text-[11px] tabular-nums text-ledger-secondary">
+                <span
+                  className={`mt-0.5 font-mono text-[11px] tabular-nums ${
+                    selected ? "text-ledger-canvas/80" : "text-ledger-secondary"
+                  }`}
+                >
                   ৳{rate?.minPriceBdt ?? meta.defaultMin}–
                   {rate?.maxPriceBdt ?? meta.defaultMax}/kg
                 </span>
@@ -335,17 +325,17 @@ export function CreateWastePostForm({
             );
           })}
         </div>
-        <p className="mt-2.5 text-[11px] text-ledger-muted">
-          Examples: {WASTE_CATEGORY_META[category].examples}
+        <p className="mt-2 text-[11px] text-ledger-muted">
+          {WASTE_CATEGORY_META[category].examples}
           {selectedCategoryRate
-            ? ` · Ref: ৳${selectedCategoryRate.minPriceBdt}–${selectedCategoryRate.maxPriceBdt}/kg`
+            ? ` · ৳${selectedCategoryRate.minPriceBdt}–${selectedCategoryRate.maxPriceBdt}/kg`
             : ""}
         </p>
-      </Card>
+      </div>
 
-      <Card className="space-y-4 p-4">
+      <div className="space-y-4 border-t border-ledger-border pt-6">
         <Field
-          label="Listing title"
+          label="Title"
           name="title"
           required
           placeholder="e.g. Clean sorted PET bottles"
@@ -354,7 +344,7 @@ export function CreateWastePostForm({
         />
 
         <TextareaField
-          label="Item description & condition"
+          label="Notes"
           name="description"
           required
           placeholder="Dry, sorted, tied in 2 sacks..."
@@ -362,13 +352,7 @@ export function CreateWastePostForm({
           onChange={(e) => setDescription(e.target.value)}
         />
 
-        <div className="relative space-y-2">
-          <span
-            key={weightPopKey}
-            className="eco-value-pop pointer-events-none absolute right-0 top-0 inline-block rounded-md bg-ledger-forest/10 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-ledger-forest"
-          >
-            {estimatedWeightKg || "0"} kg
-          </span>
+        <div className="space-y-2">
           <Field
             label="Estimated weight (kg)"
             name="estimatedWeightKg"
@@ -411,7 +395,7 @@ export function CreateWastePostForm({
 
         <div>
           <p className="mb-2 text-xs font-semibold text-ledger-secondary">
-            Pickup time window
+            Pickup time
           </p>
           <div
             role="radiogroup"
@@ -432,8 +416,8 @@ export function CreateWastePostForm({
                   }}
                   className={`flex min-h-[48px] items-center justify-between gap-1.5 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-[transform,border-color,background-color] duration-150 active:scale-95 ${
                     selected
-                      ? "scale-[1.02] border-ledger-forest bg-ledger-forest text-ledger-forestInk"
-                      : "border-ledger-border bg-ledger-recessed text-ledger-ink hover:bg-ledger-recessed/80"
+                      ? "border-ledger-ink bg-ledger-ink text-ledger-canvas"
+                      : "border-ledger-border bg-ledger-recessed text-ledger-ink hover:bg-ledger-surface"
                   }`}
                 >
                   <span className="leading-snug">{win}</span>
@@ -443,11 +427,11 @@ export function CreateWastePostForm({
             })}
           </div>
         </div>
-      </Card>
+      </div>
 
-      <Card className="space-y-4 p-4">
+      <div className="space-y-4 border-t border-ledger-border pt-6">
         <Field
-          label="Pickup address (House / Road / Flat)"
+          label="Pickup address"
           name="address"
           required
           autoComplete="street-address"
@@ -457,7 +441,7 @@ export function CreateWastePostForm({
         />
 
         <Field
-          label="Area / Thana"
+          label="Area"
           name="area"
           required
           placeholder="Dhanmondi, Dhaka"
@@ -475,16 +459,16 @@ export function CreateWastePostForm({
           {gpsBusy ? (
             <LoaderCircle size={15} className="animate-spin text-ledger-forest" />
           ) : (
-            <LocateFixed size={15} className="text-ledger-forest" />
+            <LocateFixed size={15} className="text-ledger-secondary" />
           )}
           {coords
-            ? `GPS Attached (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
-            : "Capture GPS Location"}
+            ? `GPS (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
+            : "Use GPS"}
         </Button>
 
         <div>
           <p className="mb-2 text-xs font-semibold text-ledger-secondary">
-            Waste photos ({photoSlots.length}/3)
+            Photos ({photoSlots.length}/3)
           </p>
           {photoSlots.length > 0 ? (
             <div className="mb-2.5 grid grid-cols-3 gap-2">
@@ -581,7 +565,7 @@ export function CreateWastePostForm({
             )
           ) : null}
         </div>
-      </Card>
+      </div>
 
       {createError ? (
         <p
@@ -606,7 +590,7 @@ export function CreateWastePostForm({
             <LoaderCircle size={17} className="animate-spin" /> Uploading photos...
           </>
         ) : (
-          "Publish Waste Post"
+          "Publish post"
         )}
       </Button>
     </form>

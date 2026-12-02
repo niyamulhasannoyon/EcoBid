@@ -1,17 +1,6 @@
 "use client";
 
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  BadgeCheck,
-  Banknote,
-  KeyRound,
-  PackageCheck,
-  Scale,
-  ShieldAlert,
-  Users,
-} from "lucide-react";
-import { StatusBadge } from "@/components/mobile/shared-ui";
+import { ArrowUpRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PAYMENT_METHOD_LABELS, WASTE_CATEGORY_META } from "@/lib/constants";
@@ -43,24 +32,18 @@ export function OverviewSection({
   const attentionItems = [
     {
       count: stats.pendingRecyclers,
-      label: "Recycler NID verifications pending",
+      label: "Pending NID reviews",
       section: "recyclers" as AdminSection,
-      icon: ShieldAlert,
-      tone: "ochre",
     },
     {
       count: stats.openDisputes,
-      label: "Open transaction disputes",
+      label: "Open disputes",
       section: "disputes" as AdminSection,
-      icon: AlertTriangle,
-      tone: "crimson",
     },
     {
       count: stats.pendingResets,
-      label: "Password reset requests waiting",
+      label: "Password resets",
       section: "resets" as AdminSection,
-      icon: KeyRound,
-      tone: "ochre",
     },
   ].filter((item) => item.count > 0);
 
@@ -69,158 +52,89 @@ export function OverviewSection({
       <div className="space-y-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Card key={i} className="h-28 animate-pulse p-5" />
+            <div key={i} className="h-24 rounded-xl bg-ledger-recessed p-5" />
           ))}
         </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-          <Card className="h-80 animate-pulse p-5 lg:col-span-2" />
-          <Card className="h-80 animate-pulse p-5 lg:col-span-3" />
+          <div className="h-72 rounded-xl bg-ledger-recessed p-5 lg:col-span-2" />
+          <div className="h-72 rounded-xl bg-ledger-recessed p-5 lg:col-span-3" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* KPI Cards */}
+    <div className="space-y-8">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ledger-muted">
-              Total GMV
-            </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ledger-forest/10 text-ledger-forest">
-              <Banknote size={16} />
-            </span>
-          </div>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ledger-ink">
+        <div className="rounded-xl bg-ledger-recessed p-5">
+          <p className="text-xs text-ledger-secondary">Total volume</p>
+          <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-ledger-forest">
             ৳{stats.totalGmvBdt.toLocaleString("en-BD")}
           </p>
-          <p className="mt-1 text-xs text-ledger-secondary">
-            Across {stats.completedPickups} completed pickups
+          <p className="mt-1 font-mono text-xs tabular-nums text-ledger-muted">
+            {stats.completedPickups} pickups
           </p>
-        </Card>
+        </div>
 
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ledger-muted">
-              Recycled Volume
-            </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ledger-forest/10 text-ledger-forest">
-              <Scale size={16} />
-            </span>
-          </div>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ledger-ink">
+        <div className="rounded-xl bg-ledger-recessed p-5">
+          <p className="text-xs text-ledger-secondary">Recycled weight</p>
+          <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-ledger-ink">
             {stats.totalVolumeKg.toLocaleString("en-BD")} kg
           </p>
-          <p className="mt-1 text-xs text-ledger-secondary">
-            Verified pickup weight collected
-          </p>
-        </Card>
+          <p className="mt-1 text-xs text-ledger-muted">Verified weight</p>
+        </div>
 
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ledger-muted">
-              Marketplace Posts
-            </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ledger-ochre/10 text-ledger-ochre">
-              <PackageCheck size={16} />
-            </span>
-          </div>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ledger-ink">
+        <div className="rounded-xl bg-ledger-recessed p-5">
+          <p className="text-xs text-ledger-secondary">Posts</p>
+          <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-ledger-ink">
             {stats.totalPosts}
           </p>
-          <p className="mt-1 text-xs text-ledger-secondary">
-            {stats.openPosts} open · {stats.activePickups} in progress
+          <p className="mt-1 font-mono text-xs tabular-nums text-ledger-muted">
+            {stats.openPosts} open · {stats.activePickups} active
           </p>
-        </Card>
+        </div>
 
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ledger-muted">
-              Platform Users
-            </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ledger-forest/10 text-ledger-forest">
-              <Users size={16} />
-            </span>
-          </div>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ledger-ink">
+        <div className="rounded-xl bg-ledger-recessed p-5">
+          <p className="text-xs text-ledger-secondary">Users</p>
+          <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-ledger-ink">
             {stats.totalUsers}
           </p>
-          <p className="mt-1 text-xs text-ledger-secondary">
-            {stats.householdCount} households · {stats.verifiedRecyclers}/
-            {stats.recyclerCount} verified recyclers
+          <p className="mt-1 font-mono text-xs tabular-nums text-ledger-muted">
+            {stats.householdCount} sellers · {stats.verifiedRecyclers}/
+            {stats.recyclerCount} buyers
           </p>
-        </Card>
+        </div>
       </div>
 
-      {/* Attention Queue */}
       {attentionItems.length > 0 ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {attentionItems.map((item) => {
-            const Icon = item.icon;
-            const isCrimson = item.tone === "crimson";
-            return (
-              <button
-                key={item.section}
-                type="button"
-                onClick={() => onNavigate(item.section)}
-                className={`flex items-center justify-between rounded-xl border p-4 text-left transition hover:shadow-sm ${
-                  isCrimson
-                    ? "border-ledger-crimson/30 bg-ledger-crimson/5 hover:bg-ledger-crimson/10"
-                    : "border-ledger-ochre/30 bg-ledger-ochre/5 hover:bg-ledger-ochre/10"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                      isCrimson
-                        ? "bg-ledger-crimson/15 text-ledger-crimson"
-                        : "bg-ledger-ochre/15 text-ledger-ochre"
-                    }`}
-                  >
-                    <Icon size={18} />
-                  </span>
-                  <div>
-                    <p
-                      className={`font-mono text-lg font-bold tabular-nums leading-none ${
-                        isCrimson ? "text-ledger-crimson" : "text-ledger-ochre"
-                      }`}
-                    >
-                      {item.count}
-                    </p>
-                    <p className="mt-1 text-xs font-medium text-ledger-ink">
-                      {item.label}
-                    </p>
-                  </div>
-                </div>
-                <ArrowUpRight size={16} className="text-ledger-muted" />
-              </button>
-            );
-          })}
+          {attentionItems.map((item) => (
+            <button
+              key={item.section}
+              type="button"
+              onClick={() => onNavigate(item.section)}
+              className="flex items-center justify-between rounded-xl border border-ledger-border bg-ledger-surface p-4 text-left transition hover:bg-ledger-recessed"
+            >
+              <div>
+                <p className="font-mono text-lg font-bold tabular-nums leading-none text-ledger-ink">
+                  {item.count}
+                </p>
+                <p className="mt-1.5 text-xs font-medium text-ledger-secondary">
+                  {item.label}
+                </p>
+              </div>
+              <ArrowUpRight size={16} className="text-ledger-muted" />
+            </button>
+          ))}
         </div>
-      ) : (
-        <Card className="flex items-center gap-3 border-ledger-forest/25 bg-ledger-forest/5 p-4">
-          <BadgeCheck size={18} className="shrink-0 text-ledger-forest" />
-          <p className="text-xs font-medium text-ledger-ink">
-            All moderation queues are clear. No pending verifications, open
-            disputes, or reset requests.
-          </p>
-        </Card>
-      )}
+      ) : null}
 
-      {/* Breakdown & Recent Transactions */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <Card className="p-5 lg:col-span-2">
           <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-bold text-ledger-ink">
-                Category Volume
-              </h2>
-              <p className="text-xs text-ledger-muted">
-                Listings & recycled weight by material
-              </p>
-            </div>
+            <h2 className="text-sm font-semibold text-ledger-ink">
+              Categories
+            </h2>
             <button
               type="button"
               onClick={() => onNavigate("rates")}
@@ -237,29 +151,23 @@ export function OverviewSection({
               return (
                 <div key={item.category} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2 font-semibold text-ledger-ink">
-                      <span
-                        aria-hidden="true"
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: meta.swatchColor }}
-                      />
+                    <span className="font-semibold text-ledger-ink">
                       {meta.shortLabel}
                     </span>
                     <span className="font-mono tabular-nums text-ledger-secondary">
                       {item.postCount} posts · {item.totalWeightKg.toFixed(1)} kg
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-ledger-recessed">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-ledger-recessed">
                     <div
-                      className="h-full rounded-full transition-all"
+                      className="h-full rounded-full bg-ledger-ink transition-all"
                       style={{
                         width: `${Math.max(item.postCount > 0 ? 6 : 0, pct)}%`,
-                        backgroundColor: meta.swatchColor,
                       }}
                     />
                   </div>
-                  <div className="flex justify-between font-mono text-[10px] tabular-nums text-ledger-muted">
-                    <span>{item.completedCount} completed</span>
+                  <div className="flex justify-between font-mono text-[11px] tabular-nums text-ledger-muted">
+                    <span>{item.completedCount} done</span>
                     <span>৳{Math.round(item.totalAmountBdt).toLocaleString("en-BD")}</span>
                   </div>
                 </div>
@@ -270,49 +178,43 @@ export function OverviewSection({
 
         <Card className="overflow-hidden lg:col-span-3">
           <div className="flex items-center justify-between border-b border-ledger-border px-5 py-4">
-            <div>
-              <h2 className="text-sm font-bold text-ledger-ink">
-                Recent Completed Pickups
-              </h2>
-              <p className="text-xs text-ledger-muted">
-                Latest verified transactions across the platform
-              </p>
-            </div>
+            <h2 className="text-sm font-semibold text-ledger-ink">
+              Recent pickups
+            </h2>
             <button
               type="button"
               onClick={() => onNavigate("posts")}
               className="text-xs font-semibold text-ledger-forest hover:underline"
             >
-              View all posts
+              View all
             </button>
           </div>
 
           {recentTransactions.length === 0 ? (
             <div className="p-6">
               <EmptyState
-                variant="ledger"
-                title="No completed pickups yet"
-                description="Verified pickup transactions will appear here once recyclers complete handovers."
+                title="No completed pickups"
+                description="Completed pickups will appear here."
               />
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-ledger-border bg-ledger-recessed/70 font-mono text-[10px] uppercase tracking-wider text-ledger-muted">
+                <thead className="border-b border-ledger-border bg-ledger-recessed text-xs font-medium text-ledger-muted">
                   <tr>
-                    <th scope="col" className="px-4 py-3 font-semibold">
-                      Listing
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      Post
                     </th>
-                    <th scope="col" className="px-4 py-3 font-semibold">
+                    <th scope="col" className="px-4 py-3 font-medium">
                       Parties
                     </th>
-                    <th scope="col" className="px-4 py-3 font-semibold text-right">
+                    <th scope="col" className="px-4 py-3 text-right font-medium">
                       Weight
                     </th>
-                    <th scope="col" className="px-4 py-3 font-semibold text-right">
+                    <th scope="col" className="px-4 py-3 text-right font-medium">
                       Amount
                     </th>
-                    <th scope="col" className="px-4 py-3 font-semibold">
+                    <th scope="col" className="px-4 py-3 font-medium">
                       Method
                     </th>
                   </tr>
@@ -321,7 +223,7 @@ export function OverviewSection({
                   {recentTransactions.map((tx) => (
                     <tr
                       key={tx.id}
-                      className="transition hover:bg-ledger-recessed/40"
+                      className="transition hover:bg-ledger-recessed/50"
                     >
                       <td className="px-4 py-3">
                         <p className="font-semibold text-ledger-ink">
@@ -343,10 +245,8 @@ export function OverviewSection({
                       <td className="px-4 py-3 text-right font-mono font-bold tabular-nums text-ledger-forest">
                         ৳{Math.round(tx.totalAmountBdt).toLocaleString("en-BD")}
                       </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge
-                          status={PAYMENT_METHOD_LABELS[tx.paymentMethod] ?? tx.paymentMethod}
-                        />
+                      <td className="px-4 py-3 text-ledger-secondary">
+                        {PAYMENT_METHOD_LABELS[tx.paymentMethod] ?? tx.paymentMethod}
                       </td>
                     </tr>
                   ))}

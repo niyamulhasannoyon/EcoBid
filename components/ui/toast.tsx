@@ -59,16 +59,9 @@ function ToastItem({
     return () => window.clearInterval(timer);
   }, [toast.durationMs, triggerDismiss]);
 
-  const accentClass =
-    toast.tone === "danger"
-      ? "border-l-[3px] border-l-ledger-crimson"
-      : toast.tone === "ochre"
-        ? "border-l-[3px] border-l-ledger-ochre"
-        : "border-l-[3px] border-l-ledger-forest";
-
   return (
     <div
-      className={`ledger-toast-item pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border border-ledger-border bg-ledger-surface px-3.5 py-3 shadow-lg ${accentClass} ${
+      className={`ledger-toast-item pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border border-ledger-border bg-ledger-surface px-3.5 py-3 ${
         exiting ? "pointer-events-none -translate-y-2 opacity-0" : "translate-y-0 opacity-100"
       }`}
       onMouseEnter={() => {

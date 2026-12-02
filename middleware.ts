@@ -8,6 +8,7 @@ function isHybridWebViewRequest(request: NextRequest): boolean {
 }
 
 export async function middleware(request: NextRequest) {
+  const isAdminRoute = request.nextUrl.pathname.startsWith("/admin");
   const token = getAuthTokenFromRequest(request);
   if (!token || !process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
     // In hybrid Android WebView mode, auth tokens live in @capacitor/preferences
@@ -15,7 +16,11 @@ export async function middleware(request: NextRequest) {
     if (isHybridWebViewRequest(request)) {
       return NextResponse.next();
     }
-    return NextResponse.redirect(new URL("/login?from=guard", request.url));
+    const loginUrl = new URL("/login?from=guard", request.url);
+    if (isAdminRoute) {
+      loginUrl.searchParams.set("admin", "1");
+    }
+    return NextResponse.redirect(loginUrl);
   }
 
   try {
@@ -34,9 +39,11 @@ export async function middleware(request: NextRequest) {
 
     return NextResponse.next();
   } catch {
-    const response = NextResponse.redirect(
-      new URL("/login?from=expired", request.url),
-    );
+    const loginUrl = new URL("/login?from=expired", request.url);
+    if (isAdminRoute) {
+      loginUrl.searchParams.set("admin", "1");
+    }
+    const response = NextResponse.redirect(loginUrl);
     response.cookies.delete(AUTH_COOKIE);
     return response;
   }

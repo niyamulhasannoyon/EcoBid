@@ -84,12 +84,11 @@ export function DisputesSection({
       </Card>
 
       {loading ? (
-        <Card className="h-64 animate-pulse p-6" />
+        <div className="h-64 rounded-xl bg-ledger-recessed" />
       ) : filtered.length === 0 ? (
         <EmptyState
-          variant="ledger"
-          title="No disputes found"
-          description="Transaction issues filed by households or recyclers will appear here."
+          title="No disputes"
+          description="Reports filed by users will appear here."
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -200,29 +199,28 @@ export function ResetsSection({
       </Card>
 
       {loading ? (
-        <Card className="h-56 animate-pulse p-6" />
+        <div className="h-56 rounded-xl bg-ledger-recessed" />
       ) : filtered.length === 0 ? (
         <EmptyState
-          variant="ledger"
-          title="No password reset requests"
-          description="Submitted account recovery requests will appear here for support follow-up."
+          title="No reset requests"
+          description="Submitted reset requests will appear here."
         />
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-ledger-border bg-ledger-recessed/70 font-mono text-[10px] uppercase tracking-wider text-ledger-muted">
+              <thead className="border-b border-ledger-border bg-ledger-recessed text-xs font-medium text-ledger-muted">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-semibold">
-                    Account Identifier
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Account
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+                  <th scope="col" className="px-4 py-3 font-medium">
                     Submitted
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+                  <th scope="col" className="px-4 py-3 font-medium">
                     Status
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right font-semibold">
+                  <th scope="col" className="px-4 py-3 text-right font-medium">
                     Action
                   </th>
                 </tr>
@@ -301,7 +299,7 @@ export function RatesSection({
     return (
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 5 }).map((_, i) => (
-          <Card key={i} className="eco-shimmer h-48 p-5" />
+          <div key={i} className="h-44 rounded-xl bg-ledger-recessed p-5" />
         ))}
       </div>
     );
@@ -330,19 +328,14 @@ export function RatesSection({
             <div>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h2 className="flex items-center gap-2 text-sm font-bold text-ledger-ink">
-                    <span
-                      aria-hidden="true"
-                      className="h-3 w-3 rounded-full"
-                      style={{ backgroundColor: meta.swatchColor }}
-                    />
+                  <h2 className="text-sm font-semibold text-ledger-ink">
                     {meta.label}
                   </h2>
                   <p className="mt-1 text-[11px] text-ledger-muted">
                     {meta.examples}
                   </p>
                 </div>
-                <span className="shrink-0 rounded-md bg-ledger-forest/10 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-ledger-forest">
+                <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-ledger-ink">
                   ৳{rate.minPriceBdt}–{rate.maxPriceBdt}/kg
                 </span>
               </div>
@@ -379,28 +372,11 @@ export function RatesSection({
             <div className="mt-4 flex items-center justify-between border-t border-ledger-border pt-3">
               <span className="inline-flex items-center gap-1 font-mono text-[10px] text-ledger-muted">
                 {justConfirmedId === rate.category ? (
-                  <>
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      className="h-3.5 w-3.5 text-ledger-forest"
-                    >
-                      <path
-                        d="M5 13l4 4L19 7"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="eco-check-draw"
-                      />
-                    </svg>
-                    <span className="font-semibold text-ledger-forest">Saved</span>
-                  </>
+                  <span className="font-semibold text-ledger-forest">Saved</span>
                 ) : isDirty ? (
-                  "Unsaved changes"
+                  "Unsaved"
                 ) : (
-                  "Synced"
+                  "Saved"
                 )}
               </span>
               <Button

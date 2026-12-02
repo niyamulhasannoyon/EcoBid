@@ -111,32 +111,31 @@ export function RecyclersSection({
       </Card>
 
       {loading ? (
-        <Card className="eco-shimmer h-64 p-6" />
+        <div className="h-64 rounded-xl bg-ledger-recessed" />
       ) : filtered.length === 0 ? (
         <EmptyState
-          variant="ledger"
-          title="No matching recyclers"
-          description="Try adjusting your status filter or search query."
+          title="No recyclers found"
+          description="Try a different filter or search."
         />
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-ledger-border bg-ledger-recessed/70 font-mono text-[10px] uppercase tracking-wider text-ledger-muted">
+              <thead className="border-b border-ledger-border bg-ledger-recessed text-xs font-medium text-ledger-muted">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-semibold">
-                    Business & Owner
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Business
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
-                    Coverage
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Area
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
-                    NID Document
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    NID
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
+                  <th scope="col" className="px-4 py-3 font-medium">
                     Status
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right font-semibold">
+                  <th scope="col" className="px-4 py-3 text-right font-medium">
                     Actions
                   </th>
                 </tr>
@@ -200,21 +199,9 @@ export function RecyclersSection({
                       <div className="flex items-center gap-1.5">
                         <StatusBadge status={rec.verificationStatus} />
                         {justConfirmedId === rec.id ? (
-                          <svg
-                            aria-label="Approved"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            className="h-4 w-4 text-ledger-forest"
-                          >
-                            <path
-                              d="M5 13l4 4L19 7"
-                              stroke="currentColor"
-                              strokeWidth="2.5"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              className="eco-check-draw"
-                            />
-                          </svg>
+                          <span className="text-xs font-semibold text-ledger-forest">
+                            Saved
+                          </span>
                         ) : null}
                       </div>
                       {rec.verifiedAt ? (

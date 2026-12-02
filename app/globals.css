@@ -7,34 +7,34 @@
   --ease-eco: cubic-bezier(0.22, 1, 0.36, 1);
   --bg-canvas: #ffffff;
   --bg-surface: #ffffff;
-  --bg-recessed: #f7f8f7;
-  --border-hairline: #e5e7eb;
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
-  --text-muted: #6b7280;
+  --bg-recessed: #f4f5f6;
+  --border-hairline: #eceef0;
+  --text-primary: #111315;
+  --text-secondary: #5c636a;
+  --text-muted: #717880;
   --accent-primary: #065f46;
-  --accent-primary-hover: #064e3b;
+  --accent-primary-hover: #054d39;
   --accent-primary-fg: #ffffff;
-  --accent-ochre: #b45309;
+  --accent-ochre: #92400e;
   --accent-danger: #be123c;
-  --surface-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --surface-shadow: none;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg-canvas: #121412;
-  --bg-surface: #1a1d1a;
-  --bg-recessed: #222622;
-  --border-hairline: #2c312c;
-  --text-primary: #f5f4f0;
-  --text-secondary: #b8b3aa;
-  --text-muted: #8a857c;
-  --accent-primary: #047857;
-  --accent-primary-hover: #065f46;
+  --bg-canvas: #111315;
+  --bg-surface: #111315;
+  --bg-recessed: #1a1d20;
+  --border-hairline: #272b30;
+  --text-primary: #f4f5f6;
+  --text-secondary: #a1a8b0;
+  --text-muted: #7c838b;
+  --accent-primary: #065f46;
+  --accent-primary-hover: #047857;
   --accent-primary-fg: #ffffff;
   --accent-ochre: #d97706;
   --accent-danger: #fb7185;
-  --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --surface-shadow: none;
 }
 
 * {
@@ -56,7 +56,7 @@ body {
 }
 
 ::selection {
-  background: rgba(6, 95, 70, 0.14);
+  background: rgba(6, 95, 70, 0.12);
   color: var(--text-primary);
 }
 
@@ -95,36 +95,25 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgba(24, 24, 27, 0.56);
+  background: rgba(17, 19, 21, 0.45);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
 dialog.eco-bottom-sheet[open] {
-  animation: eco-sheet-up 260ms var(--ease-eco) both;
+  animation: eco-sheet-up 220ms var(--ease-eco) both;
 }
 
 dialog.eco-bottom-sheet[open]::backdrop {
-  animation: eco-fade-in 180ms var(--ease-eco) both;
+  animation: eco-fade-in 160ms var(--ease-eco) both;
 }
 
 dialog.eco-lightbox[open] {
-  animation: eco-pop 200ms var(--ease-eco) both;
+  animation: eco-pop 180ms var(--ease-eco) both;
 }
 
 dialog.eco-lightbox[open]::backdrop {
-  animation: eco-fade-in 180ms var(--ease-eco) both;
-}
-
-@keyframes eco-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  animation: eco-fade-in 160ms var(--ease-eco) both;
 }
 
 @keyframes eco-fade-in {
@@ -139,7 +128,7 @@ dialog.eco-lightbox[open]::backdrop {
 @keyframes eco-pop {
   from {
     opacity: 0;
-    transform: scale(0.95);
+    transform: scale(0.97);
   }
   to {
     opacity: 1;
@@ -150,7 +139,7 @@ dialog.eco-lightbox[open]::backdrop {
 @keyframes eco-sheet-up {
   from {
     opacity: 0;
-    transform: translateY(28px);
+    transform: translateY(24px);
   }
   to {
     opacity: 1;
@@ -177,61 +166,10 @@ dialog.eco-lightbox[open]::backdrop {
   }
 }
 
-@keyframes eco-shimmer {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes eco-check-draw {
-  from {
-    stroke-dashoffset: 24;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes eco-progress {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-@keyframes eco-dot-pulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.45;
-    transform: scale(0.82);
-  }
-}
-
-@keyframes eco-value-pop {
-  0% {
-    transform: scale(1);
-  }
-  45% {
-    transform: scale(1.07);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
 @keyframes eco-toast-in {
   from {
     opacity: 0;
-    transform: translateY(-12px);
+    transform: translateY(-10px);
   }
   to {
     opacity: 1;
@@ -239,78 +177,21 @@ dialog.eco-lightbox[open]::backdrop {
   }
 }
 
-.eco-fade-up {
-  animation: eco-fade-up 260ms var(--ease-eco) both;
-}
-
 .eco-fade-in {
-  animation: eco-fade-in 180ms var(--ease-eco) both;
+  animation: eco-fade-in 140ms var(--ease-eco) both;
 }
 
 .eco-pop {
-  animation: eco-pop 200ms var(--ease-eco) both;
+  animation: eco-pop 160ms var(--ease-eco) both;
 }
 
 .eco-shake {
-  animation: eco-shake 280ms var(--ease-eco) both;
-}
-
-.eco-shimmer {
-  position: relative;
-  overflow: hidden;
-}
-
-.eco-shimmer::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.55) 50%,
-    transparent 100%
-  );
-  transform: translateX(-100%);
-  animation: eco-shimmer 1.35s var(--ease-eco) infinite;
-  pointer-events: none;
-}
-
-:root[data-theme="dark"] .eco-shimmer::after {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.08) 50%,
-    transparent 100%
-  );
-}
-
-.eco-check-draw {
-  stroke-dasharray: 24;
-  stroke-dashoffset: 24;
-  animation: eco-check-draw 320ms var(--ease-eco) both;
-}
-
-.eco-progress {
-  transform-origin: left;
-  animation: eco-progress 4000ms linear both;
-}
-
-.eco-dot-pulse {
-  animation: eco-dot-pulse 1.8s ease-in-out infinite;
-}
-
-.eco-value-pop {
-  animation: eco-value-pop 150ms var(--ease-eco) both;
-}
-
-.eco-mask-fade-r {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+  animation: eco-shake 260ms var(--ease-eco) both;
 }
 
 .ledger-toast-item {
-  animation: eco-toast-in 220ms var(--ease-eco) both;
-  transition: opacity 180ms var(--ease-eco), transform 180ms var(--ease-eco);
+  animation: eco-toast-in 180ms var(--ease-eco) both;
+  transition: opacity 160ms var(--ease-eco), transform 160ms var(--ease-eco);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -321,9 +202,5 @@ dialog.eco-lightbox[open]::backdrop {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-
-  .eco-shimmer::after {
-    display: none;
   }
 }

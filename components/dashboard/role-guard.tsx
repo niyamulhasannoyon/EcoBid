@@ -28,7 +28,7 @@ export function RoleGuard({
     if (loading || redirectedRef.current) return;
     if (!user) {
       redirectedRef.current = true;
-      router.replace("/login");
+      router.replace(requiredRole === "ADMIN" ? "/login?admin=1" : "/login");
       return;
     }
     if (user.role !== requiredRole) {
@@ -57,8 +57,8 @@ export function RoleGuard({
       );
     }
     return (
-      <div className="min-h-[100dvh] bg-ledger-surface md:flex md:items-center md:justify-center md:bg-[#F1F3F2] md:px-4 md:py-6">
-        <main className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-ledger-surface px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-8 max-md:rounded-none max-md:border-0 max-md:shadow-none md:h-[min(844px,calc(100dvh-3rem))] md:min-h-0 md:rounded-[28px] md:border md:border-black/[0.06] md:p-6 md:shadow-[0_20px_60px_-20px_rgba(15,23,42,0.12)]">
+      <div className="min-h-[100dvh] bg-ledger-canvas md:flex md:items-center md:justify-center md:bg-ledger-recessed md:px-4 md:py-6">
+        <main className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-ledger-canvas px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-8 max-md:rounded-none max-md:border-0 md:h-[min(844px,calc(100dvh-3rem))] md:min-h-0 md:rounded-2xl md:border md:border-ledger-border md:p-6">
           <div className="flex h-14 items-center justify-between border-b border-ledger-border pb-2">
             <Brand compact href="/" />
           </div>
