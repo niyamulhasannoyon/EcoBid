@@ -6,22 +6,29 @@ import { getAuthenticatedServerUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 
+function getSafeNextPath(raw?: string): string | null {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return null;
+  return raw;
+}
+
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ admin?: string }>;
+  searchParams: Promise<{ admin?: string; next?: string }>;
 }) {
+  const params = await searchParams;
+  const safeNext = getSafeNextPath(params.next);
+
   const user = await getAuthenticatedServerUser();
   if (user) {
-    redirect(getDashboardPathForRole(user.role));
+    redirect(safeNext ?? getDashboardPathForRole(user.role));
   }
 
-  const params = await searchParams;
   const showAdminAccess = params.admin === "1";
 
   return (
     <AuthSplitLayout mode="login">
-      <LoginForm showAdminAccess={showAdminAccess} />
+      <LoginForm showAdminAccess={showAdminAccess} nextPath={safeNext} />
     </AuthSplitLayout>
   );
 }

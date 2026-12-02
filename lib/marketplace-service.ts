@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import type { PaymentMethod } from "@prisma/client";
 import { errorResponse } from "@/lib/api-response";
+import { createNotificationRecord } from "@/lib/community-service";
 import { prisma } from "@/lib/db";
 import { fullPostInclude, serializeWastePost } from "@/lib/post-serializer";
 import type { WastePostItem } from "@/types/marketplace";
@@ -53,7 +54,7 @@ export async function acceptBidForPost(params: {
 
     const bid = await tx.bid.findUnique({
       where: { id: bidId },
-      select: { id: true, postId: true, status: true },
+      select: { id: true, postId: true, recyclerId: true, status: true },
     });
 
     if (!bid || bid.postId !== postId) {
@@ -108,6 +109,13 @@ export async function acceptBidForPost(params: {
         status: "PENDING",
       },
       data: { status: "REJECTED" },
+    });
+
+    await createNotificationRecord(tx, {
+      userId: bid.recyclerId,
+      type: "BID_ACCEPTED",
+      postId,
+      actorId: sellerId,
     });
 
     return tx.wastePost.findUniqueOrThrow({
@@ -267,6 +275,13 @@ export async function completePickupForPost(params: {
         otpVerifiedAt: now,
         completedAt: now,
       },
+    });
+
+    await createNotificationRecord(tx, {
+      userId: post.sellerId,
+      type: "POST_SOLD",
+      postId: post.id,
+      actorId: recyclerId,
     });
 
     const completed = await tx.wastePost.findUniqueOrThrow({

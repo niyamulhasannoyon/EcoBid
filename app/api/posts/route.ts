@@ -36,6 +36,8 @@ export async function GET(request: NextRequest) {
       ? parsedCategory.data
       : undefined;
 
+    // Legacy dashboard/orders endpoint: HOUSEHOLD stays strictly owner-scoped here;
+    // cross-household browsing uses GET /api/community/posts with serializeFeedPost().
     if (user.role === "HOUSEHOLD") {
       const posts = await prisma.wastePost.findMany({
         where: {
@@ -122,7 +124,7 @@ export async function GET(request: NextRequest) {
         prisma.wastePost.findMany({
           where: {
             AND: [
-              { status: "OPEN" },
+              { status: "OPEN", isHidden: false },
               ...(categoryFilter ? [{ category: categoryFilter }] : []),
               boundingBoxFilter,
               searchFilter,
@@ -198,6 +200,14 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const auth = await authenticateRequest(request, ["HOUSEHOLD"]);
   if (auth.error) return auth.error;
+
+  if (auth.rawUser.isSuspended) {
+    return errorResponse(
+      "ACCOUNT_SUSPENDED",
+      "Your account is currently suspended in read-only mode.",
+      403,
+    );
+  }
 
   let body: unknown;
   try {

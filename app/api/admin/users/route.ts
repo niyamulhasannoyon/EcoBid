@@ -55,6 +55,8 @@ export async function GET(request: NextRequest) {
           role: true,
           ratingAvg: true,
           ratingCount: true,
+          isSuspended: true,
+          commentBannedUntil: true,
           createdAt: true,
           recycler: {
             select: {
@@ -78,6 +80,9 @@ export async function GET(request: NextRequest) {
     return successResponse({
       users: users.map((u) => ({
         ...u,
+        commentBannedUntil: u.commentBannedUntil
+          ? u.commentBannedUntil.toISOString()
+          : null,
         createdAt: u.createdAt.toISOString(),
       })),
       pagination: {

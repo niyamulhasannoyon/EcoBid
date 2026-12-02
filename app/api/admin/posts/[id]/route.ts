@@ -49,10 +49,25 @@ export async function PATCH(
       );
     }
 
-    const updated = await prisma.wastePost.update({
-      where: { id },
-      data: { status: parsed.data.status },
-      select: { id: true, status: true },
+    const updated = await prisma.$transaction(async (tx) => {
+      const next = await tx.wastePost.update({
+        where: { id },
+        data: { status: parsed.data.status },
+        select: { id: true, status: true },
+      });
+      await tx.adminAuditLog.create({
+        data: {
+          adminId: auth.user.id,
+          action:
+            parsed.data.status === "CANCELLED"
+              ? "ADMIN_CANCEL_POST"
+              : "ADMIN_REOPEN_POST",
+          targetType: "POST",
+          targetId: id,
+          meta: { previousStatus: existing.status, nextStatus: parsed.data.status },
+        },
+      });
+      return next;
     });
 
     return successResponse({ post: updated });

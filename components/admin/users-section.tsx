@@ -1,10 +1,19 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Search, Star } from "lucide-react";
+import {
+  Ban,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  Star,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { StatusBadge } from "@/components/mobile/shared-ui";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import type {
   AdminUserRecord,
@@ -14,7 +23,9 @@ import type {
 type RoleFilter = "ALL" | "HOUSEHOLD" | "RECYCLER" | "ADMIN";
 
 export function UsersSection({ refreshKey }: { refreshKey: number }) {
+  const { showToast } = useToast();
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [pagination, setPagination] = useState<PaginationMeta>({
     total: 0,
     page: 1,
@@ -53,6 +64,34 @@ export function UsersSection({ refreshKey }: { refreshKey: number }) {
   useEffect(() => {
     void loadUsers();
   }, [loadUsers, refreshKey]);
+
+  const handleToggleSuspend = async (u: AdminUserRecord) => {
+    setBusyId(u.id);
+    try {
+      const nextSuspended = !u.isSuspended;
+      const { response, result } = await apiFetch(
+        `/api/admin/users/${u.id}/suspend`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ isSuspended: nextSuspended }),
+        },
+      );
+      if (response.ok && result.success) {
+        showToast({
+          title: nextSuspended ? "User suspended" : "User unsuspended",
+          tone: nextSuspended ? "ochre" : "success",
+        });
+        await loadUsers();
+      } else {
+        showToast({
+          title: result.error?.message ?? "Unable to update user.",
+          tone: "danger",
+        });
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -128,8 +167,11 @@ export function UsersSection({ refreshKey }: { refreshKey: number }) {
                   <th scope="col" className="px-4 py-3 font-medium">
                     Rating
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right font-medium">
+                  <th scope="col" className="px-4 py-3 font-medium">
                     Joined
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right font-medium">
+                    Moderation
                   </th>
                 </tr>
               </thead>
@@ -163,6 +205,9 @@ export function UsersSection({ refreshKey }: { refreshKey: number }) {
                         {u.recycler ? (
                           <StatusBadge status={u.recycler.verificationStatus} />
                         ) : null}
+                        {u.isSuspended ? (
+                          <StatusBadge status="REJECTED" />
+                        ) : null}
                       </div>
                     </td>
                     <td className="px-4 py-3.5 font-mono text-[11px] tabular-nums text-ledger-secondary">
@@ -189,8 +234,31 @@ export function UsersSection({ refreshKey }: { refreshKey: number }) {
                         <span className="text-ledger-muted">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-[11px] tabular-nums text-ledger-muted">
+                    <td className="px-4 py-3.5 font-mono text-[11px] tabular-nums text-ledger-muted">
                       {new Date(u.createdAt).toLocaleDateString("en-BD")}
+                    </td>
+                    <td className="px-4 py-3.5 text-right">
+                      {u.role !== "ADMIN" ? (
+                        <Button
+                          size="small"
+                          variant={u.isSuspended ? "secondary" : "danger"}
+                          className="min-h-[34px] px-2.5 text-xs"
+                          disabled={busyId === u.id}
+                          onClick={() => void handleToggleSuspend(u)}
+                        >
+                          {u.isSuspended ? (
+                            <>
+                              <CheckCircle2 size={13} /> Restore
+                            </>
+                          ) : (
+                            <>
+                              <Ban size={13} /> Suspend
+                            </>
+                          )}
+                        </Button>
+                      ) : (
+                        <span className="text-ledger-muted">—</span>
+                      )}
                     </td>
                   </tr>
                 ))}

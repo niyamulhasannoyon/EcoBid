@@ -17,6 +17,10 @@ export function toPublicUser(user: UserWithRecycler): User {
     role: user.role,
     ratingAvg: user.ratingAvg,
     ratingCount: user.ratingCount,
+    isSuspended: user.isSuspended,
+    commentBannedUntil: user.commentBannedUntil
+      ? user.commentBannedUntil.toISOString()
+      : null,
     recyclerProfile: user.recycler
       ? {
           businessName: user.recycler.businessName,

@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   BadgeCheck,
   Check,
-  Home,
   LoaderCircle,
   MapPin,
   Package,
@@ -12,6 +11,7 @@ import {
   PlusCircle,
   Star,
   User as UserIcon,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -39,7 +39,7 @@ import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
 import type { WastePostItem } from "@/types/marketplace";
 
-type HouseholdNavTab = "home" | "post" | "orders" | "profile";
+type HouseholdNavTab = "community" | "post" | "orders" | "profile";
 
 export function HouseholdPostDetail({ postId }: { postId: string }) {
   const { user } = useAuth();
@@ -89,7 +89,7 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
       router.push("/dashboard/household/post");
       return;
     }
-    if (tab === "home") {
+    if (tab === "community") {
       router.push("/dashboard/household");
       return;
     }
@@ -173,7 +173,7 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
       activeTab="orders"
       onTabChange={handleTabChange}
       tabs={[
-        { id: "home", label: "Home", icon: Home },
+        { id: "community", label: "Community", icon: Users },
         { id: "post", label: "Post", icon: PlusCircle },
         { id: "orders", label: "Orders", icon: Package },
         { id: "profile", label: "Profile", icon: UserIcon },

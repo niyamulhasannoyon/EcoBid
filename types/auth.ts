@@ -21,6 +21,8 @@ export interface User {
   role: UserRole;
   ratingAvg: number;
   ratingCount: number;
+  isSuspended?: boolean;
+  commentBannedUntil?: string | null;
   recyclerProfile?: RecyclerProfile | null;
 }
 

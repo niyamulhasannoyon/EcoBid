@@ -19,6 +19,7 @@ import {
 import { OverviewSection } from "@/components/admin/overview-section";
 import { PostsSection } from "@/components/admin/posts-section";
 import { RecyclersSection } from "@/components/admin/recyclers-section";
+import { ReportsSection } from "@/components/admin/reports-section";
 import { UsersSection } from "@/components/admin/users-section";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { useToast } from "@/components/ui/toast";
@@ -46,6 +47,7 @@ const INITIAL_STATS: AdminStats = {
   pendingRecyclers: 0,
   openDisputes: 0,
   pendingResets: 0,
+  openReports: 0,
 };
 
 export function AdminDashboard() {
@@ -268,6 +270,13 @@ export function AdminDashboard() {
         <PostsSection
           refreshKey={refreshKey}
           onPostMutated={() => void loadData()}
+        />
+      ) : null}
+
+      {activeSection === "reports" ? (
+        <ReportsSection
+          refreshKey={refreshKey}
+          onModerated={() => void loadData()}
         />
       ) : null}
 

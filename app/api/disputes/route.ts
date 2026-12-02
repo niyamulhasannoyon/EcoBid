@@ -12,6 +12,13 @@ import { createDisputeSchema } from "@/lib/validations/marketplace";
 export async function POST(request: NextRequest) {
   const auth = await authenticateRequest(request, ["HOUSEHOLD", "RECYCLER"]);
   if (auth.error) return auth.error;
+  if (auth.rawUser.isSuspended) {
+    return errorResponse(
+      "ACCOUNT_SUSPENDED",
+      "Your account is currently suspended in read-only mode.",
+      403,
+    );
+  }
 
   let body: unknown;
   try {

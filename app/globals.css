@@ -157,6 +157,21 @@ dialog.eco-lightbox[open]::backdrop {
   }
 }
 
+@keyframes eco-heart-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.28);
+  }
+  70% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 @keyframes eco-sheet-up {
   from {
     opacity: 0;
@@ -298,6 +313,10 @@ dialog.eco-lightbox[open]::backdrop {
 
 .eco-pop {
   animation: eco-pop 160ms var(--ease-eco) both;
+}
+
+.eco-heart-pop {
+  animation: eco-heart-pop 320ms var(--ease-spring) both;
 }
 
 .eco-shake {

@@ -29,6 +29,8 @@ export async function GET(
     });
     if (!post) return errorResponse("NOT_FOUND", "Listing not found.", 404);
 
+    // Legacy full-post detail endpoint stays owner-scoped for HOUSEHOLD (exposes full bids & OTP);
+    // cross-user post inspection uses GET /api/community/posts/[id] via serializeFeedPost().
     if (auth.user.role === "HOUSEHOLD" && post.sellerId !== auth.user.id) {
       return errorResponse(
         "FORBIDDEN",
@@ -69,6 +71,14 @@ export async function PATCH(
 ) {
   const auth = await authenticateRequest(request);
   if (auth.error) return auth.error;
+
+  if (auth.rawUser.isSuspended) {
+    return errorResponse(
+      "ACCOUNT_SUSPENDED",
+      "Your account is currently suspended in read-only mode.",
+      403,
+    );
+  }
 
   let body: unknown;
   try {

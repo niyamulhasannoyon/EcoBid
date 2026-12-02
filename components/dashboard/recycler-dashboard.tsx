@@ -3,19 +3,19 @@
 import {
   BadgeCheck,
   Banknote,
-  Compass,
   Gavel,
   LoaderCircle,
-  MapPin,
   Navigation,
   Phone,
-  Search,
   Star,
   Truck,
   User as UserIcon,
+  Users,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { CommunityFeed } from "@/components/community/CommunityFeed";
+import { NotificationBell } from "@/components/community/NotificationBell";
 import { MobileAppShell } from "@/components/mobile/app-shell";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
 import {
@@ -27,14 +27,12 @@ import {
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, TextareaField } from "@/components/ui/field";
-import { ImageLightbox } from "@/components/ui/image-lightbox";
+import { Field } from "@/components/ui/field";
 import { ListingCardSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import {
   PAYMENT_METHOD_LABELS,
-  WASTE_CATEGORIES,
   WASTE_CATEGORY_META,
 } from "@/lib/constants";
 import { triggerHaptic } from "@/lib/native";
@@ -49,8 +47,7 @@ import type {
   WastePostItem,
 } from "@/types/marketplace";
 
-type RecyclerTab = "feed" | "bids" | "pickups" | "profile";
-type FeedSort = "nearest" | "weight" | "newest";
+type RecyclerTab = "community" | "bids" | "pickups" | "profile";
 
 interface RecyclerBidRecord {
   id: string;
@@ -155,36 +152,13 @@ function SegmentedOtpInput({
 export function RecyclerDashboard() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const [activeTab, setActiveTab] = useState<RecyclerTab>("feed");
-  const [feedPosts, setFeedPosts] = useState<WastePostItem[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [activeTab, setActiveTab] = useState<RecyclerTab>("community");
+  const [communityRefreshKey, setCommunityRefreshKey] = useState(0);
   const [pickups, setPickups] = useState<WastePostItem[]>([]);
   const [myBids, setMyBids] = useState<RecyclerBidRecord[]>([]);
   const [rates, setRates] = useState<MarketRateItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-
-  const [categoryFilter, setCategoryFilter] = useState<WasteCategory | "ALL">(
-    "ALL",
-  );
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState<FeedSort>("nearest");
-
-  // Lightbox
-  const [lightboxData, setLightboxData] = useState<{
-    images: string[];
-    index: number;
-    title: string;
-  } | null>(null);
-
-  // Bid bottom sheet
-  const [bidPost, setBidPost] = useState<WastePostItem | null>(null);
-  const [pricePerKg, setPricePerKg] = useState("");
-  const [pickupEta, setPickupEta] = useState("Within 2 hours");
-  const [bidNote, setBidNote] = useState("");
-  const [bidBusy, setBidBusy] = useState(false);
-  const [bidError, setBidError] = useState("");
 
   // Complete Pickup bottom sheet
   const [completePost, setCompletePost] = useState<WastePostItem | null>(null);
@@ -213,153 +187,45 @@ export function RecyclerDashboard() {
     user?.recyclerProfile?.verificationStatus ?? "PENDING";
   const isVerified = verificationStatus === "VERIFIED";
 
-  const loadData = useCallback(
-    async (isRefresh = false) => {
-      if (isRefresh) setRefreshing(true);
-      try {
-        const params = new URLSearchParams();
-        if (categoryFilter !== "ALL") params.set("category", categoryFilter);
-        if (searchQuery.trim()) params.set("q", searchQuery.trim());
-        params.set("limit", "20");
-        const queryStr = params.toString();
+  const loadData = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    try {
+      const [postsRes, bidsRes, ratesRes] = await Promise.all([
+        apiFetch<{
+          pickups: WastePostItem[];
+        }>("/api/posts?limit=1"),
+        apiFetch<{ bids: RecyclerBidRecord[] }>("/api/bids"),
+        apiFetch<{ rates: MarketRateItem[] }>("/api/market-rates"),
+      ]);
 
-        const [postsRes, bidsRes, ratesRes] = await Promise.all([
-          apiFetch<{
-            posts: WastePostItem[];
-            pickups: WastePostItem[];
-            nextCursor?: string | null;
-          }>(`/api/posts?${queryStr}`),
-          apiFetch<{ bids: RecyclerBidRecord[] }>("/api/bids"),
-          apiFetch<{ rates: MarketRateItem[] }>("/api/market-rates"),
-        ]);
-
-        if (postsRes.response.ok && postsRes.result.success && postsRes.result.data) {
-          setFeedPosts(postsRes.result.data.posts);
-          setPickups(postsRes.result.data.pickups ?? []);
-          setNextCursor(postsRes.result.data.nextCursor ?? null);
-        }
-        if (bidsRes.response.ok && bidsRes.result.success && bidsRes.result.data) {
-          setMyBids(bidsRes.result.data.bids);
-        }
-        if (ratesRes.response.ok && ratesRes.result.success && ratesRes.result.data) {
-          setRates(ratesRes.result.data.rates);
-        }
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
+      if (postsRes.response.ok && postsRes.result.success && postsRes.result.data) {
+        setPickups(postsRes.result.data.pickups ?? []);
       }
-    },
-    [categoryFilter, searchQuery],
-  );
+      if (bidsRes.response.ok && bidsRes.result.success && bidsRes.result.data) {
+        setMyBids(bidsRes.result.data.bids);
+      }
+      if (ratesRes.response.ok && ratesRes.result.success && ratesRes.result.data) {
+        setRates(ratesRes.result.data.rates);
+      }
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "bids" || tab === "pickups" || tab === "profile" || tab === "community") {
+      setActiveTab(tab);
+    }
+  }, []);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
 
   useForegroundPolling(() => loadData(false), 15_000, activeTab !== "profile");
-
-  const handleLoadMore = async () => {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const params = new URLSearchParams();
-      if (categoryFilter !== "ALL") params.set("category", categoryFilter);
-      if (searchQuery.trim()) params.set("q", searchQuery.trim());
-      params.set("cursor", nextCursor);
-      params.set("limit", "20");
-
-      const { response, result } = await apiFetch<{
-        posts: WastePostItem[];
-        nextCursor?: string | null;
-      }>(`/api/posts?${params.toString()}`);
-
-      if (response.ok && result.success && result.data) {
-        const incoming = result.data.posts;
-        setFeedPosts((prev) => {
-          const seen = new Set(prev.map((p) => p.id));
-          return [...prev, ...incoming.filter((p) => !seen.has(p.id))];
-        });
-        setNextCursor(result.data.nextCursor ?? null);
-      }
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
-  const sortedFeedPosts = useMemo(() => {
-    const copy = [...feedPosts];
-    if (sortBy === "nearest") {
-      copy.sort((a, b) => {
-        const dA =
-          typeof a.distanceKm === "number" ? a.distanceKm : Number.POSITIVE_INFINITY;
-        const dB =
-          typeof b.distanceKm === "number" ? b.distanceKm : Number.POSITIVE_INFINITY;
-        if (dA !== dB) return dA - dB;
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      });
-    } else if (sortBy === "weight") {
-      copy.sort((a, b) => b.estimatedWeightKg - a.estimatedWeightKg);
-    } else {
-      copy.sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
-    }
-    return copy;
-  }, [feedPosts, sortBy]);
-
-  const openBidModal = (post: WastePostItem) => {
-    const existing = post.bids.find((b) => b.recyclerId === user?.id);
-    const refRate = rates.find((r) => r.category === post.category);
-    setBidPost(post);
-    setPricePerKg(
-      existing
-        ? String(existing.pricePerKg)
-        : String(
-            refRate?.minPriceBdt ?? WASTE_CATEGORY_META[post.category].defaultMin,
-          ),
-    );
-    setPickupEta(existing?.pickupEta ?? "Within 2 hours");
-    setBidNote(existing?.note ?? "");
-    setBidError("");
-  };
-
-  const handleSubmitBid = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!bidPost) return;
-    setBidBusy(true);
-    setBidError("");
-    try {
-      const { response, result } = await apiFetch(
-        `/api/posts/${bidPost.id}/bids`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            pricePerKg: Number(pricePerKg),
-            pickupEta,
-            note: bidNote,
-          }),
-        },
-      );
-      if (!response.ok || !result.success) {
-        setBidError(result.error?.message ?? "Unable to submit bid.");
-        void triggerHaptic("error");
-        return;
-      }
-      void triggerHaptic("success");
-      showToast({
-        title: "Bid submitted",
-        description: `৳${pricePerKg}/kg offer sent to seller.`,
-      });
-      setBidPost(null);
-      await loadData();
-    } catch {
-      setBidError("Connection error. Try again.");
-      void triggerHaptic("error");
-    } finally {
-      setBidBusy(false);
-    }
-  };
 
   const handleWithdrawBid = async (bidId: string) => {
     setActionBusyId(bidId);
@@ -457,12 +323,6 @@ export function RecyclerDashboard() {
     (p) => p.status === "BID_ACCEPTED" || p.status === "PICKUP_IN_PROGRESS",
   ).length;
 
-  const parsedBidPrice = Number(pricePerKg);
-  const estimatedBidTotal =
-    bidPost && Number.isFinite(parsedBidPrice) && parsedBidPrice > 0
-      ? Math.round(parsedBidPrice * bidPost.estimatedWeightKg)
-      : 0;
-
   const parsedActualWeight = Number(actualWeightKg);
   const finalPayoutBdt =
     completePost?.acceptedBid &&
@@ -474,8 +334,8 @@ export function RecyclerDashboard() {
   return (
     <MobileAppShell<RecyclerTab>
       title={
-        activeTab === "feed"
-          ? "Nearby"
+        activeTab === "community"
+          ? "Community"
           : activeTab === "bids"
             ? "My Bids"
             : activeTab === "pickups"
@@ -484,12 +344,18 @@ export function RecyclerDashboard() {
       }
       subtitle={user?.recyclerProfile?.businessName ?? user?.area}
       roleBadge={isVerified ? "Verified" : "Pending NID"}
-      onRefresh={() => void loadData(true)}
+      headerRight={<NotificationBell />}
+      onRefresh={() => {
+        void loadData(true);
+        if (activeTab === "community") {
+          setCommunityRefreshKey((k) => k + 1);
+        }
+      }}
       refreshing={refreshing}
       activeTab={activeTab}
       onTabChange={setActiveTab}
       tabs={[
-        { id: "feed", label: "Feed", icon: Compass },
+        { id: "community", label: "Community", icon: Users },
         { id: "bids", label: "Bids", icon: Gavel },
         {
           id: "pickups",
@@ -500,6 +366,15 @@ export function RecyclerDashboard() {
         { id: "profile", label: "Profile", icon: UserIcon },
       ]}
     >
+      {user?.isSuspended ? (
+        <div className="mb-4 rounded-2xl border border-ledger-crimson/35 bg-ledger-crimson/10 p-3.5 text-xs text-ledger-crimson">
+          <p className="font-bold">Account suspended (read-only)</p>
+          <p className="mt-0.5">
+            Bidding, liking, and commenting are disabled while your account is under review.
+          </p>
+        </div>
+      ) : null}
+
       {!isVerified ? (
         <div
           className={`mb-4 rounded-2xl border p-3.5 ${
@@ -519,245 +394,17 @@ export function RecyclerDashboard() {
           <p className="mt-1 text-xs leading-relaxed text-ledger-secondary">
             {verificationStatus === "REJECTED"
               ? "Your NID could not be approved. Contact support."
-              : "An admin is reviewing your NID. Bidding unlocks once approved."}
+              : "An admin is reviewing your NID. You can browse, like, and comment; bidding unlocks once approved."}
           </p>
         </div>
       ) : null}
 
-      {activeTab === "feed" ? (
-        <div className="space-y-4">
-          <search>
-            <div className="relative flex items-center">
-              <Search
-                size={16}
-                className="pointer-events-none absolute left-3.5 text-ledger-muted"
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search area or material..."
-                className="min-h-[46px] w-full rounded-2xl border border-ledger-border bg-ledger-surface pl-10 pr-3.5 text-base text-ledger-ink shadow-ledger outline-none placeholder:text-ledger-muted focus:border-ledger-forest focus:ring-4 focus:ring-ledger-ringFocus"
-              />
-            </div>
-          </search>
-
-          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-            <button
-              type="button"
-              onClick={() => {
-                void triggerHaptic("light");
-                setCategoryFilter("ALL");
-              }}
-              className={`min-h-[38px] shrink-0 rounded-full border px-3.5 text-xs font-bold transition active:scale-[0.98] ${
-                categoryFilter === "ALL"
-                  ? "border-ledger-forest bg-ledger-forest text-ledger-forestInk shadow-sm"
-                  : "border-ledger-border bg-ledger-surface text-ledger-secondary"
-              }`}
-            >
-              All
-            </button>
-            {WASTE_CATEGORIES.map((cat) => {
-              const meta = WASTE_CATEGORY_META[cat];
-              const selected = categoryFilter === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => {
-                    void triggerHaptic("light");
-                    setCategoryFilter(cat);
-                  }}
-                  className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition active:scale-[0.98] ${
-                    selected
-                      ? "border-ledger-forest bg-ledger-forest text-ledger-forestInk shadow-sm"
-                      : "border-ledger-border bg-ledger-surface text-ledger-secondary"
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 rounded-full"
-                    style={{
-                      backgroundColor: selected ? "#FFFFFF" : meta.swatchColor,
-                    }}
-                  />
-                  {meta.shortLabel}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-3 gap-1 rounded-2xl border border-ledger-border bg-ledger-recessed p-1">
-            {(
-              [
-                ["nearest", "Nearest"],
-                ["weight", "Heaviest"],
-                ["newest", "Newest"],
-              ] as const
-            ).map(([key, label]) => {
-              const active = sortBy === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => {
-                    void triggerHaptic("light");
-                    setSortBy(key);
-                  }}
-                  className={`min-h-[34px] rounded-xl px-2 text-xs font-bold transition ${
-                    active
-                      ? "bg-ledger-surface text-ledger-ink shadow-sm"
-                      : "text-ledger-muted hover:text-ledger-ink"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-
-          {loading ? (
-            <div>
-              <ListingCardSkeleton />
-              <ListingCardSkeleton />
-              <ListingCardSkeleton />
-            </div>
-          ) : sortedFeedPosts.length === 0 ? (
-            <EmptyState
-              title="No open posts nearby"
-              description="Expand your service radius in Profile or check back later."
-            />
-          ) : (
-            <div className="space-y-3">
-              {sortedFeedPosts.map((post) => {
-                const myExistingBid = post.bids.find(
-                  (b) => b.recyclerId === user?.id,
-                );
-                const highestBid = post.bids[0];
-                const meta = WASTE_CATEGORY_META[post.category];
-                return (
-                  <article
-                    key={post.id}
-                    className="rounded-2xl border border-ledger-border bg-ledger-surface p-4 shadow-ledger"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-start gap-3">
-                        <span
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                          style={{ backgroundColor: `${meta.swatchColor}16` }}
-                        >
-                          <WasteCategoryGlyph category={post.category} size={18} />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-[11px] font-medium text-ledger-secondary">
-                            {meta.shortLabel} ·{" "}
-                            <span className="font-mono font-bold tabular-nums text-ledger-ink">
-                              {post.estimatedWeightKg} kg
-                            </span>
-                            {typeof post.distanceKm === "number" ? (
-                              <span className="font-mono tabular-nums text-ledger-muted">
-                                {" "}
-                                · {post.distanceKm} km
-                              </span>
-                            ) : null}
-                          </p>
-                          <h2 className="mt-0.5 text-sm font-bold text-ledger-ink">
-                            {post.title}
-                          </h2>
-                        </div>
-                      </div>
-                      {highestBid ? (
-                        <div className="shrink-0 rounded-xl border border-ledger-border bg-ledger-recessed px-2.5 py-1 text-right">
-                          <span className="block text-[10px] font-medium text-ledger-muted">
-                            Top bid
-                          </span>
-                          <span className="font-mono text-xs font-bold tabular-nums text-ledger-accentInk">
-                            ৳{highestBid.pricePerKg}/kg
-                          </span>
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ledger-secondary">
-                      {post.description}
-                    </p>
-
-                    {post.photos.length > 0 ? (
-                      <div className="mt-3 flex gap-2 overflow-x-auto">
-                        {post.photos.map((src, i) => (
-                          <button
-                            key={i}
-                            type="button"
-                            aria-label={`Inspect photo ${i + 1} for ${post.title}`}
-                            onClick={() =>
-                              setLightboxData({
-                                images: post.photos,
-                                index: i,
-                                title: post.title,
-                              })
-                            }
-                            className="shrink-0 overflow-hidden rounded-xl border border-ledger-border bg-ledger-recessed transition active:scale-[0.97]"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={src}
-                              alt={`Listing ${i + 1}`}
-                              className="h-16 w-20 object-cover"
-                            />
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
-
-                    <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-ledger-border/70 pt-3">
-                      <div className="min-w-0">
-                        <p className="flex items-center gap-1 truncate text-xs font-semibold text-ledger-ink">
-                          <MapPin
-                            size={12}
-                            className="shrink-0 text-ledger-accentInk"
-                          />
-                          <span className="truncate">{post.area}</span>
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-ledger-muted">
-                          {post.pickupWindow}
-                        </p>
-                      </div>
-                      <Button
-                        size="small"
-                        disabled={!isVerified}
-                        variant={myExistingBid ? "secondary" : "primary"}
-                        onClick={() => openBidModal(post)}
-                      >
-                        {myExistingBid
-                          ? `Update (৳${myExistingBid.pricePerKg})`
-                          : "Place bid"}
-                      </Button>
-                    </div>
-                  </article>
-                );
-              })}
-
-              {nextCursor ? (
-                <div className="pt-2">
-                  <Button
-                    variant="secondary"
-                    className="w-full"
-                    disabled={loadingMore}
-                    onClick={handleLoadMore}
-                  >
-                    {loadingMore ? (
-                      <>
-                        <LoaderCircle size={15} className="animate-spin" /> Loading...
-                      </>
-                    ) : (
-                      "Load more"
-                    )}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-          )}
-        </div>
+      {activeTab === "community" ? (
+        <CommunityFeed
+          rates={rates}
+          refreshSignal={communityRefreshKey}
+          onBidSuccess={() => loadData(false)}
+        />
       ) : null}
 
       {activeTab === "bids" ? (
@@ -1024,98 +671,6 @@ export function RecyclerDashboard() {
       ) : null}
 
       {activeTab === "profile" ? <ProfileTab /> : null}
-
-      <ImageLightbox
-        images={lightboxData?.images ?? []}
-        initialIndex={lightboxData ? lightboxData.index : null}
-        altPrefix={lightboxData?.title ?? "Waste material"}
-        onClose={() => setLightboxData(null)}
-      />
-
-      <BottomSheet
-        open={Boolean(bidPost)}
-        onClose={() => setBidPost(null)}
-        title={bidPost?.title ?? "Place Bid"}
-        subtitle={
-          bidPost
-            ? `${WASTE_CATEGORY_META[bidPost.category].label} · Est. ${bidPost.estimatedWeightKg} kg`
-            : undefined
-        }
-      >
-        {bidPost ? (
-          <form onSubmit={handleSubmitBid} className="space-y-4">
-            <div className="flex items-center justify-between rounded-xl border border-ledger-border bg-ledger-recessed px-3.5 py-2.5 text-xs">
-              <span className="text-ledger-secondary">Reference range</span>
-              <span className="font-mono font-semibold tabular-nums text-ledger-ink">
-                ৳
-                {rates.find((r) => r.category === bidPost.category)
-                  ?.minPriceBdt ??
-                  WASTE_CATEGORY_META[bidPost.category].defaultMin}
-                –
-                {rates.find((r) => r.category === bidPost.category)
-                  ?.maxPriceBdt ??
-                  WASTE_CATEGORY_META[bidPost.category].defaultMax}
-                /kg
-              </span>
-            </div>
-
-            <Field
-              label="Your offer (BDT per kg)"
-              type="number"
-              step="0.5"
-              min="1"
-              required
-              inputMode="decimal"
-              inputClassName="font-mono font-semibold tabular-nums"
-              value={pricePerKg}
-              onChange={(e) => setPricePerKg(e.target.value)}
-            />
-
-            <div className="flex items-center justify-between rounded-xl bg-ledger-recessed px-3.5 py-2.5">
-              <span className="text-xs font-medium text-ledger-secondary">
-                Estimated total ({bidPost.estimatedWeightKg} kg)
-              </span>
-              <span className="font-mono text-base font-bold tabular-nums text-ledger-ink">
-                ৳{estimatedBidTotal}
-              </span>
-            </div>
-
-            <Field
-              label="Pickup ETA"
-              placeholder="e.g. Today 3:00 PM"
-              value={pickupEta}
-              onChange={(e) => setPickupEta(e.target.value)}
-            />
-
-            <TextareaField
-              label="Note to seller (optional)"
-              placeholder="Digital scale brought on-site, instant cash or bKash..."
-              value={bidNote}
-              onChange={(e) => setBidNote(e.target.value)}
-            />
-
-            {bidError ? (
-              <p
-                role="alert"
-                className="rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3 py-2.5 text-xs font-medium text-ledger-crimson"
-              >
-                {bidError}
-              </p>
-            ) : null}
-
-            <Button type="submit" disabled={bidBusy} className="w-full">
-              {bidBusy ? (
-                <>
-                  <LoaderCircle size={16} className="animate-spin" />{" "}
-                  Submitting...
-                </>
-              ) : (
-                "Submit BDT/kg Offer"
-              )}
-            </Button>
-          </form>
-        ) : null}
-      </BottomSheet>
 
       <BottomSheet
         open={Boolean(completePost)}

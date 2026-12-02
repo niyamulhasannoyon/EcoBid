@@ -4,8 +4,11 @@ import {
   ArrowRight,
   CheckCircle2,
   Download,
+  Heart,
   Home,
   KeyRound,
+  MapPin,
+  MessageCircle,
   Recycle,
   Scale,
   ShieldCheck,
@@ -36,6 +39,7 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
 import { getDashboardPathForRole } from "@/lib/geo";
 import { isNativePlatform } from "@/lib/native";
+import type { AnonymizedTeaserItem } from "@/types/community";
 import type { WasteCategory } from "@/types/marketplace";
 import { NativeWelcome } from "@/components/mobile/native-welcome";
 
@@ -47,7 +51,13 @@ interface RateRow {
 
 type InfoModalType = "support" | "terms" | "privacy" | null;
 
-export function WelcomeScreen({ rates }: { rates: RateRow[] }) {
+export function WelcomeScreen({
+  rates,
+  teasers = [],
+}: {
+  rates: RateRow[];
+  teasers?: AnonymizedTeaserItem[];
+}) {
   const { user, loading } = useAuth();
   const router = useRouter();
   const didRedirectRef = useRef(false);
@@ -345,6 +355,87 @@ export function WelcomeScreen({ rates }: { rates: RateRow[] }) {
             })}
           </div>
         </section>
+
+        {/* Anonymized Community Feed Teaser */}
+        {teasers.length > 0 ? (
+          <section
+            aria-labelledby="community-teaser-heading"
+            className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8"
+          >
+            <Reveal>
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-ledger-accentInk">
+                    Community Feed
+                  </p>
+                  <h2
+                    id="community-teaser-heading"
+                    className="mt-1 text-2xl font-extrabold tracking-tight text-ledger-ink sm:text-3xl"
+                  >
+                    Live neighborhood listings
+                  </h2>
+                </div>
+                <Link
+                  href="/login"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-ledger-border bg-ledger-surface px-4 text-xs font-bold text-ledger-accentInk shadow-ledger transition hover:bg-ledger-recessed"
+                >
+                  Sign in to bid &amp; comment <ArrowRight size={13} />
+                </Link>
+              </div>
+            </Reveal>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {teasers.map((item) => {
+                const meta = WASTE_CATEGORY_META[item.category];
+                return (
+                  <Link
+                    key={item.id}
+                    href={`/community/posts/${item.id}`}
+                    className="group flex flex-col justify-between rounded-2xl border border-ledger-border bg-ledger-surface p-4 shadow-ledger transition hover:-translate-y-0.5 hover:border-ledger-forest/35 hover:shadow-soft"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="inline-flex items-center gap-1.5 rounded-full border border-ledger-border/70 px-2.5 py-0.5 text-[11px] font-semibold text-ledger-ink"
+                          style={{ backgroundColor: `${meta.swatchColor}14` }}
+                        >
+                          <WasteCategoryGlyph category={item.category} size={13} />
+                          {meta.shortLabel}
+                        </span>
+                        <span className="font-mono text-xs font-bold tabular-nums text-ledger-ink">
+                          {item.estimatedWeightKg} kg
+                        </span>
+                      </div>
+                      <h3 className="mt-2.5 line-clamp-1 text-sm font-bold text-ledger-ink group-hover:text-ledger-accentInk">
+                        {item.title}
+                      </h3>
+                      <p className="mt-1 flex items-center gap-1 text-xs text-ledger-secondary">
+                        <MapPin size={12} className="text-ledger-accentInk" />
+                        {item.area} · {item.pickupWindow}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between border-t border-ledger-border/70 pt-3 text-xs">
+                      <span className="flex items-center gap-3 font-mono text-[11px] tabular-nums text-ledger-muted">
+                        <span className="inline-flex items-center gap-1">
+                          <Heart size={12} /> {item.likeCount}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <MessageCircle size={12} /> {item.commentCount}
+                        </span>
+                      </span>
+                      <span className="font-mono font-bold tabular-nums text-ledger-accentInk">
+                        {item.topPricePerKg !== null
+                          ? `Best ৳${item.topPricePerKg}/kg`
+                          : `${item.bidCount} bids`}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
 
         {/* How It Works */}
         <section

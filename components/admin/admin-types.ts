@@ -10,6 +10,7 @@ export type AdminSection =
   | "overview"
   | "recyclers"
   | "posts"
+  | "reports"
   | "disputes"
   | "resets"
   | "users"
@@ -59,6 +60,7 @@ export interface AdminStats {
   pendingRecyclers: number;
   openDisputes: number;
   pendingResets: number;
+  openReports: number;
 }
 
 export interface CategoryBreakdownItem {
@@ -103,6 +105,8 @@ export interface AdminUserRecord {
   role: "HOUSEHOLD" | "RECYCLER" | "ADMIN";
   ratingAvg: number;
   ratingCount: number;
+  isSuspended?: boolean;
+  commentBannedUntil?: string | null;
   createdAt: string;
   recycler: {
     id: string;

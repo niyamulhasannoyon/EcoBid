@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
       recentTransactions,
       postsByCategory,
       completedTransactionsByPost,
+      openReportsCount,
     ] = await Promise.all([
       prisma.recyclerProfile.findMany({
         include: {
@@ -119,6 +120,9 @@ export async function GET(request: NextRequest) {
           totalAmountBdt: true,
           post: { select: { category: true } },
         },
+      }),
+      prisma.contentReport.count({
+        where: { status: "OPEN" },
       }),
     ]);
 
@@ -229,6 +233,7 @@ export async function GET(request: NextRequest) {
         openDisputes: disputes.filter((d) => d.status === "OPEN").length,
         pendingResets: passwordResets.filter((r) => r.status === "PENDING")
           .length,
+        openReports: openReportsCount,
       },
       categoryBreakdown: Array.from(categoryStatsMap.values()),
       recentTransactions: recentTransactions.map((tx) => ({

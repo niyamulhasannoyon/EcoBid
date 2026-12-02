@@ -5,6 +5,7 @@ import {
   successResponse,
   validationErrorResponse,
 } from "@/lib/api-response";
+import { createNotificationRecord } from "@/lib/community-service";
 import { prisma } from "@/lib/db";
 import { authenticateRequest } from "@/lib/server-auth";
 import { placeBidSchema } from "@/lib/validations/marketplace";
@@ -25,6 +26,14 @@ export async function POST(
 ) {
   const auth = await authenticateRequest(request, ["RECYCLER"]);
   if (auth.error) return auth.error;
+
+  if (auth.rawUser.isSuspended) {
+    return errorResponse(
+      "ACCOUNT_SUSPENDED",
+      "Your account is currently suspended in read-only mode.",
+      403,
+    );
+  }
 
   if (auth.rawUser.recycler?.verificationStatus !== "VERIFIED") {
     return errorResponse(
@@ -48,7 +57,9 @@ export async function POST(
   try {
     const { bid, existed } = await prisma.$transaction(async (tx) => {
       const post = await tx.wastePost.findUnique({ where: { id: postId } });
-      if (!post) throw new BidError("NOT_FOUND", "Listing not found.", 404);
+      if (!post || post.isHidden) {
+        throw new BidError("NOT_FOUND", "Listing not found.", 404);
+      }
       if (post.status !== "OPEN") {
         throw new BidError(
           "POST_NOT_OPEN",
@@ -94,6 +105,13 @@ export async function POST(
           pickupEta: parsed.data.pickupEta || null,
           status: "PENDING",
         },
+      });
+
+      await createNotificationRecord(tx, {
+        userId: post.sellerId,
+        type: "NEW_BID",
+        postId,
+        actorId: auth.user.id,
       });
 
       return { bid: savedBid, existed: Boolean(existingBid) };

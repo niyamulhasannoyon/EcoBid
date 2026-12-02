@@ -51,10 +51,25 @@ const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
     "Unable to read your Google profile. Please try again.",
 };
 
+function resolveSafeNextPath(nextProp?: string | null): string | null {
+  if (nextProp && nextProp.startsWith("/") && !nextProp.startsWith("//")) {
+    return nextProp;
+  }
+  if (typeof window !== "undefined") {
+    const raw = new URLSearchParams(window.location.search).get("next");
+    if (raw && raw.startsWith("/") && !raw.startsWith("//")) {
+      return raw;
+    }
+  }
+  return null;
+}
+
 export function LoginForm({
   showAdminAccess = false,
+  nextPath = null,
 }: {
   showAdminAccess?: boolean;
+  nextPath?: string | null;
 }) {
   const router = useRouter();
   const { user, loading, setSession } = useAuth();
@@ -83,8 +98,9 @@ export function LoginForm({
       if (fromParam === "guard") return;
     }
     didAutoRedirectRef.current = true;
-    router.replace(getDashboardPathForRole(user.role));
-  }, [loading, user, router]);
+    const target = resolveSafeNextPath(nextPath) ?? getDashboardPathForRole(user.role);
+    router.replace(target);
+  }, [loading, user, router, nextPath]);
 
   const {
     register,
@@ -120,7 +136,10 @@ export function LoginForm({
       didAutoRedirectRef.current = true;
       void triggerHaptic("success");
       await setSession(result.data.user, result.data.token);
-      router.replace(getDashboardPathForRole(result.data.user.role));
+      const target =
+        resolveSafeNextPath(nextPath) ??
+        getDashboardPathForRole(result.data.user.role);
+      router.replace(target);
     } catch {
       setSubmitError("Connection error. Check your internet and try again.");
       setErrorShakeKey((k) => k + 1);

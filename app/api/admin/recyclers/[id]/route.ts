@@ -29,12 +29,27 @@ export async function PATCH(
 
   const { id } = await context.params;
   try {
-    const updated = await prisma.recyclerProfile.update({
-      where: { id },
-      data: {
-        verificationStatus: parsed.data.status,
-        verifiedAt: parsed.data.status === "VERIFIED" ? new Date() : null,
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      const next = await tx.recyclerProfile.update({
+        where: { id },
+        data: {
+          verificationStatus: parsed.data.status,
+          verifiedAt: parsed.data.status === "VERIFIED" ? new Date() : null,
+        },
+      });
+      await tx.adminAuditLog.create({
+        data: {
+          adminId: auth.user.id,
+          action:
+            parsed.data.status === "VERIFIED"
+              ? "VERIFY_RECYCLER"
+              : "REJECT_RECYCLER",
+          targetType: "RECYCLER",
+          targetId: id,
+          meta: { userId: next.userId, status: parsed.data.status },
+        },
+      });
+      return next;
     });
 
     return successResponse({ recycler: updated });

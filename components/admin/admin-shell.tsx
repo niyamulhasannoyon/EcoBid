@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  Flag,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -34,6 +35,7 @@ const SECTION_TITLES: Record<AdminSection, string> = {
   overview: "Overview",
   recyclers: "Recyclers",
   posts: "Posts",
+  reports: "Content reports",
   disputes: "Disputes",
   resets: "Password resets",
   users: "Users",
@@ -81,6 +83,13 @@ export function AdminShell({
       label: "Posts",
       icon: Package,
       group: "operations",
+    },
+    {
+      id: "reports",
+      label: "Reports",
+      icon: Flag,
+      group: "moderation",
+      badge: stats.openReports,
     },
     {
       id: "disputes",

@@ -4,6 +4,7 @@ import { WASTE_CATEGORIES, WASTE_CATEGORY_META } from "@/lib/constants";
 import { prisma } from "@/lib/db";
 import { getDashboardPathForRole } from "@/lib/geo";
 import { getAuthenticatedServerUser } from "@/lib/server-auth";
+import type { AnonymizedTeaserItem } from "@/types/community";
 import type { WasteCategory } from "@/types/marketplace";
 
 export const dynamic = "force-dynamic";
@@ -19,9 +20,38 @@ export default async function HomePage() {
     minPriceBdt: number;
     maxPriceBdt: number;
   }> = [];
+  let teasers: AnonymizedTeaserItem[] = [];
 
   try {
-    const dbRates = await prisma.marketRate.findMany();
+    const [dbRates, rawPosts] = await Promise.all([
+      prisma.marketRate.findMany(),
+      prisma.wastePost.findMany({
+        where: {
+          status: "OPEN",
+          isHidden: false,
+          seller: { isSuspended: false },
+        },
+        select: {
+          id: true,
+          category: true,
+          title: true,
+          area: true,
+          estimatedWeightKg: true,
+          pickupWindow: true,
+          likeCount: true,
+          commentCount: true,
+          createdAt: true,
+          bids: {
+            where: { status: "PENDING" },
+            select: { pricePerKg: true },
+            orderBy: { pricePerKg: "desc" },
+          },
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 3,
+      }),
+    ]);
+
     dbRates.sort(
       (a, b) =>
         WASTE_CATEGORIES.indexOf(a.category) - WASTE_CATEGORIES.indexOf(b.category),
@@ -31,8 +61,23 @@ export default async function HomePage() {
       minPriceBdt: r.minPriceBdt,
       maxPriceBdt: r.maxPriceBdt,
     }));
+
+    teasers = rawPosts.map((p) => ({
+      id: p.id,
+      category: p.category,
+      title: p.title,
+      area: p.area,
+      estimatedWeightKg: p.estimatedWeightKg,
+      pickupWindow: p.pickupWindow,
+      topPricePerKg: p.bids[0]?.pricePerKg ?? null,
+      bidCount: p.bids.length,
+      likeCount: p.likeCount,
+      commentCount: p.commentCount,
+      createdAt: p.createdAt.toISOString(),
+    }));
   } catch {
     rates = [];
+    teasers = [];
   }
 
   if (rates.length === 0) {
@@ -43,5 +88,5 @@ export default async function HomePage() {
     }));
   }
 
-  return <WelcomeScreen rates={rates} />;
+  return <WelcomeScreen rates={rates} teasers={teasers} />;
 }

@@ -2,17 +2,19 @@
 
 import {
   ChevronRight,
-  Home,
   Package,
   Phone,
   PlusCircle,
   Star,
   User as UserIcon,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { CommunityFeed } from "@/components/community/CommunityFeed";
+import { NotificationBell } from "@/components/community/NotificationBell";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
 import { MobileAppShell } from "@/components/mobile/app-shell";
 import {
@@ -37,7 +39,7 @@ import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
 import type { MarketRateItem, WastePostItem } from "@/types/marketplace";
 
-type HouseholdTab = "home" | "post" | "orders" | "profile";
+type HouseholdTab = "community" | "post" | "orders" | "profile";
 
 interface HouseholdStats {
   totalRecycledKg: number;
@@ -49,7 +51,8 @@ interface HouseholdStats {
 export function HouseholdDashboard() {
   const { user } = useAuth();
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<HouseholdTab>("home");
+  const [activeTab, setActiveTab] = useState<HouseholdTab>("community");
+  const [communityRefreshKey, setCommunityRefreshKey] = useState(0);
   const [posts, setPosts] = useState<WastePostItem[]>([]);
   const [stats, setStats] = useState<HouseholdStats>({
     totalRecycledKg: 0,
@@ -76,8 +79,10 @@ export function HouseholdDashboard() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const tab = new URLSearchParams(window.location.search).get("tab");
-    if (tab === "orders" || tab === "profile" || tab === "home") {
+    if (tab === "orders" || tab === "profile" || tab === "community") {
       setActiveTab(tab);
+    } else if (tab === "home") {
+      setActiveTab("community");
     }
   }, []);
 
@@ -115,10 +120,6 @@ export function HouseholdDashboard() {
     setActiveTab(tab);
   };
 
-  const activePosts = posts.filter((p) =>
-    ["OPEN", "BID_ACCEPTED", "PICKUP_IN_PROGRESS"].includes(p.status),
-  );
-
   const activeOtpPosts = posts.filter(
     (p) =>
       (p.status === "BID_ACCEPTED" || p.status === "PICKUP_IN_PROGRESS") &&
@@ -138,20 +139,26 @@ export function HouseholdDashboard() {
   return (
     <MobileAppShell<HouseholdTab>
       title={
-        activeTab === "home"
-          ? "EcoBid"
+        activeTab === "community"
+          ? "Community"
           : activeTab === "orders"
             ? "Orders"
             : "Profile"
       }
       subtitle={user?.area}
       roleBadge="Household"
-      onRefresh={() => void loadData(true)}
+      headerRight={<NotificationBell />}
+      onRefresh={() => {
+        void loadData(true);
+        if (activeTab === "community") {
+          setCommunityRefreshKey((k) => k + 1);
+        }
+      }}
       refreshing={refreshing}
       activeTab={activeTab}
       onTabChange={handleTabChange}
       tabs={[
-        { id: "home", label: "Home", icon: Home },
+        { id: "community", label: "Community", icon: Users },
         { id: "post", label: "Post", icon: PlusCircle },
         {
           id: "orders",
@@ -162,65 +169,59 @@ export function HouseholdDashboard() {
         { id: "profile", label: "Profile", icon: UserIcon },
       ]}
     >
-      {activeTab === "home" ? (
-        <div className="space-y-6">
+      {user?.isSuspended ? (
+        <div className="mb-4 rounded-2xl border border-ledger-crimson/35 bg-ledger-crimson/10 p-3.5 text-xs text-ledger-crimson">
+          <p className="font-bold">Account suspended (read-only)</p>
+          <p className="mt-0.5">
+            Posting, liking, and commenting are disabled while your account is under review.
+          </p>
+        </div>
+      ) : null}
+
+      {activeTab === "community" ? (
+        <div className="space-y-5">
           {loading ? (
             <HeroLedgerSkeleton />
           ) : (
             <section
               aria-label="Summary"
-              className="relative overflow-hidden rounded-3xl bg-hero-gradient p-5 text-white shadow-elevated"
+              className="relative overflow-hidden rounded-3xl bg-hero-gradient p-4 text-white shadow-elevated"
             >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full"
-                style={{
-                  background:
-                    "radial-gradient(circle, rgba(255,255,255,0.18) 0%, transparent 70%)",
-                }}
-              />
-              <div className="relative z-10 flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-white/85">
-                  Hi, {firstName}
-                </p>
-                <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
-                  Scrap Ledger
-                </span>
-              </div>
-
-              <div className="relative z-10 mt-3">
-                <p className="text-[11px] font-medium text-white/75">
-                  Total Earned
-                </p>
-                <p className="mt-0.5 font-mono text-3xl font-extrabold tracking-tight tabular-nums text-white">
-                  ৳{stats.totalEarnedBdt}
-                </p>
-              </div>
-
-              <div className="relative z-10 mt-4 grid grid-cols-2 gap-2.5 rounded-2xl border border-white/15 bg-black/15 p-3">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-[11px] text-white/75">Recycled</p>
-                  <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-white">
-                    {stats.totalRecycledKg} kg
+                  <p className="text-[11px] font-semibold text-white/80">
+                    Hi, {firstName} · Scrap Ledger
+                  </p>
+                  <p className="mt-0.5 font-mono text-2xl font-extrabold tracking-tight tabular-nums text-white">
+                    ৳{stats.totalEarnedBdt}{" "}
+                    <span className="text-xs font-semibold text-emerald-200">
+                      ({stats.totalRecycledKg} kg)
+                    </span>
                   </p>
                 </div>
-                <div className="border-l border-white/15 pl-3">
-                  <p className="text-[11px] text-white/75">Active posts</p>
-                  <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-emerald-200">
-                    {stats.activePostsCount}
-                  </p>
-                </div>
-              </div>
-
-              <div className="relative z-10 mt-4">
                 <Link
                   href="/dashboard/household/post"
                   onClick={() => void triggerHaptic("light")}
-                  className="eco-btn-shimmer flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-bold text-emerald-950 shadow-soft transition active:scale-[0.98]"
+                  className="eco-btn-shimmer inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl bg-white px-3.5 text-xs font-bold text-emerald-950 shadow-soft transition active:scale-[0.98]"
                 >
-                  <PlusCircle size={17} /> Post recyclables
+                  <PlusCircle size={15} /> Post scrap
                 </Link>
               </div>
+              {stats.activePostsCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("orders")}
+                  className="mt-3 flex w-full items-center justify-between rounded-xl border border-white/15 bg-black/15 px-3 py-2 text-xs font-semibold text-white/95"
+                >
+                  <span>
+                    {stats.activePostsCount} active{" "}
+                    {stats.activePostsCount === 1 ? "post" : "posts"} ·{" "}
+                    {stats.pendingBidsCount} pending{" "}
+                    {stats.pendingBidsCount === 1 ? "bid" : "bids"}
+                  </span>
+                  <ChevronRight size={14} />
+                </button>
+              ) : null}
             </section>
           )}
 
@@ -249,7 +250,7 @@ export function HouseholdDashboard() {
           ) : null}
 
           <section>
-            <div className="mb-2.5 flex items-center justify-between px-0.5">
+            <div className="mb-2 flex items-center justify-between px-0.5">
               <h2 className="text-xs font-bold uppercase tracking-wider text-ledger-secondary">
                 Today&apos;s rates
               </h2>
@@ -263,24 +264,24 @@ export function HouseholdDashboard() {
                 return (
                   <div
                     key={rate.category}
-                    className="flex w-[126px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-ledger-border bg-ledger-surface p-3 shadow-ledger"
+                    className="flex w-[122px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-ledger-border bg-ledger-surface p-2.5 shadow-ledger"
                   >
                     <div className="flex items-center justify-between">
                       <span
-                        className="flex h-8 w-8 items-center justify-center rounded-xl"
+                        className="flex h-7 w-7 items-center justify-center rounded-xl"
                         style={{ backgroundColor: `${meta.swatchColor}16` }}
                       >
-                        <WasteCategoryGlyph category={rate.category} size={16} />
+                        <WasteCategoryGlyph category={rate.category} size={14} />
                       </span>
                       <span
                         className="h-2 w-2 rounded-full"
                         style={{ backgroundColor: meta.swatchColor }}
                       />
                     </div>
-                    <p className="mt-2 text-xs font-bold text-ledger-ink">
+                    <p className="mt-1.5 text-[11px] font-bold text-ledger-ink">
                       {meta.shortLabel}
                     </p>
-                    <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-ledger-accentInk">
+                    <p className="font-mono text-[11px] font-bold tabular-nums text-ledger-accentInk">
                       ৳{rate.minPriceBdt}–{rate.maxPriceBdt}
                     </p>
                   </div>
@@ -289,99 +290,12 @@ export function HouseholdDashboard() {
             </div>
           </section>
 
-          <section>
-            <div className="mb-2.5 flex items-center justify-between px-0.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-ledger-secondary">
-                Active posts ({activePosts.length})
-              </h2>
-              {posts.length > activePosts.length ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void triggerHaptic("light");
-                    setActiveTab("orders");
-                  }}
-                  className="text-xs font-bold text-ledger-accentInk"
-                >
-                  All orders
-                </button>
-              ) : null}
-            </div>
-
-            {loading ? (
-              <div>
-                <ListingCardSkeleton />
-                <ListingCardSkeleton />
-              </div>
-            ) : activePosts.length === 0 ? (
-              <EmptyState
-                title="No active posts"
-                description="List sorted recyclables to get per-kg offers from nearby buyers."
-              />
-            ) : (
-              <div className="space-y-2.5">
-                {activePosts.map((post) => {
-                  const pendingBids = post.bids.filter(
-                    (b) => b.status === "PENDING",
-                  );
-                  const topBid = pendingBids[0] ?? post.acceptedBid;
-                  const meta = WASTE_CATEGORY_META[post.category];
-                  return (
-                    <Link
-                      key={post.id}
-                      href={`/dashboard/household/posts/${post.id}`}
-                      onClick={() => void triggerHaptic("light")}
-                      className="block rounded-2xl border border-ledger-border bg-ledger-surface p-3.5 shadow-ledger transition active:scale-[0.99]"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-start gap-3">
-                          <span
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                            style={{ backgroundColor: `${meta.swatchColor}16` }}
-                          >
-                            <WasteCategoryGlyph category={post.category} size={18} />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-[11px] font-medium text-ledger-secondary">
-                              {meta.shortLabel} ·{" "}
-                              <span className="font-mono font-semibold tabular-nums text-ledger-ink">
-                                {post.estimatedWeightKg} kg
-                              </span>
-                            </p>
-                            <h3 className="mt-0.5 truncate text-sm font-bold text-ledger-ink">
-                              {post.title}
-                            </h3>
-                          </div>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          {post.status === "OPEN" ? (
-                            <span className="inline-flex rounded-full border border-ledger-border bg-ledger-recessed px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-ledger-ink">
-                              {pendingBids.length}{" "}
-                              {pendingBids.length === 1 ? "bid" : "bids"}
-                            </span>
-                          ) : (
-                            <StatusBadge status={post.status} />
-                          )}
-                        </div>
-                      </div>
-                      <div className="mt-3 flex items-center justify-between border-t border-ledger-border/70 pt-2.5 text-xs text-ledger-secondary">
-                        <span>{post.pickupWindow}</span>
-                        <span className="inline-flex items-center gap-1 font-mono font-bold tabular-nums text-ledger-accentInk">
-                          {topBid ? (
-                            `৳${topBid.pricePerKg}/kg`
-                          ) : (
-                            <span className="font-sans font-normal text-ledger-muted">
-                              No bids yet
-                            </span>
-                          )}
-                          <ChevronRight size={14} className="text-ledger-muted" />
-                        </span>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
+          <section aria-label="Community marketplace feed">
+            <CommunityFeed
+              rates={rates}
+              refreshSignal={communityRefreshKey}
+              onPostCancelled={() => loadData(false)}
+            />
           </section>
         </div>
       ) : null}

@@ -1,5 +1,15 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma, UserRole } from "@prisma/client";
+import {
+  COMMENT_EDIT_WINDOW_MS,
+  formatFeedDisplayName,
+  getAvatarInitials,
+  getAvatarTone,
+} from "@/lib/community-config";
 import { haversineDistanceKm } from "@/lib/geo";
+import type {
+  CommunityCommentItem,
+  CommunityPostItem,
+} from "@/types/community";
 import type { WastePostItem } from "@/types/marketplace";
 
 export const fullPostInclude = {
@@ -164,5 +174,226 @@ export function serializeWastePost(
       status: d.status,
       createdAt: d.createdAt.toISOString(),
     })),
+  };
+}
+
+/**
+ * Privacy-safe feed projection: intentionally omits seller phone/email/full address,
+ * pickupOtp, raw lat/lng, and other recyclers' bid identities.
+ */
+export const feedCommentSelect = {
+  id: true,
+  postId: true,
+  authorId: true,
+  parentId: true,
+  body: true,
+  status: true,
+  likeCount: true,
+  editedAt: true,
+  createdAt: true,
+  author: {
+    select: {
+      id: true,
+      fullName: true,
+      role: true,
+      recycler: {
+        select: {
+          businessName: true,
+          verificationStatus: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.PostCommentSelect;
+
+export type FeedCommentRecord = Prisma.PostCommentGetPayload<{
+  select: typeof feedCommentSelect;
+}>;
+
+export function buildFeedPostSelect(viewerId: string) {
+  return {
+    id: true,
+    sellerId: true,
+    category: true,
+    title: true,
+    description: true,
+    estimatedWeightKg: true,
+    photos: true,
+    area: true,
+    lat: true,
+    lng: true,
+    pickupWindow: true,
+    status: true,
+    likeCount: true,
+    commentCount: true,
+    createdAt: true,
+    updatedAt: true,
+    seller: {
+      select: {
+        id: true,
+        fullName: true,
+        area: true,
+        ratingAvg: true,
+        ratingCount: true,
+      },
+    },
+    bids: {
+      where: {
+        status: { in: ["PENDING", "ACCEPTED"] },
+      },
+      select: {
+        id: true,
+        recyclerId: true,
+        pricePerKg: true,
+        estimatedTotalBdt: true,
+        note: true,
+        pickupEta: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: [{ pricePerKg: "desc" }, { createdAt: "desc" }],
+    },
+    likes: {
+      where: { userId: viewerId },
+      select: { id: true },
+      take: 1,
+    },
+    saves: {
+      where: { userId: viewerId },
+      select: { id: true },
+      take: 1,
+    },
+  } satisfies Prisma.WastePostSelect;
+}
+
+export type FeedWastePost = Prisma.WastePostGetPayload<{
+  select: ReturnType<typeof buildFeedPostSelect>;
+}>;
+
+export function serializeFeedComment(
+  comment: FeedCommentRecord,
+  viewer: {
+    userId: string;
+    role: UserRole;
+  },
+  postSellerId: string,
+  options?: {
+    viewerLikedIds?: Set<string>;
+    replyCount?: number;
+    replies?: CommunityCommentItem[];
+    nowMs?: number;
+  },
+): CommunityCommentItem {
+  const nowMs = options?.nowMs ?? Date.now();
+  const displayName = formatFeedDisplayName(comment.author.fullName);
+  const isVerifiedRecycler =
+    comment.author.role === "RECYCLER" &&
+    comment.author.recycler?.verificationStatus === "VERIFIED";
+  const isAuthor = comment.authorId === viewer.userId;
+  const isPostOwner = postSellerId === viewer.userId;
+  const isAdmin = viewer.role === "ADMIN";
+  const withinEditWindow =
+    nowMs - comment.createdAt.getTime() <= COMMENT_EDIT_WINDOW_MS;
+
+  const isVisible = comment.status === "VISIBLE";
+
+  return {
+    id: comment.id,
+    postId: comment.postId,
+    parentId: comment.parentId,
+    body: isVisible
+      ? comment.body
+      : comment.status === "HIDDEN"
+        ? "[Hidden by moderator]"
+        : "[Comment deleted]",
+    status: comment.status,
+    likeCount: comment.likeCount,
+    viewerHasLiked: options?.viewerLikedIds?.has(comment.id) ?? false,
+    createdAt: comment.createdAt.toISOString(),
+    editedAt: comment.editedAt ? comment.editedAt.toISOString() : null,
+    replyCount: options?.replyCount ?? options?.replies?.length ?? 0,
+    ...(options?.replies ? { replies: options.replies } : {}),
+    author: {
+      id: comment.author.id,
+      displayName,
+      role: comment.author.role,
+      isVerifiedRecycler,
+      businessName: isVerifiedRecycler
+        ? (comment.author.recycler?.businessName ?? null)
+        : null,
+      initials: getAvatarInitials(displayName),
+      avatarColor: getAvatarTone(comment.author.id),
+    },
+    canEdit: isVisible && isAuthor && withinEditWindow,
+    canDelete: isVisible && (isAuthor || isPostOwner || isAdmin),
+  };
+}
+
+export function serializeFeedPost(
+  post: FeedWastePost,
+  viewer: {
+    userId: string;
+    role: UserRole;
+    lat?: number | null;
+    lng?: number | null;
+  },
+  recentComments: CommunityCommentItem[] = [],
+): CommunityPostItem {
+  const sellerDisplayName = formatFeedDisplayName(post.seller.fullName);
+  const activeBids = post.bids.filter(
+    (b) => b.status === "PENDING" || b.status === "ACCEPTED",
+  );
+  const topBid = activeBids[0] ?? null;
+  const viewerBid =
+    viewer.role === "RECYCLER"
+      ? (post.bids.find((b) => b.recyclerId === viewer.userId) ?? null)
+      : null;
+
+  return {
+    id: post.id,
+    sellerId: post.sellerId,
+    category: post.category,
+    title: post.title,
+    description: post.description,
+    estimatedWeightKg: post.estimatedWeightKg,
+    photos: post.photos,
+    area: post.area,
+    pickupWindow: post.pickupWindow,
+    status: post.status,
+    distanceKm: haversineDistanceKm(viewer.lat, viewer.lng, post.lat, post.lng),
+    createdAt: post.createdAt.toISOString(),
+    updatedAt: post.updatedAt.toISOString(),
+    likeCount: post.likeCount,
+    commentCount: post.commentCount,
+    viewerHasLiked: post.likes.length > 0,
+    viewerHasSaved: post.saves.length > 0,
+    seller: {
+      id: post.seller.id,
+      displayName: sellerDisplayName,
+      area: post.seller.area,
+      ratingAvg: post.seller.ratingAvg,
+      ratingCount: post.seller.ratingCount,
+      initials: getAvatarInitials(sellerDisplayName),
+      avatarColor: getAvatarTone(post.seller.id),
+    },
+    bidSummary: {
+      count: activeBids.length,
+      topPricePerKg: topBid ? topBid.pricePerKg : null,
+    },
+    myBid: viewerBid
+      ? {
+          id: viewerBid.id,
+          pricePerKg: viewerBid.pricePerKg,
+          estimatedTotalBdt: viewerBid.estimatedTotalBdt,
+          note: viewerBid.note,
+          pickupEta: viewerBid.pickupEta,
+          status: viewerBid.status,
+          createdAt: viewerBid.createdAt.toISOString(),
+          updatedAt: viewerBid.updatedAt.toISOString(),
+        }
+      : null,
+    recentComments,
+    isOwner: post.sellerId === viewer.userId,
   };
 }
