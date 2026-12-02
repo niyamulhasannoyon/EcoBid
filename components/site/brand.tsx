@@ -1,14 +1,20 @@
-import { Recycle } from "lucide-react";
 import Link from "next/link";
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link href="/" className="inline-flex items-center gap-2.5" aria-label="EcoBid home">
-      <span className={`grid place-items-center rounded-xl bg-gradient-to-br from-emerald-300 to-emerald-500 text-zinc-950 shadow-[0_6px_24px_rgba(16,185,129,0.18)] ${compact ? "h-8 w-8" : "h-10 w-10"}`}>
-        <Recycle size={compact ? 17 : 20} strokeWidth={2.5} />
+      <span
+        aria-hidden="true"
+        className={`flex flex-col justify-center gap-[3px] border border-zinc-700 bg-zinc-950 px-1.5 ${
+          compact ? "h-8 w-8 rounded-md" : "h-9 w-9 rounded-md"
+        }`}
+      >
+        <span className="h-[2px] w-full bg-zinc-100" />
+        <span className="h-[2px] w-2/3 bg-zinc-300" />
+        <span className="h-[2px] w-full bg-zinc-300" />
       </span>
-      <span className="text-lg font-bold tracking-tight text-white">
-        Eco<span className="text-emerald-300">Bid</span>
+      <span className="text-base font-semibold tracking-tight text-zinc-100">
+        EcoBid
       </span>
     </Link>
   );

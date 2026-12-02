@@ -13,14 +13,14 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-60 ${
-        size === "small" ? "px-3 py-2 text-sm" : "px-5 py-3 text-sm"
+      className={`inline-flex items-center justify-center gap-2 rounded-md border font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090B] disabled:cursor-not-allowed disabled:opacity-50 ${
+        size === "small" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm"
       } ${
         variant === "primary"
-          ? "bg-emerald-500 text-zinc-950 shadow-[0_8px_24px_rgba(16,185,129,0.16)] hover:-translate-y-0.5 hover:bg-emerald-400"
+          ? "border-emerald-500 bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
           : variant === "secondary"
-            ? "border border-white/10 bg-white/[0.05] text-white hover:bg-white/10"
-            : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
+            ? "border-zinc-800 bg-[#111113] text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900"
+            : "border-transparent bg-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
       } ${className}`}
       {...props}
     />

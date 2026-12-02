@@ -14,22 +14,23 @@ interface PasswordFieldProps
 export function PasswordField({ label, error, ...props }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
   return (
-    <div className="relative">
-      <Field
-        label={label}
-        error={error}
-        type={visible ? "text" : "password"}
-        className="pr-12"
-        {...props}
-      />
-      <button
-        type="button"
-        onClick={() => setVisible((current) => !current)}
-        aria-label={visible ? "Hide password" : "Show password"}
-        className="absolute right-3 top-[38px] rounded-md p-1.5 text-zinc-500 transition hover:text-white"
-      >
-        {visible ? <EyeOff size={17} /> : <Eye size={17} />}
-      </button>
-    </div>
+    <Field
+      label={label}
+      error={error}
+      type={visible ? "text" : "password"}
+      inputClassName="pr-10"
+      trailing={
+        <button
+          type="button"
+          onClick={() => setVisible((current) => !current)}
+          aria-label={visible ? "Hide password" : "Show password"}
+          aria-pressed={visible}
+          className="absolute inset-y-0 right-0 flex items-center pr-3 text-zinc-500 transition hover:text-zinc-200"
+        >
+          {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+        </button>
+      }
+      {...props}
+    />
   );
 }

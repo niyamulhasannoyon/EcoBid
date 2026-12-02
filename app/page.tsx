@@ -1,349 +1,290 @@
 import {
-  ArrowDownRight,
   ArrowRight,
-  ArrowUpRight,
   Banknote,
   Check,
-  ChevronRight,
-  CircleDollarSign,
   FileCheck2,
   Fingerprint,
   GlassWater,
-  Leaf,
+  MapPin,
   Recycle,
   Scale,
   ShieldCheck,
   Zap,
 } from "lucide-react";
 import Link from "next/link";
-import { DashboardPreview } from "@/components/site/dashboard-preview";
 import { SiteHeader } from "@/components/site/site-header";
-import { Button } from "@/components/ui/button";
 
 const rates = [
   {
-    name: "Plastic",
-    detail: "PET bottles, drums, buckets",
-    price: "৳25–45",
-    tag: "HIGH DEMAND",
+    material: "PET plastic",
+    detail: "Bottles and containers",
+    price: "৳35–45",
     icon: Recycle,
-    tone: "text-emerald-300",
   },
   {
-    name: "Paper & cardboard",
-    detail: "Newspapers, books, cartons",
+    material: "Paper & cardboard",
+    detail: "Books, cartons and paper",
     price: "৳12–25",
-    tag: "STEADY",
     icon: FileCheck2,
-    tone: "text-sky-300",
   },
   {
-    name: "Metal & iron",
-    detail: "Iron, tin, utensils, aluminum",
+    material: "Iron & metal",
+    detail: "Iron, tin and aluminum",
     price: "৳35–80",
-    tag: "TOP VALUE",
     icon: Scale,
-    tone: "text-amber-300",
   },
   {
-    name: "Glass",
-    detail: "Bottles, jars, intact glass",
+    material: "Glass",
+    detail: "Clean bottles and jars",
     price: "৳5–12",
-    tag: "STANDARD",
     icon: GlassWater,
-    tone: "text-violet-300",
   },
   {
-    name: "E-waste",
-    detail: "Phones, chargers, small devices",
+    material: "E-waste",
+    detail: "Phones and small devices",
     price: "৳80–450",
-    tag: "BY DEVICE",
     icon: Zap,
-    tone: "text-rose-300",
   },
 ];
 
 const steps = [
   {
     number: "01",
-    title: "Post your sorted waste",
-    description: "Choose materials, add an estimated weight, and select a pickup window.",
+    title: "Post your materials",
+    description: "List what you have and enter an estimated weight.",
     icon: FileCheck2,
   },
   {
     number: "02",
-    title: "Receive per-kg bids",
-    description: "Nearby NID-verified recyclers compete with clear ৳/kg offers.",
-    icon: ArrowDownRight,
+    title: "Compare local bids",
+    description: "Nearby recyclers make clear offers in BDT per kg.",
+    icon: Banknote,
   },
   {
     number: "03",
-    title: "Accept your best offer",
-    description: "Compare recycler ratings, price, and pickup time before choosing.",
-    icon: CircleDollarSign,
+    title: "Choose an offer",
+    description: "Review the price and pickup time before accepting.",
+    icon: Check,
   },
   {
     number: "04",
-    title: "Weigh & verify on-site",
-    description: "Confirm the final weight on a digital scale and verify with OTP.",
+    title: "Weigh and confirm",
+    description: "Check the final weight on a digital scale and confirm with OTP.",
     icon: Scale,
   },
   {
     number: "05",
-    title: "Get paid & rated",
-    description: "Complete the pickup, receive payment, and rate your experience.",
-    icon: Banknote,
+    title: "Complete collection",
+    description: "Receive payment and leave a rating after pickup.",
+    icon: Recycle,
   },
 ];
 
 const trustItems = [
   {
     icon: Fingerprint,
-    title: "NID-verified recyclers",
-    detail: "Recycler identities are reviewed before they can accept marketplace offers.",
-  },
-  {
-    icon: CircleDollarSign,
-    title: "Fair per-kg pricing",
-    detail: "Transparent reference rates and competitive bids make offers easier to compare.",
+    title: "NID-reviewed buyers",
+    description: "Recycler accounts are checked before bidding is enabled.",
   },
   {
     icon: Scale,
-    title: "Digital scale checks",
-    detail: "Agree on the final weight together before a pickup is completed.",
+    title: "Weight checked together",
+    description: "Confirm the collected weight on-site before payment.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Offers in the open",
+    description: "See each offer as a per-kilogram rate before you accept.",
   },
 ];
 
+function ActionLink({
+  href,
+  variant = "primary",
+  children,
+}: {
+  href: string;
+  variant?: "primary" | "secondary";
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`inline-flex h-10 items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090B] ${
+        variant === "primary"
+          ? "border-emerald-500 bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
+          : "border-zinc-800 bg-[#111113] text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900"
+      }`}
+    >
+      {children}
+    </Link>
+  );
+}
+
 export default function HomePage() {
   return (
-    <main className="min-h-screen">
+    <main className="min-h-screen bg-[#09090B]">
       <SiteHeader />
 
-      <div className="mx-auto max-w-[1360px] px-3 py-4 sm:px-5 lg:px-8 lg:py-7">
-        <div className="overflow-hidden rounded-[26px] border border-white/[0.08] bg-[#0b1115] shadow-[0_32px_100px_rgba(0,0,0,.32)] sm:rounded-[32px]">
-          <section className="relative isolate overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,rgba(16,185,129,.14),transparent_58%),linear-gradient(145deg,#102023_0%,#0d1b20_54%,#0b1518_100%)] px-5 pb-12 pt-16 text-center sm:px-10 sm:pb-16 sm:pt-20 lg:px-16 lg:pb-20 lg:pt-24">
-            <div className="hero-grid absolute inset-0 -z-10 opacity-30" />
-            <div className="absolute -left-36 top-16 -z-10 h-80 w-80 rounded-full bg-emerald-400/[0.07] blur-[110px]" />
-            <div className="absolute -right-36 bottom-0 -z-10 h-80 w-80 rounded-full bg-teal-400/[0.06] blur-[110px]" />
-
-            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-300/[0.07] px-4 py-2 text-[11px] font-semibold tracking-wide text-emerald-200 sm:text-xs">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.8)]" />
-              HYPERLOCAL REVERSE-BIDDING MARKETPLACE · BANGLADESH
-            </div>
-            <h1 className="mx-auto mt-8 max-w-5xl text-[2.7rem] font-semibold leading-[1.05] tracking-[-0.055em] text-white sm:mt-9 sm:text-6xl lg:text-[5rem]">
-              Turn household waste
-              <br />
-              into <span className="text-emerald-300">instant value.</span>
-            </h1>
-            <p className="mx-auto mt-6 max-w-3xl text-sm leading-7 text-slate-300/80 sm:mt-7 sm:text-lg sm:leading-8">
-              Post sorted plastic, paper, metal, or e-waste. Verified local
-              recyclers compete with per-kilogram bids and pick it up at your
-              doorstep.
-            </p>
-
-            <div className="mt-8 flex flex-col justify-center gap-3 sm:mt-9 sm:flex-row">
-              <Link href="/register?role=HOUSEHOLD">
-                <Button className="min-h-12 w-full px-6 text-sm sm:w-auto">
-                  <Recycle size={17} />
-                  Sell Your Waste
-                  <ArrowRight size={16} />
-                </Button>
-              </Link>
-              <Link href="/register?role=RECYCLER">
-                <Button
-                  variant="secondary"
-                  className="min-h-12 w-full border-white/15 bg-white/[0.045] px-6 text-sm hover:border-emerald-300/30 hover:bg-emerald-300/[0.06] sm:w-auto"
-                >
-                  <Leaf size={17} className="text-emerald-300" />
-                  Join as Recycler
-                  <ArrowUpRight size={16} />
-                </Button>
-              </Link>
-            </div>
-            <DashboardPreview />
-
-            <div className="mx-auto mt-8 flex max-w-2xl flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t border-white/[0.08] pt-6 text-xs text-zinc-400 sm:mt-10">
-              <span className="inline-flex items-center gap-2">
-                <Check size={14} className="text-emerald-300" />
-                Free to join
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <Check size={14} className="text-emerald-300" />
-                Pickup at your convenience
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <Check size={14} className="text-emerald-300" />
-                You choose the offer
-              </span>
-            </div>
-          </section>
-
-          <section
-            id="market-rates"
-            className="scroll-mt-24 border-t border-white/[0.07] bg-[#0c1418] px-5 py-12 sm:px-8 sm:py-14 lg:px-12"
-          >
-            <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
-                  Market snapshot
-                </p>
-                <h2 className="mt-2 text-xl font-semibold text-white sm:text-2xl">
-                  Live market reference rates
-                </h2>
-                <p className="mt-2 max-w-xl text-xs leading-5 text-zinc-400 sm:text-sm">
-                  Sample daily BDT/kg ranges to help you compare recycler bids fairly.
-                </p>
-              </div>
-              <div className="inline-flex items-center gap-2 self-start rounded-full border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-[10px] font-medium text-zinc-400 sm:self-auto">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                Updated today · BDT (৳)
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {rates.map(({ name, detail, price, tag, icon: Icon, tone }) => (
-                <article
-                  key={name}
-                  className="group rounded-2xl border border-white/[0.08] bg-[#111c20]/80 p-4 transition duration-200 hover:-translate-y-1 hover:border-emerald-300/20 hover:bg-[#122126]"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className={`grid h-10 w-10 place-items-center rounded-xl bg-white/[0.045] ${tone}`}>
-                      <Icon size={19} />
-                    </span>
-                    <span className="rounded-full border border-white/[0.07] bg-black/10 px-2 py-1 text-[9px] font-semibold tracking-wide text-zinc-500">
-                      {tag}
-                    </span>
-                  </div>
-                  <h3 className="mt-4 text-sm font-semibold text-zinc-100">{name}</h3>
-                  <p className="mt-1 min-h-8 text-[11px] leading-4 text-zinc-500">{detail}</p>
-                  <div className="mt-3 border-t border-white/[0.07] pt-3">
-                    <p className="text-lg font-semibold tracking-tight text-white">
-                      {price}
-                      <span className="ml-1 text-xs font-normal text-zinc-500">/kg</span>
-                    </p>
-                  </div>
-                </article>
-              ))}
-            </div>
-            <p className="mt-4 text-[10px] leading-4 text-zinc-600">
-              Rates are illustrative and can change based on material quality, quantity, and location.
-            </p>
-          </section>
-
-          <section
-            id="how-it-works"
-            className="scroll-mt-24 border-t border-white/[0.07] px-5 py-14 sm:px-8 sm:py-16 lg:px-12 lg:py-20"
-          >
-            <div className="mx-auto max-w-2xl text-center">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
-                Straightforward from start to finish
-              </p>
-              <h2 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                How EcoBid works
-              </h2>
-              <p className="mt-3 text-sm leading-6 text-zinc-400">
-                A clear, fair process from your first post to payment — with you in control.
-              </p>
-            </div>
-            <div className="mt-9 grid gap-3 sm:grid-cols-2 lg:mt-10 lg:grid-cols-5">
-              {steps.map(({ number, title, description, icon: Icon }, index) => (
-                <article
-                  key={number}
-                  className="relative rounded-2xl border border-white/[0.08] bg-[#101a1e]/75 p-4 sm:p-5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="grid h-10 w-10 place-items-center rounded-xl border border-emerald-300/15 bg-emerald-300/[0.06] text-emerald-200">
-                      <Icon size={18} />
-                    </span>
-                    <span className="font-mono text-xs text-zinc-600">{number}</span>
-                  </div>
-                  <h3 className="mt-4 text-sm font-semibold text-white">{title}</h3>
-                  <p className="mt-2 text-xs leading-5 text-zinc-500">{description}</p>
-                  {index < steps.length - 1 && (
-                    <ChevronRight
-                      className="absolute -right-[13px] top-8 z-10 hidden text-zinc-600 lg:block"
-                      size={20}
-                    />
-                  )}
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <section
-            id="trust"
-            className="scroll-mt-24 border-t border-white/[0.07] bg-[#0d171a] px-5 py-14 sm:px-8 sm:py-16 lg:px-12 lg:py-20"
-          >
-            <div className="grid gap-8 lg:grid-cols-[.8fr_1.2fr] lg:items-center">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
-                  Trust & safety
-                </p>
-                <h2 className="mt-3 text-2xl font-semibold leading-tight tracking-tight text-white sm:text-3xl">
-                  Better for your wallet. Better for your neighborhood.
-                </h2>
-                <p className="mt-4 max-w-lg text-sm leading-6 text-zinc-400">
-                  A more accountable recycling experience starts with verified people, transparent pricing, and a fair handoff.
-                </p>
-                <Link
-                  href="/register?role=HOUSEHOLD"
-                  className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-emerald-300 transition hover:gap-3"
-                >
-                  Make your first post <ArrowRight size={15} />
-                </Link>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {trustItems.map(({ icon: Icon, title, detail }) => (
-                  <article
-                    key={title}
-                    className="rounded-2xl border border-white/[0.08] bg-[#111c20]/75 p-4 sm:p-5"
-                  >
-                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-300/[0.07] text-emerald-200">
-                      <Icon size={19} />
-                    </span>
-                    <h3 className="mt-4 text-sm font-semibold text-white">{title}</h3>
-                    <p className="mt-2 text-xs leading-5 text-zinc-500">{detail}</p>
-                  </article>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <section className="border-t border-white/[0.07] px-5 py-10 sm:px-8 lg:px-12">
-            <div className="flex flex-col justify-between gap-5 rounded-2xl border border-emerald-300/15 bg-gradient-to-br from-emerald-400/[0.09] via-[#111c20] to-[#111c20] p-5 sm:flex-row sm:items-center sm:p-7">
-              <div>
-                <p className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-300">
-                  <ShieldCheck size={14} /> Your neighborhood can do better
-                </p>
-                <h2 className="mt-2 text-xl font-semibold tracking-tight text-white sm:text-2xl">
-                  Give recyclables a second life.
-                </h2>
-                <p className="mt-2 text-sm text-zinc-400">
-                  Join households and recyclers making local recycling work.
-                </p>
-              </div>
-              <Link href="/register?role=HOUSEHOLD" className="shrink-0">
-                <Button className="w-full sm:w-auto">
-                  Get started free <ArrowUpRight size={15} />
-                </Button>
-              </Link>
-            </div>
-          </section>
-
-          <footer className="flex flex-col gap-3 border-t border-white/[0.07] px-5 py-5 text-xs sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
-            <Link href="/" className="inline-flex items-center gap-2 font-semibold text-white">
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-300 text-[#07120f]">
-                <Recycle size={15} />
-              </span>
-              Eco<span className="-ml-2 text-emerald-300">Bid</span>
-            </Link>
-            <p className="text-zinc-600">© 2026 EcoBid Bangladesh · Hyperlocal recyclable waste marketplace</p>
-            <Link href="/login" className="inline-flex items-center gap-1 text-zinc-500 transition hover:text-zinc-300">
-              Account sign in <ArrowUpRight size={12} />
-            </Link>
-          </footer>
+      <section className="mx-auto grid max-w-7xl gap-10 border-b border-zinc-800 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[1.1fr_.9fr] lg:items-center lg:px-10 lg:py-24">
+        <div>
+          <p className="flex items-center gap-2 text-xs font-medium text-zinc-400">
+            <MapPin size={14} className="text-zinc-500" />
+            Dhaka and nearby areas
+          </p>
+          <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-[1.08] tracking-[-0.045em] text-zinc-50 sm:text-5xl lg:text-[3.75rem]">
+            Sell household recyclables at a clear local price.
+          </h1>
+          <p className="mt-5 max-w-xl text-sm leading-6 text-zinc-400 sm:text-base sm:leading-7">
+            List sorted materials, compare nearby recycler offers in ৳/kg, and
+            arrange a pickup at your address.
+          </p>
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+            <ActionLink href="/register?role=HOUSEHOLD">
+              Sell recyclables <ArrowRight size={15} />
+            </ActionLink>
+            <ActionLink href="/register?role=RECYCLER" variant="secondary">
+              Register as a recycler
+            </ActionLink>
+          </div>
+          <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs text-zinc-500">
+            <span className="inline-flex items-center gap-2">
+              <Check size={13} className="text-zinc-400" /> No listing fee
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <Check size={13} className="text-zinc-400" /> Buyer NID review
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <Check size={13} className="text-zinc-400" /> On-site weighing
+            </span>
+          </div>
         </div>
-      </div>
+
+        <aside className="rounded-lg border border-zinc-800 bg-[#111113]">
+          <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-4 sm:px-5">
+            <div>
+              <h2 className="text-sm font-medium text-zinc-100">Reference rates</h2>
+              <p className="mt-1 text-xs text-zinc-500">Sample prices · BDT / kg</p>
+            </div>
+            <span className="text-xs text-zinc-500">Dhaka</span>
+          </div>
+          <div className="divide-y divide-zinc-800/80 px-4 sm:px-5">
+            {rates.slice(0, 4).map(({ material, price, icon: Icon }) => (
+              <div key={material} className="flex items-center gap-3 py-3.5">
+                <Icon size={16} className="shrink-0 text-zinc-500" />
+                <span className="flex-1 text-xs text-zinc-300">{material}</span>
+                <span className="font-mono text-xs tabular-nums text-zinc-100">{price}</span>
+              </div>
+            ))}
+          </div>
+          <a
+            href="#market-rates"
+            className="flex items-center justify-between border-t border-zinc-800 px-4 py-3 text-xs text-zinc-400 transition hover:text-zinc-100 sm:px-5"
+          >
+            View all material rates <ArrowRight size={14} />
+          </a>
+        </aside>
+      </section>
+
+      <section id="market-rates" className="scroll-mt-20 border-b border-zinc-800">
+        <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:px-10 lg:py-14">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-xs text-zinc-500">Reference market rates</p>
+              <h2 className="mt-2 text-xl font-semibold text-zinc-100 sm:text-2xl">
+                Check the going range before you sell.
+              </h2>
+            </div>
+            <p className="text-xs text-zinc-500">
+              Rates vary by grade, quantity, and location.
+            </p>
+          </div>
+          <div className="mt-6 grid overflow-hidden rounded-lg border border-zinc-800 sm:grid-cols-2 lg:grid-cols-5">
+            {rates.map(({ material, detail, price, icon: Icon }, index) => (
+              <article
+                key={material}
+                className={`min-w-0 bg-[#111113] p-4 sm:p-5 ${
+                  index > 0 ? "border-t border-zinc-800 sm:border-l" : ""
+                } ${index === 1 ? "sm:border-t-0 lg:border-l" : ""} ${
+                  index === 2 ? "lg:border-t-0" : ""
+                }`}
+              >
+                <Icon size={17} className="text-zinc-500" />
+                <h3 className="mt-4 text-sm font-medium text-zinc-100">{material}</h3>
+                <p className="mt-1 min-h-8 text-xs leading-4 text-zinc-500">{detail}</p>
+                <p className="mt-4 font-mono text-sm tabular-nums text-zinc-100">
+                  {price}
+                  <span className="ml-1 text-[11px] text-zinc-500">/kg</span>
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="how-it-works" className="scroll-mt-20 border-b border-zinc-800">
+        <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:px-10 lg:py-14">
+          <div className="max-w-xl">
+            <p className="text-xs text-zinc-500">Collection process</p>
+            <h2 className="mt-2 text-xl font-semibold text-zinc-100 sm:text-2xl">
+              Five steps from listing to pickup.
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-zinc-400">
+              Review the offer and confirm the weight before closing the collection.
+            </p>
+          </div>
+          <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {steps.map(({ number, title, description, icon: Icon }) => (
+              <article
+                key={number}
+                className="rounded-md border border-zinc-800 bg-[#111113] p-4"
+              >
+                <div className="flex items-center justify-between">
+                  <Icon size={17} className="text-zinc-500" />
+                  <span className="font-mono text-[11px] tabular-nums text-zinc-600">
+                    {number}
+                  </span>
+                </div>
+                <h3 className="mt-4 text-sm font-medium text-zinc-100">{title}</h3>
+                <p className="mt-2 text-xs leading-5 text-zinc-500">{description}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="trust" className="scroll-mt-20 border-b border-zinc-800">
+        <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:px-10 lg:py-14">
+          <div className="max-w-xl">
+            <p className="text-xs text-zinc-500">Buyer and pickup checks</p>
+            <h2 className="mt-2 text-xl font-semibold text-zinc-100 sm:text-2xl">
+              Clear terms for both sides.
+            </h2>
+          </div>
+          <div className="mt-6 grid gap-3 sm:grid-cols-3">
+            {trustItems.map(({ icon: Icon, title, description }) => (
+              <article
+                key={title}
+                className="rounded-md border border-zinc-800 bg-[#111113] p-4 sm:p-5"
+              >
+                <Icon size={17} className="text-zinc-500" />
+                <h3 className="mt-4 text-sm font-medium text-zinc-100">{title}</h3>
+                <p className="mt-2 text-xs leading-5 text-zinc-500">{description}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <footer className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-6 text-xs sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
+        <Link href="/" className="font-semibold text-zinc-200">EcoBid</Link>
+        <p className="text-zinc-600">
+          Local reference rates are estimates, not guaranteed offers.
+        </p>
+        <Link href="/login" className="text-zinc-400 transition hover:text-zinc-100">
+          Account sign in
+        </Link>
+      </footer>
     </main>
   );
 }

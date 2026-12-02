@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { UserRole } from "@/types/auth";
 
@@ -27,7 +26,7 @@ function PreviewDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -36,16 +35,14 @@ function PreviewDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="dashboard-preview-title"
-        className="my-auto w-full max-w-2xl overflow-hidden border-white/15 bg-[#0d171a]"
+        className="my-auto w-full max-w-2xl overflow-hidden"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-4 border-b border-zinc-800 p-4 sm:p-5">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-300">
-              Dashboard preview
-            </p>
+            <p className="text-xs text-zinc-500">Dashboard preview</p>
             <h2
               id="dashboard-preview-title"
-              className="mt-1 text-xl font-semibold text-white"
+              className="mt-1 text-lg font-semibold text-zinc-100"
             >
               {isHousehold ? "Household seller" : "Recycler buyer"}
             </h2>
@@ -54,73 +51,81 @@ function PreviewDialog({
             type="button"
             onClick={onClose}
             aria-label="Close dashboard preview"
-            className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"
+            className="rounded-md p-1.5 text-zinc-400 transition hover:bg-zinc-900 hover:text-zinc-100"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
 
-        <div className="space-y-4 p-5 sm:p-6">
+        <div className="space-y-4 p-4 sm:p-5">
           {isHousehold ? (
             <>
               <div className="grid gap-3 sm:grid-cols-3">
                 {[
                   { label: "Total recycled", value: "0 kg", icon: Recycle },
-                  { label: "Total earned", value: "৳ 0", icon: Wallet },
+                  { label: "Total earned", value: "৳0", icon: Wallet },
                   { label: "Active posts", value: "0", icon: PackageOpen },
                 ].map(({ label, value, icon: Icon }) => (
                   <div
                     key={label}
-                    className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-4"
+                    className="rounded-md border border-zinc-800 bg-[#09090B] p-3"
                   >
-                    <Icon size={17} className="text-emerald-300" />
-                    <p className="mt-3 text-xs text-zinc-400">{label}</p>
-                    <p className="mt-1 text-lg font-semibold text-white">{value}</p>
+                    <Icon size={16} className="text-zinc-500" />
+                    <p className="mt-3 text-xs text-zinc-500">{label}</p>
+                    <p className="mt-1 font-mono text-sm tabular-nums text-zinc-100">
+                      {value}
+                    </p>
                   </div>
                 ))}
               </div>
-              <div className="rounded-xl border border-dashed border-white/10 bg-black/10 px-4 py-6 text-center">
-                <p className="text-sm font-medium text-white">Your waste posts will appear here</p>
+              <div className="rounded-md border border-dashed border-zinc-800 px-4 py-6 text-center">
+                <p className="text-sm font-medium text-zinc-200">No active waste posts</p>
                 <p className="mt-1 text-xs text-zinc-500">
-                  Compare local recycler offers and choose what works for you.
+                  Posted materials and recycler offers will appear here.
                 </p>
               </div>
             </>
           ) : (
             <>
-              <div className="flex items-start gap-3 rounded-xl border border-amber-300/15 bg-amber-300/[0.05] p-4">
-                <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-200" />
+              <div className="flex items-start gap-3 rounded-md border border-zinc-800 border-l-2 border-l-amber-500 bg-[#09090B] p-3">
+                <ShieldAlert size={16} className="mt-0.5 shrink-0 text-amber-400" />
                 <div>
-                  <p className="text-sm font-semibold text-amber-100">NID verification pending</p>
-                  <p className="mt-1 text-xs leading-5 text-amber-100/60">
-                    Bidding opens after your recycler profile is reviewed.
+                  <p className="text-sm font-medium text-zinc-100">NID verification pending</p>
+                  <p className="mt-1 text-xs leading-5 text-zinc-500">
+                    Bidding is available after your recycler details are reviewed.
                   </p>
                 </div>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-4">
-                  <MapPin size={17} className="text-sky-300" />
-                  <p className="mt-3 text-xs text-zinc-400">Service area</p>
-                  <p className="mt-1 text-sm font-semibold text-white">Your neighborhood</p>
+                <div className="rounded-md border border-zinc-800 bg-[#09090B] p-3">
+                  <MapPin size={16} className="text-zinc-500" />
+                  <p className="mt-3 text-xs text-zinc-500">Service area</p>
+                  <p className="mt-1 text-sm text-zinc-200">Your registered area</p>
                 </div>
-                <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-4">
-                  <BadgeCheck size={17} className="text-emerald-300" />
-                  <p className="mt-3 text-xs text-zinc-400">Nearby waste feed</p>
-                  <p className="mt-1 text-sm font-semibold text-white">Local posts & bids</p>
+                <div className="rounded-md border border-zinc-800 bg-[#09090B] p-3">
+                  <BadgeCheck size={16} className="text-zinc-500" />
+                  <p className="mt-3 text-xs text-zinc-500">Nearby listings</p>
+                  <p className="mt-1 text-sm text-zinc-200">Household posts</p>
                 </div>
               </div>
             </>
           )}
 
-          <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
-            <Button type="button" variant="secondary" onClick={onClose}>
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-10 rounded-md border border-zinc-800 bg-[#111113] px-4 text-sm font-medium text-zinc-200 transition-colors hover:bg-zinc-900"
+            >
               Close preview
-            </Button>
-            <Link href={`/register?role=${role}`} onClick={onClose}>
-              <Button className="w-full sm:w-auto">
-                Create {isHousehold ? "household" : "recycler"} account
-                <ArrowUpRight size={15} />
-              </Button>
+            </button>
+            <Link
+              href={`/register?role=${role}`}
+              onClick={onClose}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-emerald-500 bg-emerald-500 px-4 text-sm font-medium text-zinc-950 transition-colors hover:bg-emerald-400"
+            >
+              Create {isHousehold ? "household" : "recycler"} account
+              <ArrowUpRight size={14} />
             </Link>
           </div>
         </div>
@@ -135,21 +140,21 @@ export function DashboardPreview() {
   return (
     <>
       <div className="mt-6 flex flex-col items-center gap-x-3 gap-y-2 text-xs text-zinc-500 sm:flex-row sm:justify-center">
-        <span className="font-medium text-zinc-400">Want a quick look?</span>
+        <span className="font-medium text-zinc-400">Preview dashboard</span>
         <div className="flex flex-wrap justify-center gap-2">
           <button
             type="button"
             onClick={() => setRole("HOUSEHOLD")}
-            className="rounded-full border border-white/[0.09] px-3 py-1.5 transition hover:border-emerald-300/30 hover:bg-emerald-300/[0.05] hover:text-emerald-100"
+            className="rounded-md border border-zinc-800 px-3 py-1.5 text-zinc-400 transition hover:bg-zinc-900 hover:text-zinc-100"
           >
-            Preview household dashboard
+            Household
           </button>
           <button
             type="button"
             onClick={() => setRole("RECYCLER")}
-            className="rounded-full border border-white/[0.09] px-3 py-1.5 transition hover:border-emerald-300/30 hover:bg-emerald-300/[0.05] hover:text-emerald-100"
+            className="rounded-md border border-zinc-800 px-3 py-1.5 text-zinc-400 transition hover:bg-zinc-900 hover:text-zinc-100"
           >
-            Preview recycler dashboard
+            Recycler
           </button>
         </div>
       </div>
