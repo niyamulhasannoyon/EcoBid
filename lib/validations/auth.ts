@@ -98,17 +98,17 @@ const optionalCoordinate = z
   .nullable()
   .optional();
 
-const optionalPhotoUrl = z
+export const optionalPhotoUrl = z
   .string()
   .trim()
-  .max(2_000_000)
+  .max(1024, "Image URL is too long")
   .refine(
     (value) =>
       value === "" ||
+      value.startsWith("/uploads/") ||
       value.startsWith("/api/uploads/") ||
-      value.startsWith("https://") ||
-      value.startsWith("data:image/"),
-    "Invalid image reference",
+      value.startsWith("https://"),
+    "Image must be a valid uploaded URL (base64 data URIs are not allowed)",
   )
   .nullable()
   .optional();
@@ -198,6 +198,7 @@ export const profileUpdateSchema = z.object({
   lat: optionalCoordinate,
   lng: optionalCoordinate,
   serviceRadiusKm: z.coerce.number().int().min(1).max(100).optional(),
+  nidPhotoUrl: optionalPhotoUrl,
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

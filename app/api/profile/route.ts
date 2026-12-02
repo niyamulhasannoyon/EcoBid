@@ -25,17 +25,29 @@ export async function PATCH(request: NextRequest) {
   if (!parsed.success) return validationErrorResponse(parsed.error);
 
   try {
-    const { area, lat, lng, serviceRadiusKm } = parsed.data;
+    const { area, lat, lng, serviceRadiusKm, nidPhotoUrl } = parsed.data;
+    const recyclerUpdates: {
+      serviceRadiusKm?: number;
+      nidPhotoUrl?: string | null;
+    } = {};
+    if (serviceRadiusKm !== undefined) {
+      recyclerUpdates.serviceRadiusKm = serviceRadiusKm;
+    }
+    if (nidPhotoUrl !== undefined) {
+      recyclerUpdates.nidPhotoUrl = nidPhotoUrl || null;
+    }
+
     const updated = await prisma.user.update({
       where: { id: auth.user.id },
       data: {
         ...(area !== undefined ? { area } : {}),
         ...(lat !== undefined ? { lat } : {}),
         ...(lng !== undefined ? { lng } : {}),
-        ...(serviceRadiusKm !== undefined && auth.user.role === "RECYCLER"
+        ...(Object.keys(recyclerUpdates).length > 0 &&
+        auth.user.role === "RECYCLER"
           ? {
               recycler: {
-                update: { serviceRadiusKm },
+                update: recyclerUpdates,
               },
             }
           : {}),

@@ -3,16 +3,37 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
+  --bg-canvas: #f6f4ee;
+  --bg-surface: #ffffff;
+  --bg-recessed: #efece4;
+  --border-hairline: #e4e0d8;
+  --text-primary: #18181b;
+  --text-secondary: #57534e;
+  --text-muted: #78716c;
+  --accent-primary: #14532d;
+  --accent-primary-hover: #0f3f22;
+  --accent-primary-fg: #faf9f6;
+  --accent-ochre: #b45309;
+  --accent-danger: #be123c;
+  --surface-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+}
+
+:root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #09090b;
-  --surface: #121215;
-  --surface-elevated: #1a1a1f;
-  --border: #27272a;
-  --text-primary: #fafafa;
-  --text-secondary: #a1a1aa;
-  --emerald: #10b981;
-  --amber: #f59e0b;
-  --rose: #f43f5e;
+  --bg-canvas: #121412;
+  --bg-surface: #1a1d1a;
+  --bg-recessed: #222622;
+  --border-hairline: #2c312c;
+  --text-primary: #f5f4f0;
+  --text-secondary: #b8b3aa;
+  --text-muted: #8a857c;
+  --accent-primary: #166534;
+  --accent-primary-hover: #15803d;
+  --accent-primary-fg: #faf9f6;
+  --accent-ochre: #d97706;
+  --accent-danger: #fb7185;
+  --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 * {
@@ -26,16 +47,16 @@ html {
 
 body {
   margin: 0;
-  background-color: var(--background);
+  background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-jakarta), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-wrap: break-word;
 }
 
 ::selection {
-  background: rgba(16, 185, 129, 0.28);
-  color: #fafafa;
+  background: rgba(20, 83, 45, 0.18);
+  color: var(--text-primary);
 }
 
 button,
@@ -49,8 +70,14 @@ label {
 input,
 select,
 textarea {
-  color-scheme: dark;
+  color-scheme: inherit;
   font-size: max(1rem, 1em);
+}
+
+input:user-invalid,
+textarea:user-invalid,
+select:user-invalid {
+  border-color: var(--accent-danger);
 }
 
 dialog:modal {
@@ -58,7 +85,18 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.72);
+  background: rgba(24, 24, 27, 0.56);
   overflow: hidden;
   overscroll-behavior: contain;
+}
+
+.ledger-toast-item {
+  transition: opacity 180ms ease, transform 180ms ease;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ledger-toast-item {
+    transition: none;
+  }
 }

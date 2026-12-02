@@ -15,16 +15,16 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl border font-medium transition-[transform,background-color,border-color,color] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090B] disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`inline-flex items-center justify-center gap-2 rounded-xl border font-medium transition-[transform,background-color,border-color,color] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ledger-forest focus-visible:ring-offset-2 focus-visible:ring-offset-ledger-canvas disabled:cursor-not-allowed disabled:opacity-50 ${
         size === "small" ? "min-h-[44px] px-3.5 text-xs" : "min-h-[48px] px-4 text-sm"
       } ${
         variant === "primary"
-          ? "border-[#10B981] bg-[#10B981] font-semibold text-[#09090B] hover:bg-[#0ea572]"
+          ? "border-ledger-forest bg-ledger-forest font-semibold text-ledger-forestInk hover:bg-ledger-forestHover"
           : variant === "secondary"
-            ? "border-[#27272A] bg-[#121215] text-[#FAFAFA] hover:bg-[#1A1A1F]"
+            ? "border-ledger-border bg-ledger-surface text-ledger-ink shadow-ledger hover:bg-ledger-recessed"
             : variant === "danger"
-              ? "border-[#F43F5E]/40 bg-[#F43F5E]/10 text-[#F43F5E] hover:bg-[#F43F5E]/20"
-              : "border-transparent bg-transparent text-[#A1A1AA] hover:bg-[#1A1A1F] hover:text-[#FAFAFA]"
+              ? "border-ledger-crimson/35 bg-ledger-crimson/10 text-ledger-crimson hover:bg-ledger-crimson/15"
+              : "border-transparent bg-transparent text-ledger-secondary hover:bg-ledger-recessed hover:text-ledger-ink"
       } ${className}`}
       {...props}
     />

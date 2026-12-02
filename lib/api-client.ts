@@ -19,6 +19,20 @@ export const saveSessionToken = saveAuthToken;
 export const getSessionToken = getAuthToken;
 export const clearSessionToken = clearAuthToken;
 
+function buildFallbackError<T>(status: number, fallbackMessage?: string): ApiResponse<T> {
+  return {
+    success: false,
+    error: {
+      code: status >= 500 ? "SERVER_ERROR" : "HTTP_ERROR",
+      message:
+        fallbackMessage ||
+        (status >= 500
+          ? `Server error (${status}). Please try again shortly.`
+          : `Request failed (${status}).`),
+    },
+  };
+}
+
 export async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
@@ -45,6 +59,33 @@ export async function apiFetch<T>(
     credentials: "include",
   });
 
-  const result = (await response.json()) as ApiResponse<T>;
-  return { response, result };
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  if (!contentType.includes("application/json")) {
+    // Avoid SyntaxError crashes when gateways (502/504) or proxies return HTML/text
+    try {
+      await response.text();
+    } catch {
+      // Ignore body read error
+    }
+    return {
+      response,
+      result: buildFallbackError<T>(response.status),
+    };
+  }
+
+  try {
+    const result = (await response.json()) as ApiResponse<T>;
+    if (typeof result !== "object" || result === null || typeof result.success !== "boolean") {
+      return {
+        response,
+        result: buildFallbackError<T>(response.status),
+      };
+    }
+    return { response, result };
+  } catch {
+    return {
+      response,
+      result: buildFallbackError<T>(response.status, "Invalid response from server."),
+    };
+  }
 }

@@ -1,23 +1,37 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import {
+  Hind_Siliguri,
+  IBM_Plex_Mono,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
 import { FirebaseAnalytics } from "@/components/analytics/firebase-analytics";
 import { AuthProvider } from "@/components/auth/auth-provider";
+import { ThemeProvider } from "@/components/theme/theme-provider";
+import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
 
-const inter = Inter({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-jakarta",
   display: "swap",
 });
 
-const jetBrainsMono = JetBrains_Mono({
+const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-ibm-plex-mono",
+  display: "swap",
+});
+
+const hindSiliguri = Hind_Siliguri({
+  subsets: ["bengali", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-bengali",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "EcoBid — Bangladesh Recyclables Marketplace",
+  title: "EcoBid — Dhaka Recyclables Ledger",
   description:
     "Hyperlocal BDT/kg recyclable waste marketplace for households and verified recyclers in Bangladesh.",
 };
@@ -26,21 +40,46 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#09090B",
+  themeColor: "#F6F4EE",
 };
+
+const themeBootScript = `
+(function(){
+  try {
+    var t = localStorage.getItem('ecobid_theme');
+    var meta = document.querySelector('meta[name="color-scheme"]');
+    var themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (t === 'dark') {
+      document.documentElement.dataset.theme = 'dark';
+      if (meta) meta.setAttribute('content', 'dark');
+      if (themeMeta) themeMeta.setAttribute('content', '#121412');
+    } else {
+      if (meta) meta.setAttribute('content', 'light');
+    }
+  } catch (e) {}
+})();
+`;
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <meta name="color-scheme" content="light" />
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body
-        className={`${inter.variable} ${jetBrainsMono.variable} min-h-[100dvh] bg-[#09090B] text-[#FAFAFA]`}
+        className={`${plusJakarta.variable} ${ibmPlexMono.variable} ${hindSiliguri.variable} min-h-[100dvh] bg-ledger-canvas text-ledger-ink`}
       >
-        <AuthProvider>
-          <FirebaseAnalytics />
-          {children}
-        </AuthProvider>
+        <ThemeProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <FirebaseAnalytics />
+              {children}
+            </AuthProvider>
+          </ToastProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

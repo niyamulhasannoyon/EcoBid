@@ -75,6 +75,8 @@ export async function acceptBidForPost(params: {
         status: "BID_ACCEPTED",
         acceptedBidId: bidId,
         pickupOtp,
+        otpFailedAttempts: 0,
+        otpLockedUntil: null,
       },
     });
 
@@ -124,6 +126,9 @@ export async function acceptBidForPost(params: {
   };
 }
 
+const MAX_OTP_ATTEMPTS = 5;
+const OTP_LOCK_MINUTES = 15;
+
 export async function completePickupForPost(params: {
   postId: string;
   recyclerId: string;
@@ -143,7 +148,7 @@ export async function completePickupForPost(params: {
     viewerLng,
   } = params;
 
-  const updatedPost = await prisma.$transaction(async (tx) => {
+  const outcome = await prisma.$transaction(async (tx) => {
     const post = await tx.wastePost.findUnique({
       where: { id: postId },
       include: { acceptedBid: true, transaction: true },
@@ -184,13 +189,47 @@ export async function completePickupForPost(params: {
       );
     }
 
+    const now = new Date();
+    if (post.otpLockedUntil && post.otpLockedUntil > now) {
+      return {
+        status: "OTP_LOCKED" as const,
+        lockedUntil: post.otpLockedUntil,
+      };
+    }
+
     if (!post.pickupOtp || post.pickupOtp !== pickupOtp) {
-      throw new MarketplaceServiceError(
-        "INVALID_OTP",
-        "Incorrect 4-digit OTP. Ask the household seller for the pickup code.",
-        400,
-        { pickupOtp: ["Incorrect 4-digit OTP"] },
-      );
+      // If a previous lockout has expired, reset counter before incrementing
+      const lockExpired =
+        post.otpLockedUntil !== null && post.otpLockedUntil <= now;
+      const incremented = await tx.wastePost.update({
+        where: { id: postId },
+        data: lockExpired
+          ? { otpFailedAttempts: 1, otpLockedUntil: null }
+          : { otpFailedAttempts: { increment: 1 } },
+        select: { otpFailedAttempts: true },
+      });
+
+      if (incremented.otpFailedAttempts >= MAX_OTP_ATTEMPTS) {
+        const lockedUntil = new Date(
+          now.getTime() + OTP_LOCK_MINUTES * 60 * 1000,
+        );
+        await tx.wastePost.update({
+          where: { id: postId },
+          data: { otpLockedUntil: lockedUntil },
+        });
+        return {
+          status: "OTP_LOCKED" as const,
+          lockedUntil,
+        };
+      }
+
+      return {
+        status: "INVALID_OTP" as const,
+        attemptsRemaining: Math.max(
+          0,
+          MAX_OTP_ATTEMPTS - incremented.otpFailedAttempts,
+        ),
+      };
     }
 
     // Atomic state transition prevents concurrent duplicate completions
@@ -199,7 +238,11 @@ export async function completePickupForPost(params: {
         id: postId,
         status: { in: ["BID_ACCEPTED", "PICKUP_IN_PROGRESS"] },
       },
-      data: { status: "COMPLETED" },
+      data: {
+        status: "COMPLETED",
+        otpFailedAttempts: 0,
+        otpLockedUntil: null,
+      },
     });
 
     if (claimed.count !== 1) {
@@ -212,7 +255,6 @@ export async function completePickupForPost(params: {
 
     const pricePerKg = post.acceptedBid.pricePerKg;
     const totalAmountBdt = Math.round(actualWeightKg * pricePerKg * 100) / 100;
-    const now = new Date();
 
     await tx.pickupTransaction.create({
       data: {
@@ -227,13 +269,40 @@ export async function completePickupForPost(params: {
       },
     });
 
-    return tx.wastePost.findUniqueOrThrow({
+    const completed = await tx.wastePost.findUniqueOrThrow({
       where: { id: post.id },
       include: fullPostInclude,
     });
+
+    return {
+      status: "COMPLETED" as const,
+      post: completed,
+    };
   });
 
-  return serializeWastePost(updatedPost, {
+  if (outcome.status === "OTP_LOCKED") {
+    const minutesLeft = Math.max(
+      1,
+      Math.ceil((outcome.lockedUntil.getTime() - Date.now()) / 60_000),
+    );
+    throw new MarketplaceServiceError(
+      "OTP_LOCKED",
+      `Too many incorrect OTP attempts. Try again in ${minutesLeft} minute${minutesLeft === 1 ? "" : "s"}.`,
+      429,
+      { pickupOtp: ["OTP verification temporarily locked"] },
+    );
+  }
+
+  if (outcome.status === "INVALID_OTP") {
+    throw new MarketplaceServiceError(
+      "INVALID_OTP",
+      `Incorrect 4-digit OTP. ${outcome.attemptsRemaining} attempt${outcome.attemptsRemaining === 1 ? "" : "s"} remaining before 15-minute lock.`,
+      400,
+      { pickupOtp: ["Incorrect 4-digit OTP"] },
+    );
+  }
+
+  return serializeWastePost(outcome.post, {
     userId: recyclerId,
     lat: viewerLat,
     lng: viewerLng,

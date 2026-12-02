@@ -11,44 +11,34 @@ export const wasteCategorySchema = z.enum([
 
 export const paymentMethodSchema = z.enum(["CASH", "BKASH", "NAGAD"]);
 
-const MAX_IMAGE_BYTES = 1_572_864; // 1.5 MB decoded limit per compressed photo
-const DATA_IMAGE_REGEX =
-  /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/i;
-
 export function isValidWastePhoto(value: string): boolean {
   const trimmed = value.trim();
-  if (!trimmed) return false;
+  if (!trimmed || trimmed.length > 1024) return false;
+  if (trimmed.startsWith("data:")) return false;
+
+  if (trimmed.startsWith("/uploads/") || trimmed.startsWith("/api/uploads/")) {
+    return !trimmed.includes("..");
+  }
 
   if (trimmed.startsWith("https://")) {
     try {
       const parsed = new URL(trimmed);
-      return parsed.protocol === "https:" && trimmed.length <= 1024;
+      return parsed.protocol === "https:";
     } catch {
       return false;
     }
   }
 
-  const match = DATA_IMAGE_REGEX.exec(trimmed);
-  if (!match) return false;
-
-  const base64Body = match[2];
-  if (base64Body.length < 32) return false;
-  const padding = base64Body.endsWith("==")
-    ? 2
-    : base64Body.endsWith("=")
-      ? 1
-      : 0;
-  const decodedBytes = Math.floor((base64Body.length * 3) / 4) - padding;
-  return decodedBytes >= 32 && decodedBytes <= MAX_IMAGE_BYTES;
+  return false;
 }
 
 export const wastePhotoSchema = z
   .string()
   .trim()
-  .max(2_200_000, "Compressed photo exceeds 1.5 MB limit")
+  .max(1024, "Photo URL is too long")
   .refine(
     isValidWastePhoto,
-    "Each photo must be a valid JPEG, PNG, or WebP image (max 1.5 MB)",
+    "Each photo must be a valid uploaded image URL (JPG, PNG, or WebP)",
   );
 
 export const createWastePostSchema = z.object({

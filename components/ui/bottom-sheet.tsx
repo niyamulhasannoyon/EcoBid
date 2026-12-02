@@ -41,7 +41,7 @@ export function BottomSheet({
       onClose();
     };
 
-    // Fallback light-dismiss when closedby="any" is unsupported (e.g. Safari/older WebView)
+    // Fallback light-dismiss when closedby="any" is unsupported
     let pressedOutside = false;
     const isOutside = (e: PointerEvent) => {
       const r = dialog.getBoundingClientRect();
@@ -80,27 +80,27 @@ export function BottomSheet({
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="m-0 mt-auto w-full max-w-md justify-self-center rounded-t-2xl border-x border-t border-[#27272A] bg-[#121215] p-0 text-[#FAFAFA] backdrop:bg-black/75 open:flex open:max-h-[88dvh] open:flex-col"
+      className="m-0 mt-auto w-full max-w-md justify-self-center rounded-t-2xl border-x border-t border-ledger-border bg-ledger-surface p-0 text-ledger-ink shadow-xl open:flex open:max-h-[88dvh] open:flex-col"
     >
-      <div className="flex shrink-0 flex-col border-b border-[#27272A] px-4 pt-2.5 pb-3">
+      <div className="flex shrink-0 flex-col border-b border-ledger-border px-4 pt-2.5 pb-3">
         <div
           aria-hidden="true"
-          className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[#27272A]"
+          className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-ledger-border"
         />
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 id={titleId} className="text-base font-semibold text-[#FAFAFA]">
+            <h1 id={titleId} className="text-base font-bold text-ledger-ink">
               {title}
             </h1>
             {subtitle ? (
-              <p className="mt-0.5 text-xs text-[#A1A1AA]">{subtitle}</p>
+              <p className="mt-0.5 text-xs text-ledger-secondary">{subtitle}</p>
             ) : null}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close sheet"
-            className="-mr-1.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-[#A1A1AA] transition active:scale-[0.98] hover:bg-[#1A1A1F] hover:text-[#FAFAFA]"
+            className="-mr-1.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-ledger-muted transition active:scale-[0.98] hover:bg-ledger-recessed hover:text-ledger-ink"
           >
             <X size={20} />
           </button>

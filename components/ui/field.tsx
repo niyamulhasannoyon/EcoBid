@@ -27,7 +27,7 @@ export function Field({
     <div className="space-y-1.5">
       <label
         htmlFor={fieldId}
-        className="block text-xs font-medium text-[#A1A1AA]"
+        className="block text-xs font-semibold text-ledger-secondary"
       >
         {label}
       </label>
@@ -38,19 +38,19 @@ export function Field({
           aria-describedby={
             error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined
           }
-          className={`min-h-[48px] w-full rounded-xl border bg-[#1A1A1F] px-3.5 text-base text-[#FAFAFA] outline-none transition placeholder:text-zinc-500 focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20 ${
-            error ? "border-[#F43F5E]" : "border-[#27272A]"
+          className={`min-h-[48px] w-full rounded-xl border bg-ledger-recessed px-3.5 text-base text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-[1.5px] focus:border-ledger-forest focus:bg-ledger-surface ${
+            error ? "border-ledger-crimson bg-ledger-surface" : "border-ledger-border"
           } ${inputClassName}`}
           {...props}
         />
         {trailing}
       </div>
       {error ? (
-        <p id={`${fieldId}-error`} className="text-xs text-[#F43F5E]">
+        <p id={`${fieldId}-error`} className="text-xs font-medium text-ledger-crimson">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${fieldId}-hint`} className="text-xs text-[#A1A1AA]">
+        <p id={`${fieldId}-hint`} className="text-xs text-ledger-muted">
           {hint}
         </p>
       ) : null}
@@ -77,7 +77,7 @@ export function TextareaField({
     <div className="space-y-1.5">
       <label
         htmlFor={fieldId}
-        className="block text-xs font-medium text-[#A1A1AA]"
+        className="block text-xs font-semibold text-ledger-secondary"
       >
         {label}
       </label>
@@ -87,17 +87,17 @@ export function TextareaField({
         aria-describedby={
           error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined
         }
-        className={`min-h-[96px] w-full rounded-xl border bg-[#1A1A1F] p-3.5 text-base text-[#FAFAFA] outline-none transition placeholder:text-zinc-500 focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20 ${
-          error ? "border-[#F43F5E]" : "border-[#27272A]"
+        className={`min-h-[96px] w-full rounded-xl border bg-ledger-recessed p-3.5 text-base text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-[1.5px] focus:border-ledger-forest focus:bg-ledger-surface ${
+          error ? "border-ledger-crimson bg-ledger-surface" : "border-ledger-border"
         } ${className}`}
         {...props}
       />
       {error ? (
-        <p id={`${fieldId}-error`} className="text-xs text-[#F43F5E]">
+        <p id={`${fieldId}-error`} className="text-xs font-medium text-ledger-crimson">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${fieldId}-hint`} className="text-xs text-[#A1A1AA]">
+        <p id={`${fieldId}-hint`} className="text-xs text-ledger-muted">
           {hint}
         </p>
       ) : null}
@@ -124,22 +124,22 @@ export function SelectField({
     <div className="space-y-1.5">
       <label
         htmlFor={fieldId}
-        className="block text-xs font-medium text-[#A1A1AA]"
+        className="block text-xs font-semibold text-ledger-secondary"
       >
         {label}
       </label>
       <select
         id={fieldId}
         aria-invalid={Boolean(error)}
-        className={`min-h-[48px] w-full rounded-xl border bg-[#1A1A1F] px-3.5 text-base text-[#FAFAFA] outline-none transition focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20 ${
-          error ? "border-[#F43F5E]" : "border-[#27272A]"
+        className={`min-h-[48px] w-full rounded-xl border bg-ledger-recessed px-3.5 text-base text-ledger-ink outline-none transition focus:border-[1.5px] focus:border-ledger-forest focus:bg-ledger-surface ${
+          error ? "border-ledger-crimson bg-ledger-surface" : "border-ledger-border"
         } ${className}`}
         {...props}
       >
         {children}
       </select>
       {error ? (
-        <p id={`${fieldId}-error`} className="text-xs text-[#F43F5E]">
+        <p id={`${fieldId}-error`} className="text-xs font-medium text-ledger-crimson">
           {error}
         </p>
       ) : null}

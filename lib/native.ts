@@ -11,6 +11,7 @@ import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 
 const TOKEN_STORAGE_KEY = "ecobid_auth_token";
+const THEME_STORAGE_KEY = "ecobid_theme";
 
 export interface GeoCoordinates {
   lat: number;
@@ -21,21 +22,44 @@ export function isNativePlatform(): boolean {
   return Capacitor.isNativePlatform();
 }
 
+export async function syncNativeTheme(theme: "light" | "dark"): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+
+  const isDark = theme === "dark";
+  try {
+    await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
+    await StatusBar.setBackgroundColor({
+      color: isDark ? "#121412" : "#F6F4EE",
+    });
+  } catch {
+    // Ignore on unsupported platforms
+  }
+
+  try {
+    await Keyboard.setStyle({
+      style: isDark ? KeyboardStyle.Dark : KeyboardStyle.Light,
+    });
+  } catch {
+    // Ignore on unsupported platforms
+  }
+}
+
 export async function initNativeShell(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
 
+  let storedTheme: "light" | "dark" = "light";
   try {
-    await StatusBar.setStyle({ style: Style.Dark });
-    await StatusBar.setBackgroundColor({ color: "#09090B" });
+    if (typeof window !== "undefined") {
+      storedTheme =
+        window.localStorage.getItem(THEME_STORAGE_KEY) === "dark"
+          ? "dark"
+          : "light";
+    }
   } catch {
-    // Ignore on unsupported platforms
+    storedTheme = "light";
   }
 
-  try {
-    await Keyboard.setStyle({ style: KeyboardStyle.Dark });
-  } catch {
-    // Ignore on unsupported platforms
-  }
+  await syncNativeTheme(storedTheme);
 
   try {
     await SplashScreen.hide();
@@ -51,7 +75,9 @@ export async function saveAuthToken(token: string | null): Promise<void> {
       return;
     }
     if (Capacitor.isNativePlatform()) {
+      // Store tokens exclusively in Capacitor Preferences on native devices
       await Preferences.set({ key: TOKEN_STORAGE_KEY, value: token });
+      return;
     }
     if (typeof window !== "undefined") {
       window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
@@ -65,7 +91,7 @@ export async function getAuthToken(): Promise<string | null> {
   try {
     if (Capacitor.isNativePlatform()) {
       const { value } = await Preferences.get({ key: TOKEN_STORAGE_KEY });
-      if (value) return value;
+      return value ?? null;
     }
     if (typeof window !== "undefined") {
       return window.localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -80,6 +106,7 @@ export async function clearAuthToken(): Promise<void> {
   try {
     if (Capacitor.isNativePlatform()) {
       await Preferences.remove({ key: TOKEN_STORAGE_KEY });
+      return;
     }
     if (typeof window !== "undefined") {
       window.localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -191,11 +218,11 @@ export async function getCurrentLocation(): Promise<GeoCoordinates> {
   });
 }
 
-export async function compressImageDataUrl(
+async function compressDataUrlToBlob(
   dataUrl: string,
-  maxDim = 960,
-  quality = 0.72,
-): Promise<string> {
+  maxDim = 1080,
+  quality = 0.78,
+): Promise<Blob> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
@@ -211,40 +238,89 @@ export async function compressImageDataUrl(
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return dataUrl;
-
-  ctx.drawImage(img, 0, 0, width, height);
-  return canvas.toDataURL("image/jpeg", quality);
-}
-
-export async function compressImageFile(
-  file: File,
-  maxDim = 960,
-  quality = 0.72,
-): Promise<string> {
-  if (!file.type.startsWith("image/")) {
-    throw new Error("Select a valid image file (JPG, PNG, or WebP).");
+  if (!ctx) {
+    throw new Error("Canvas image processing is unavailable.");
   }
 
-  const dataUrl = await new Promise<string>((resolve, reject) => {
+  ctx.drawImage(img, 0, 0, width, height);
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error("Failed to encode compressed image."));
+        }
+      },
+      "image/jpeg",
+      quality,
+    );
+  });
+}
+
+export async function compressImageDataUrl(
+  dataUrl: string,
+  maxDim = 960,
+  quality = 0.75,
+): Promise<string> {
+  const blob = await compressDataUrlToBlob(dataUrl, maxDim, quality);
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Could not read compressed image."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
     reader.onerror = () => reject(new Error("Could not read image file."));
     reader.readAsDataURL(file);
   });
+}
 
+export async function compressImageFile(
+  file: File,
+  maxDim = 960,
+  quality = 0.75,
+): Promise<string> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Select a valid image file (JPG, PNG, or WebP).");
+  }
+  const dataUrl = await readFileAsDataUrl(file);
   return compressImageDataUrl(dataUrl, maxDim, quality);
 }
 
+export async function compressImageFileToBlob(
+  file: File,
+  maxDim = 1080,
+  quality = 0.78,
+): Promise<{ file: File; thumb: File }> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Select a valid image file (JPG, PNG, or WebP).");
+  }
+  const dataUrl = await readFileAsDataUrl(file);
+  const [mainBlob, thumbBlob] = await Promise.all([
+    compressDataUrlToBlob(dataUrl, maxDim, quality),
+    compressDataUrlToBlob(dataUrl, 360, 0.68),
+  ]);
+  return {
+    file: new File([mainBlob], "photo.jpg", { type: "image/jpeg" }),
+    thumb: new File([thumbBlob], "thumb.jpg", { type: "image/jpeg" }),
+  };
+}
+
 /**
- * Captures or selects a photo via Capacitor Camera on native Android,
- * or opens a file picker fallback on web browsers.
+ * Captures or selects a compressed photo File pair (main + thumbnail)
+ * via Capacitor Camera on native Android, or file picker on web.
  */
-export async function captureCompressedPhoto(
+export async function captureCompressedPhotoFiles(
   mode: "camera" | "gallery" | "prompt" = "prompt",
-  maxDim = 960,
-  quality = 0.72,
-): Promise<string | null> {
+  maxDim = 1080,
+  quality = 0.78,
+): Promise<{ file: File; thumb: File } | null> {
   if (Capacitor.isNativePlatform()) {
     const permissions = await Camera.requestPermissions({
       permissions: ["camera", "photos"],
@@ -283,7 +359,14 @@ export async function captureCompressedPhoto(
       });
 
       if (!photo.dataUrl) return null;
-      return compressImageDataUrl(photo.dataUrl, maxDim, quality);
+      const [mainBlob, thumbBlob] = await Promise.all([
+        compressDataUrlToBlob(photo.dataUrl, maxDim, quality),
+        compressDataUrlToBlob(photo.dataUrl, 360, 0.68),
+      ]);
+      return {
+        file: new File([mainBlob], "photo.jpg", { type: "image/jpeg" }),
+        thumb: new File([thumbBlob], "thumb.jpg", { type: "image/jpeg" }),
+      };
     } catch (error) {
       const message = error instanceof Error ? error.message.toLowerCase() : "";
       if (message.includes("cancel") || message.includes("user cancelled")) {
@@ -299,7 +382,7 @@ export async function captureCompressedPhoto(
     throw new Error("Photo selection is unavailable.");
   }
 
-  return new Promise<string | null>((resolve, reject) => {
+  return new Promise<{ file: File; thumb: File } | null>((resolve, reject) => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "image/jpeg,image/png,image/webp,image/*";
@@ -310,13 +393,13 @@ export async function captureCompressedPhoto(
     let settled = false;
     input.onchange = async () => {
       settled = true;
-      const file = input.files?.[0];
-      if (!file) {
+      const picked = input.files?.[0];
+      if (!picked) {
         resolve(null);
         return;
       }
       try {
-        const compressed = await compressImageFile(file, maxDim, quality);
+        const compressed = await compressImageFileToBlob(picked, maxDim, quality);
         resolve(compressed);
       } catch (err) {
         reject(err);

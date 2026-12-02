@@ -34,8 +34,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void initNativeShell();
     return registerBackButtonListener(() => {
-      // Allow open native <dialog> modals to close first on Android hardware Back
-      const openDialog = document.querySelector("dialog[open]") as HTMLDialogElement | null;
+      const openDialog = document.querySelector(
+        "dialog[open]",
+      ) as HTMLDialogElement | null;
       if (openDialog) {
         openDialog.close();
         return true;
@@ -48,6 +49,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const { response, result } = await apiFetch<{ user: User }>("/api/auth/me");
       if (!response.ok || !result.success || !result.data) {
+        if (response.status === 401) {
+          await clearSessionToken();
+        }
         setUser(null);
         return;
       }

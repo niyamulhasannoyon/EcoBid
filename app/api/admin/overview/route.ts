@@ -8,46 +8,56 @@ export async function GET(request: NextRequest) {
   if (auth.error) return auth.error;
 
   try {
-    const [recyclers, rates, disputes, totalPosts, completedPickups] =
-      await Promise.all([
-        prisma.recyclerProfile.findMany({
-          include: {
-            user: {
-              select: {
-                id: true,
-                fullName: true,
-                phone: true,
-                email: true,
-                area: true,
-                ratingAvg: true,
-                ratingCount: true,
-                createdAt: true,
-              },
+    const [
+      recyclers,
+      rates,
+      disputes,
+      passwordResets,
+      totalPosts,
+      completedPickups,
+    ] = await Promise.all([
+      prisma.recyclerProfile.findMany({
+        include: {
+          user: {
+            select: {
+              id: true,
+              fullName: true,
+              phone: true,
+              email: true,
+              area: true,
+              ratingAvg: true,
+              ratingCount: true,
+              createdAt: true,
             },
           },
-          orderBy: [{ verificationStatus: "asc" }, { createdAt: "desc" }],
-        }),
-        prisma.marketRate.findMany(),
-        prisma.dispute.findMany({
-          include: {
-            reporter: {
-              select: { id: true, fullName: true, phone: true, role: true },
-            },
-            post: {
-              select: {
-                id: true,
-                title: true,
-                category: true,
-                area: true,
-                status: true,
-              },
+        },
+        orderBy: [{ verificationStatus: "asc" }, { createdAt: "desc" }],
+      }),
+      prisma.marketRate.findMany(),
+      prisma.dispute.findMany({
+        include: {
+          reporter: {
+            select: { id: true, fullName: true, phone: true, role: true },
+          },
+          post: {
+            select: {
+              id: true,
+              title: true,
+              category: true,
+              area: true,
+              status: true,
             },
           },
-          orderBy: [{ status: "asc" }, { createdAt: "desc" }],
-        }),
-        prisma.wastePost.count(),
-        prisma.pickupTransaction.count(),
-      ]);
+        },
+        orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+      }),
+      prisma.passwordResetRequest.findMany({
+        orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+        take: 50,
+      }),
+      prisma.wastePost.count(),
+      prisma.pickupTransaction.count(),
+    ]);
 
     const categoryOrder = [
       "PLASTIC",
@@ -83,12 +93,19 @@ export async function GET(request: NextRequest) {
         ...d,
         createdAt: d.createdAt.toISOString(),
       })),
+      passwordResets: passwordResets.map((req) => ({
+        id: req.id,
+        identifier: req.identifier,
+        status: req.status,
+        createdAt: req.createdAt.toISOString(),
+      })),
       stats: {
         totalPosts,
         completedPickups,
         pendingRecyclers: recyclers.filter((r) => r.verificationStatus === "PENDING")
           .length,
         openDisputes: disputes.filter((d) => d.status === "OPEN").length,
+        pendingResets: passwordResets.filter((r) => r.status === "PENDING").length,
       },
     });
   } catch (error) {

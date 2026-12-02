@@ -40,24 +40,26 @@ export function MobileAppShell<T extends string>({
   const visibleTabs = tabs.slice(0, 4);
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col bg-[#09090B] md:border-x md:border-[#27272A]">
-      <header className="sticky top-0 z-30 border-b border-[#27272A] bg-[#09090B] pt-[env(safe-area-inset-top,0px)]">
+    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col bg-ledger-canvas md:border-x md:border-ledger-border">
+      <header className="sticky top-0 z-30 border-b border-ledger-border bg-ledger-surface/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur-sm">
         <div className="flex h-14 items-center justify-between gap-2 px-4">
           <div className="flex min-w-0 items-center gap-2.5">
             {title ? (
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h1 className="truncate text-base font-semibold text-[#FAFAFA]">
+                  <h1 className="truncate text-base font-bold tracking-tight text-ledger-ink">
                     {title}
                   </h1>
                   {roleBadge ? (
-                    <span className="shrink-0 rounded-md border border-[#27272A] bg-[#121215] px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#A1A1AA]">
+                    <span className="shrink-0 rounded-md border border-ledger-border bg-ledger-recessed px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-ledger-secondary">
                       {roleBadge}
                     </span>
                   ) : null}
                 </div>
                 {subtitle ? (
-                  <p className="truncate text-[11px] text-[#A1A1AA]">{subtitle}</p>
+                  <p className="truncate text-[11px] text-ledger-muted">
+                    {subtitle}
+                  </p>
                 ) : null}
               </div>
             ) : (
@@ -73,11 +75,11 @@ export function MobileAppShell<T extends string>({
                 onClick={onRefresh}
                 disabled={refreshing}
                 aria-label="Refresh"
-                className="flex h-12 w-12 items-center justify-center rounded-xl text-[#A1A1AA] transition active:scale-[0.98] hover:bg-[#121215] hover:text-[#FAFAFA] disabled:opacity-50"
+                className="flex h-12 w-12 items-center justify-center rounded-xl text-ledger-secondary transition active:scale-[0.98] hover:bg-ledger-recessed hover:text-ledger-ink disabled:opacity-50"
               >
                 <RefreshCw
                   size={18}
-                  className={refreshing ? "animate-spin text-[#10B981]" : ""}
+                  className={refreshing ? "animate-spin text-ledger-forest" : ""}
                 />
               </button>
             ) : null}
@@ -91,7 +93,7 @@ export function MobileAppShell<T extends string>({
 
       <nav
         aria-label="Primary navigation"
-        className="fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 border-t border-[#27272A] bg-[#09090B] pb-[env(safe-area-inset-bottom,0px)]"
+        className="fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 border-t border-ledger-border bg-ledger-surface/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-sm"
       >
         <div className="grid h-16 grid-flow-col auto-cols-fr">
           {visibleTabs.map(({ id, label, icon: Icon, badge }) => {
@@ -103,18 +105,26 @@ export function MobileAppShell<T extends string>({
                 onClick={() => onTabChange(id)}
                 aria-current={active ? "page" : undefined}
                 className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 px-1 transition active:scale-[0.98] ${
-                  active ? "text-[#10B981]" : "text-[#A1A1AA] hover:text-[#FAFAFA]"
+                  active
+                    ? "text-ledger-forest"
+                    : "text-ledger-muted hover:text-ledger-ink"
                 }`}
               >
                 <span className="relative">
                   <Icon size={20} strokeWidth={active ? 2.25 : 1.75} />
                   {typeof badge === "number" && badge > 0 ? (
-                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#10B981] px-1 font-mono text-[10px] font-semibold tabular-nums text-[#09090B]">
+                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-ochre px-1 font-mono text-[10px] font-bold tabular-nums text-[#FAF9F6]">
                       {badge > 9 ? "9+" : badge}
                     </span>
                   ) : null}
                 </span>
-                <span className="text-[11px] font-medium leading-none">{label}</span>
+                <span
+                  className={`text-[11px] leading-none ${
+                    active ? "font-bold" : "font-medium"
+                  }`}
+                >
+                  {label}
+                </span>
               </button>
             );
           })}

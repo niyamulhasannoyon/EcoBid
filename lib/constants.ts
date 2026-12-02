@@ -8,6 +8,7 @@ export const WASTE_CATEGORY_META: Record<
     examples: string;
     defaultMin: number;
     defaultMax: number;
+    swatchColor: string;
   }
 > = {
   PLASTIC: {
@@ -16,6 +17,7 @@ export const WASTE_CATEGORY_META: Record<
     examples: "PET bottles, HDPE jugs, clean containers",
     defaultMin: 25,
     defaultMax: 45,
+    swatchColor: "#2F6B6B", // PET teal
   },
   PAPER_CARDBOARD: {
     label: "Paper & Cardboard",
@@ -23,6 +25,7 @@ export const WASTE_CATEGORY_META: Record<
     examples: "Cartons, newspapers, old books, office paper",
     defaultMin: 12,
     defaultMax: 25,
+    swatchColor: "#8C5E3C", // Kraft brown
   },
   METAL_IRON: {
     label: "Metal & Iron",
@@ -30,6 +33,7 @@ export const WASTE_CATEGORY_META: Record<
     examples: "Iron rods, tin cans, aluminum, copper scrap",
     defaultMin: 35,
     defaultMax: 80,
+    swatchColor: "#525C68", // Steel slate
   },
   GLASS: {
     label: "Glass",
@@ -37,6 +41,7 @@ export const WASTE_CATEGORY_META: Record<
     examples: "Clear bottles, beverage jars, intact glass",
     defaultMin: 5,
     defaultMax: 12,
+    swatchColor: "#5B7A62", // Glass sage
   },
   E_WASTE: {
     label: "E-Waste",
@@ -44,6 +49,7 @@ export const WASTE_CATEGORY_META: Record<
     examples: "Old phones, PCBs, chargers, batteries, routers",
     defaultMin: 80,
     defaultMax: 450,
+    swatchColor: "#A65332", // Copper circuit
   },
 };
 

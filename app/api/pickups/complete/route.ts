@@ -9,12 +9,28 @@ import {
   completePickupForPost,
   toMarketplaceErrorResponse,
 } from "@/lib/marketplace-service";
+import {
+  checkRateLimit,
+  rateLimitErrorResponse,
+} from "@/lib/rate-limit";
 import { authenticateRequest } from "@/lib/server-auth";
 import { completePickupSchema } from "@/lib/validations/marketplace";
 
 export async function POST(request: NextRequest) {
   const auth = await authenticateRequest(request, ["RECYCLER"]);
   if (auth.error) return auth.error;
+
+  const rl = await checkRateLimit({
+    key: `pickup:complete:legacy:${auth.user.id}`,
+    limit: 10,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(
+      rl,
+      "Too many completion attempts. Wait a few minutes before retrying.",
+    );
+  }
 
   let body: unknown;
   try {

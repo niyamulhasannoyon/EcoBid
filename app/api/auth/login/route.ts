@@ -8,10 +8,28 @@ import {
 } from "@/lib/api-response";
 import { assertAuthConfigured, AUTH_COOKIE, createAuthToken } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitErrorResponse,
+} from "@/lib/rate-limit";
 import { loginSchema } from "@/lib/validations/auth";
 import { toPublicUser } from "@/lib/user";
 
 export async function POST(request: NextRequest) {
+  const clientIp = getClientIp(request);
+  const ipLimit = await checkRateLimit({
+    key: `auth:login:ip:${clientIp}`,
+    limit: 15,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!ipLimit.allowed) {
+    return rateLimitErrorResponse(
+      ipLimit,
+      "Too many sign-in attempts. Please wait a few minutes and try again.",
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -34,6 +52,18 @@ export async function POST(request: NextRequest) {
   try {
     const { identifier, password, rememberMe } = parsed.data;
     const normalizedIdentifier = identifier.toLowerCase();
+    const idLimit = await checkRateLimit({
+      key: `auth:login:id:${normalizedIdentifier}`,
+      limit: 10,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!idLimit.allowed) {
+      return rateLimitErrorResponse(
+        idLimit,
+        "Too many sign-in attempts for this account. Please try again later.",
+      );
+    }
+
     const user = await prisma.user.findFirst({
       where: {
         OR: [{ email: normalizedIdentifier }, { phone: identifier }],

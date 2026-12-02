@@ -9,10 +9,28 @@ import {
 } from "@/lib/api-response";
 import { assertAuthConfigured, AUTH_COOKIE, createAuthToken } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitErrorResponse,
+} from "@/lib/rate-limit";
 import { registerSchema } from "@/lib/validations/auth";
 import { toPublicUser } from "@/lib/user";
 
 export async function POST(request: NextRequest) {
+  const clientIp = getClientIp(request);
+  const ipLimit = await checkRateLimit({
+    key: `auth:register:ip:${clientIp}`,
+    limit: 8,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!ipLimit.allowed) {
+    return rateLimitErrorResponse(
+      ipLimit,
+      "Too many registration attempts from this network. Please try again shortly.",
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();

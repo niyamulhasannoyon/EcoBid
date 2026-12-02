@@ -1,4 +1,4 @@
-import type { WasteCategory } from "@prisma/client";
+import type { Prisma, WasteCategory } from "@prisma/client";
 import { NextRequest } from "next/server";
 import {
   errorResponse,
@@ -22,7 +22,13 @@ export async function GET(request: NextRequest) {
     const { user, rawUser } = auth;
     const url = new URL(request.url);
     const categoryParam = url.searchParams.get("category");
-    const searchParam = url.searchParams.get("q")?.trim().toLowerCase() ?? "";
+    const searchParam = url.searchParams.get("q")?.trim() ?? "";
+    const cursorParam = url.searchParams.get("cursor")?.trim() || null;
+    const rawLimit = Number(url.searchParams.get("limit") ?? "20");
+    const limit = Number.isFinite(rawLimit)
+      ? Math.max(1, Math.min(50, Math.floor(rawLimit)))
+      : 20;
+
     const parsedCategory = categoryParam
       ? wasteCategorySchema.safeParse(categoryParam)
       : null;
@@ -78,24 +84,72 @@ export async function GET(request: NextRequest) {
     }
 
     if (user.role === "RECYCLER") {
-      const openPosts = await prisma.wastePost.findMany({
-        where: {
-          status: "OPEN",
-          ...(categoryFilter ? { category: categoryFilter } : {}),
-        },
-        include: fullPostInclude,
-        orderBy: { createdAt: "desc" },
-      });
-
-      const assignedPosts = await prisma.wastePost.findMany({
-        where: {
-          acceptedBid: { recyclerId: user.id },
-        },
-        include: fullPostInclude,
-        orderBy: { updatedAt: "desc" },
-      });
-
       const serviceRadius = rawUser.recycler?.serviceRadiusKm ?? 15;
+      const hasCoords =
+        typeof user.lat === "number" && typeof user.lng === "number";
+
+      const boundingBoxFilter: Prisma.WastePostWhereInput = hasCoords
+        ? (() => {
+            const lat = user.lat as number;
+            const lng = user.lng as number;
+            const latDelta = serviceRadius / 111.32;
+            const cosLat = Math.max(0.1, Math.cos((lat * Math.PI) / 180));
+            const lngDelta = serviceRadius / (111.32 * cosLat);
+            return {
+              OR: [
+                { lat: null },
+                { lng: null },
+                {
+                  lat: { gte: lat - latDelta, lte: lat + latDelta },
+                  lng: { gte: lng - lngDelta, lte: lng + lngDelta },
+                },
+              ],
+            };
+          })()
+        : {};
+
+      const searchFilter: Prisma.WastePostWhereInput = searchParam
+        ? {
+            OR: [
+              { title: { contains: searchParam, mode: "insensitive" } },
+              { description: { contains: searchParam, mode: "insensitive" } },
+              { area: { contains: searchParam, mode: "insensitive" } },
+            ],
+          }
+        : {};
+
+      const [openPosts, assignedPosts] = await Promise.all([
+        prisma.wastePost.findMany({
+          where: {
+            AND: [
+              { status: "OPEN" },
+              ...(categoryFilter ? [{ category: categoryFilter }] : []),
+              boundingBoxFilter,
+              searchFilter,
+            ],
+          },
+          include: fullPostInclude,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: limit + 1,
+          ...(cursorParam ? { cursor: { id: cursorParam }, skip: 1 } : {}),
+        }),
+        cursorParam
+          ? Promise.resolve([])
+          : prisma.wastePost.findMany({
+              where: {
+                acceptedBid: { recyclerId: user.id },
+              },
+              include: fullPostInclude,
+              orderBy: { updatedAt: "desc" },
+            }),
+      ]);
+
+      const hasMore = openPosts.length > limit;
+      const pageRows = hasMore ? openPosts.slice(0, limit) : openPosts;
+      const nextCursor = hasMore
+        ? (pageRows[pageRows.length - 1]?.id ?? null)
+        : null;
+
       const serializeForRecycler = (post: (typeof openPosts)[number]) =>
         serializeWastePost(post, {
           userId: user.id,
@@ -103,29 +157,23 @@ export async function GET(request: NextRequest) {
           lng: user.lng,
         });
 
-      const feedPosts = openPosts
-        .map(serializeForRecycler)
-        .filter((post) => {
-          if (
-            post.distanceKm !== null &&
-            post.distanceKm !== undefined &&
-            post.distanceKm > serviceRadius
-          ) {
-            return false;
-          }
-          if (searchParam) {
-            const haystack =
-              `${post.title} ${post.description} ${post.area}`.toLowerCase();
-            if (!haystack.includes(searchParam)) return false;
-          }
-          return true;
-        });
+      const feedPosts = pageRows.map(serializeForRecycler).filter((post) => {
+        if (
+          post.distanceKm !== null &&
+          post.distanceKm !== undefined &&
+          post.distanceKm > serviceRadius
+        ) {
+          return false;
+        }
+        return true;
+      });
 
       const pickups = assignedPosts.map(serializeForRecycler);
 
       return successResponse({
         posts: feedPosts,
         pickups,
+        nextCursor,
       });
     }
 

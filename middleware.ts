@@ -1,11 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthTokenFromRequest, verifyAuthToken } from "@/lib/auth";
+import { AUTH_COOKIE, getAuthTokenFromRequest, verifyAuthToken } from "@/lib/auth";
 import { getDashboardPathForRole } from "@/lib/geo";
+
+function isHybridWebViewRequest(request: NextRequest): boolean {
+  const ua = request.headers.get("user-agent") ?? "";
+  return ua.includes("; wv)") || ua.includes("Capacitor");
+}
 
 export async function middleware(request: NextRequest) {
   const token = getAuthTokenFromRequest(request);
   if (!token || !process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    // In hybrid Android WebView mode, auth tokens live in @capacitor/preferences
+    // and are attached as Bearer headers on API calls, so let client RoleGuard verify.
+    if (isHybridWebViewRequest(request)) {
+      return NextResponse.next();
+    }
+    return NextResponse.redirect(new URL("/login?from=guard", request.url));
   }
 
   try {
@@ -24,7 +34,11 @@ export async function middleware(request: NextRequest) {
 
     return NextResponse.next();
   } catch {
-    return NextResponse.redirect(new URL("/login", request.url));
+    const response = NextResponse.redirect(
+      new URL("/login?from=expired", request.url),
+    );
+    response.cookies.delete(AUTH_COOKIE);
+    return response;
   }
 }
 
