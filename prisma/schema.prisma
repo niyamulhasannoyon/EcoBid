@@ -215,3 +215,11 @@ model PasswordResetRequest {
 
   @@index([status, createdAt])
 }
+
+model StoredAsset {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  contentType String
+  data        Bytes
+  createdAt   DateTime @default(now())
+}

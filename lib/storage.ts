@@ -2,6 +2,7 @@ import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { prisma } from "@/lib/db";
 
 export const MAX_IMAGE_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -108,6 +109,27 @@ function getS3Client(config: S3Config): S3Client {
   return cachedS3Client;
 }
 
+async function storeInDatabase(params: {
+  key: string;
+  body: Buffer;
+  contentType: AllowedImageMime;
+}): Promise<string> {
+  const normalizedKey = params.key.split(path.sep).join("/");
+  await prisma.storedAsset.upsert({
+    where: { key: normalizedKey },
+    create: {
+      key: normalizedKey,
+      contentType: params.contentType,
+      data: Uint8Array.from(params.body),
+    },
+    update: {
+      contentType: params.contentType,
+      data: Uint8Array.from(params.body),
+    },
+  });
+  return `/api/uploads/file/${normalizedKey}`;
+}
+
 async function storeObject(params: {
   key: string;
   body: Buffer;
@@ -135,6 +157,12 @@ async function storeObject(params: {
     return `https://${s3Config.bucket}.s3.${s3Config.region}.amazonaws.com/${params.key}`;
   }
 
+  // Serverless / production environments (e.g. Vercel) have a read-only filesystem;
+  // persist compressed images in PostgreSQL when S3 is not configured.
+  if (process.env.VERCEL === "1" || process.env.NODE_ENV === "production") {
+    return storeInDatabase(params);
+  }
+
   // Local development fallback under /public/uploads
   const uploadsRoot = path.resolve(process.cwd(), "public", "uploads");
   const resolvedPath = path.resolve(uploadsRoot, params.key);
@@ -142,9 +170,20 @@ async function storeObject(params: {
     throw new Error("Invalid upload path");
   }
 
-  await mkdir(path.dirname(resolvedPath), { recursive: true });
-  await writeFile(resolvedPath, params.body);
-  return `/uploads/${params.key.split(path.sep).join("/")}`;
+  try {
+    await mkdir(path.dirname(resolvedPath), { recursive: true });
+    await writeFile(resolvedPath, params.body);
+    return `/uploads/${params.key.split(path.sep).join("/")}`;
+  } catch (error) {
+    const code =
+      error && typeof error === "object" && "code" in error
+        ? String((error as { code?: unknown }).code)
+        : "";
+    if (code === "EROFS" || code === "EACCES" || code === "EPERM") {
+      return storeInDatabase(params);
+    }
+    throw error;
+  }
 }
 
 export async function uploadImageAsset(params: {
