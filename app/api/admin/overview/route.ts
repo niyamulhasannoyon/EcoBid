@@ -3,6 +3,14 @@ import { errorResponse, getErrorMessage, successResponse } from "@/lib/api-respo
 import { prisma } from "@/lib/db";
 import { authenticateRequest } from "@/lib/server-auth";
 
+const CATEGORY_ORDER = [
+  "PLASTIC",
+  "PAPER_CARDBOARD",
+  "METAL_IRON",
+  "GLASS",
+  "E_WASTE",
+] as const;
+
 export async function GET(request: NextRequest) {
   const auth = await authenticateRequest(request, ["ADMIN"]);
   if (auth.error) return auth.error;
@@ -13,8 +21,12 @@ export async function GET(request: NextRequest) {
       rates,
       disputes,
       passwordResets,
-      totalPosts,
-      completedPickups,
+      postCountsByStatus,
+      userCountsByRole,
+      transactionAggregate,
+      recentTransactions,
+      postsByCategory,
+      completedTransactionsByPost,
     ] = await Promise.all([
       prisma.recyclerProfile.findMany({
         include: {
@@ -55,22 +67,118 @@ export async function GET(request: NextRequest) {
         orderBy: [{ status: "asc" }, { createdAt: "desc" }],
         take: 50,
       }),
-      prisma.wastePost.count(),
-      prisma.pickupTransaction.count(),
+      prisma.wastePost.groupBy({
+        by: ["status"],
+        _count: { _all: true },
+      }),
+      prisma.user.groupBy({
+        by: ["role"],
+        _count: { _all: true },
+      }),
+      prisma.pickupTransaction.aggregate({
+        _count: { _all: true },
+        _sum: {
+          actualWeightKg: true,
+          totalAmountBdt: true,
+        },
+      }),
+      prisma.pickupTransaction.findMany({
+        take: 8,
+        orderBy: { completedAt: "desc" },
+        include: {
+          post: {
+            select: {
+              id: true,
+              title: true,
+              category: true,
+              area: true,
+              seller: { select: { id: true, fullName: true, phone: true } },
+            },
+          },
+          bid: {
+            select: {
+              recycler: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  recycler: { select: { businessName: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+      prisma.wastePost.groupBy({
+        by: ["category"],
+        _count: { _all: true },
+        _sum: { estimatedWeightKg: true },
+      }),
+      prisma.pickupTransaction.findMany({
+        select: {
+          actualWeightKg: true,
+          totalAmountBdt: true,
+          post: { select: { category: true } },
+        },
+      }),
     ]);
-
-    const categoryOrder = [
-      "PLASTIC",
-      "PAPER_CARDBOARD",
-      "METAL_IRON",
-      "GLASS",
-      "E_WASTE",
-    ] as const;
 
     rates.sort(
       (a, b) =>
-        categoryOrder.indexOf(a.category) - categoryOrder.indexOf(b.category),
+        CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category),
     );
+
+    const statusCounts = Object.fromEntries(
+      postCountsByStatus.map((item) => [item.status, item._count._all]),
+    );
+    const roleCounts = Object.fromEntries(
+      userCountsByRole.map((item) => [item.role, item._count._all]),
+    );
+
+    const totalPosts = postCountsByStatus.reduce(
+      (acc, item) => acc + item._count._all,
+      0,
+    );
+    const totalUsers = userCountsByRole.reduce(
+      (acc, item) => acc + item._count._all,
+      0,
+    );
+
+    const categoryStatsMap = new Map<
+      string,
+      {
+        category: string;
+        postCount: number;
+        completedCount: number;
+        totalWeightKg: number;
+        totalAmountBdt: number;
+      }
+    >();
+
+    for (const cat of CATEGORY_ORDER) {
+      categoryStatsMap.set(cat, {
+        category: cat,
+        postCount: 0,
+        completedCount: 0,
+        totalWeightKg: 0,
+        totalAmountBdt: 0,
+      });
+    }
+
+    for (const row of postsByCategory) {
+      const entry = categoryStatsMap.get(row.category);
+      if (entry) {
+        entry.postCount = row._count._all;
+      }
+    }
+
+    for (const tx of completedTransactionsByPost) {
+      const entry = categoryStatsMap.get(tx.post.category);
+      if (entry) {
+        entry.completedCount += 1;
+        entry.totalWeightKg += tx.actualWeightKg;
+        entry.totalAmountBdt += tx.totalAmountBdt;
+      }
+    }
 
     return successResponse({
       recyclers: recyclers.map((r) => ({
@@ -101,12 +209,43 @@ export async function GET(request: NextRequest) {
       })),
       stats: {
         totalPosts,
-        completedPickups,
-        pendingRecyclers: recyclers.filter((r) => r.verificationStatus === "PENDING")
-          .length,
+        openPosts: statusCounts.OPEN ?? 0,
+        activePickups:
+          (statusCounts.BID_ACCEPTED ?? 0) +
+          (statusCounts.PICKUP_IN_PROGRESS ?? 0),
+        cancelledPosts: statusCounts.CANCELLED ?? 0,
+        completedPickups: transactionAggregate._count._all,
+        totalVolumeKg: Math.round((transactionAggregate._sum.actualWeightKg ?? 0) * 10) / 10,
+        totalGmvBdt: Math.round(transactionAggregate._sum.totalAmountBdt ?? 0),
+        totalUsers,
+        householdCount: roleCounts.HOUSEHOLD ?? 0,
+        recyclerCount: roleCounts.RECYCLER ?? 0,
+        verifiedRecyclers: recyclers.filter(
+          (r) => r.verificationStatus === "VERIFIED",
+        ).length,
+        pendingRecyclers: recyclers.filter(
+          (r) => r.verificationStatus === "PENDING",
+        ).length,
         openDisputes: disputes.filter((d) => d.status === "OPEN").length,
-        pendingResets: passwordResets.filter((r) => r.status === "PENDING").length,
+        pendingResets: passwordResets.filter((r) => r.status === "PENDING")
+          .length,
       },
+      categoryBreakdown: Array.from(categoryStatsMap.values()),
+      recentTransactions: recentTransactions.map((tx) => ({
+        id: tx.id,
+        postId: tx.postId,
+        postTitle: tx.post.title,
+        category: tx.post.category,
+        area: tx.post.area,
+        sellerName: tx.post.seller.fullName,
+        recyclerName:
+          tx.bid.recycler.recycler?.businessName ?? tx.bid.recycler.fullName,
+        actualWeightKg: tx.actualWeightKg,
+        pricePerKg: tx.pricePerKg,
+        totalAmountBdt: tx.totalAmountBdt,
+        paymentMethod: tx.paymentMethod,
+        completedAt: tx.completedAt.toISOString(),
+      })),
     });
   } catch (error) {
     console.error("Failed to fetch admin overview:", getErrorMessage(error));

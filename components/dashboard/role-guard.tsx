@@ -13,9 +13,11 @@ import type { UserRole } from "@/types/auth";
 
 export function RoleGuard({
   requiredRole,
+  fullWidth = false,
   children,
 }: {
   requiredRole: UserRole;
+  fullWidth?: boolean;
   children: ReactNode;
 }) {
   const { user, loading } = useAuth();
@@ -36,6 +38,24 @@ export function RoleGuard({
   }, [loading, user, requiredRole, router]);
 
   if (loading || !user || user.role !== requiredRole) {
+    if (fullWidth) {
+      return (
+        <div className="min-h-[100dvh] bg-ledger-recessed p-6">
+          <div className="mx-auto max-w-7xl space-y-6">
+            <div className="flex h-14 items-center justify-between border-b border-ledger-border pb-3">
+              <Brand compact href="/" />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <HeroLedgerSkeleton />
+              <HeroLedgerSkeleton />
+              <HeroLedgerSkeleton />
+              <HeroLedgerSkeleton />
+            </div>
+            <ListingCardSkeleton />
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="min-h-[100dvh] bg-ledger-surface md:flex md:items-center md:justify-center md:bg-[#F1F3F2] md:px-4 md:py-6">
         <main className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-ledger-surface px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-8 max-md:rounded-none max-md:border-0 max-md:shadow-none md:h-[min(844px,calc(100dvh-3rem))] md:min-h-0 md:rounded-[28px] md:border md:border-black/[0.06] md:p-6 md:shadow-[0_20px_60px_-20px_rgba(15,23,42,0.12)]">

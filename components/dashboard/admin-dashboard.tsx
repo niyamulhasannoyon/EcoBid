@@ -1,24 +1,26 @@
 "use client";
 
-import {
-  AlertTriangle,
-  BadgeCheck,
-  Check,
-  LoaderCircle,
-  Scale,
-  ShieldCheck,
-  User as UserIcon,
-  X,
-} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { MobileAppShell } from "@/components/mobile/app-shell";
-import { ProfileTab, StatusBadge } from "@/components/mobile/shared-ui";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Field } from "@/components/ui/field";
+import { AdminShell } from "@/components/admin/admin-shell";
+import type {
+  AdminOverviewResponse,
+  AdminRecyclerRecord,
+  AdminSection,
+  AdminStats,
+  CategoryBreakdownItem,
+  PasswordResetRecord,
+  RecentTransactionItem,
+} from "@/components/admin/admin-types";
+import {
+  DisputesSection,
+  RatesSection,
+  ResetsSection,
+} from "@/components/admin/moderation-sections";
+import { OverviewSection } from "@/components/admin/overview-section";
+import { PostsSection } from "@/components/admin/posts-section";
+import { RecyclersSection } from "@/components/admin/recyclers-section";
+import { UsersSection } from "@/components/admin/users-section";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
-import { ListingCardSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
@@ -29,73 +31,43 @@ import type {
   WasteCategory,
 } from "@/types/marketplace";
 
-type AdminTab = "verify" | "rates" | "disputes" | "profile";
-
-interface AdminRecyclerRecord {
-  id: string;
-  userId: string;
-  businessName: string;
-  nidNumber: string;
-  nidPhotoUrl: string | null;
-  serviceRadiusKm: number;
-  verificationStatus: "PENDING" | "VERIFIED" | "REJECTED";
-  verifiedAt: string | null;
-  createdAt: string;
-  user: {
-    id: string;
-    fullName: string;
-    phone: string;
-    email: string;
-    area: string;
-    ratingAvg: number;
-    ratingCount: number;
-  };
-}
-
-interface PasswordResetRecord {
-  id: string;
-  identifier: string;
-  status: "PENDING" | "HANDLED";
-  createdAt: string;
-}
-
-interface AdminStats {
-  totalPosts: number;
-  completedPickups: number;
-  pendingRecyclers: number;
-  openDisputes: number;
-  pendingResets: number;
-}
-
-interface AdminOverviewResponse {
-  recyclers: AdminRecyclerRecord[];
-  rates: MarketRateItem[];
-  disputes: DisputeItem[];
-  passwordResets: PasswordResetRecord[];
-  stats: AdminStats;
-}
+const INITIAL_STATS: AdminStats = {
+  totalPosts: 0,
+  openPosts: 0,
+  activePickups: 0,
+  cancelledPosts: 0,
+  completedPickups: 0,
+  totalVolumeKg: 0,
+  totalGmvBdt: 0,
+  totalUsers: 0,
+  householdCount: 0,
+  recyclerCount: 0,
+  verifiedRecyclers: 0,
+  pendingRecyclers: 0,
+  openDisputes: 0,
+  pendingResets: 0,
+};
 
 export function AdminDashboard() {
   const { showToast } = useToast();
-  const [activeTab, setActiveTab] = useState<AdminTab>("verify");
-  const [moderationView, setModerationView] = useState<"disputes" | "resets">(
-    "disputes",
-  );
+  const [activeSection, setActiveSection] = useState<AdminSection>("overview");
   const [recyclers, setRecyclers] = useState<AdminRecyclerRecord[]>([]);
   const [rates, setRates] = useState<MarketRateItem[]>([]);
   const [disputes, setDisputes] = useState<DisputeItem[]>([]);
   const [passwordResets, setPasswordResets] = useState<PasswordResetRecord[]>(
     [],
   );
-  const [stats, setStats] = useState<AdminStats>({
-    totalPosts: 0,
-    completedPickups: 0,
-    pendingRecyclers: 0,
-    openDisputes: 0,
-    pendingResets: 0,
-  });
+  const [stats, setStats] = useState<AdminStats>(INITIAL_STATS);
+  const [categoryBreakdown, setCategoryBreakdown] = useState<
+    CategoryBreakdownItem[]
+  >([]);
+  const [recentTransactions, setRecentTransactions] = useState<
+    RecentTransactionItem[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rateDrafts, setRateDrafts] = useState<
     Record<string, { min: string; max: string }>
@@ -119,6 +91,9 @@ export function AdminDashboard() {
         setDisputes(overview.disputes);
         setPasswordResets(overview.passwordResets ?? []);
         setStats(overview.stats);
+        setCategoryBreakdown(overview.categoryBreakdown ?? []);
+        setRecentTransactions(overview.recentTransactions ?? []);
+        setLastSyncedAt(new Date());
 
         const drafts: Record<string, { min: string; max: string }> = {};
         for (const r of overview.rates) {
@@ -139,6 +114,11 @@ export function AdminDashboard() {
     void loadData();
   }, [loadData]);
 
+  const handleRefresh = () => {
+    setRefreshKey((k) => k + 1);
+    void loadData(true);
+  };
+
   const handleVerify = async (
     recyclerProfileId: string,
     status: "VERIFIED" | "REJECTED",
@@ -155,7 +135,8 @@ export function AdminDashboard() {
       if (response.ok) {
         void triggerHaptic(status === "VERIFIED" ? "success" : "warning");
         showToast({
-          title: status === "VERIFIED" ? "Recycler approved" : "Recycler rejected",
+          title:
+            status === "VERIFIED" ? "Recycler approved" : "Recycler rejected",
           tone: status === "VERIFIED" ? "success" : "ochre",
         });
       }
@@ -184,6 +165,11 @@ export function AdminDashboard() {
           title: `${WASTE_CATEGORY_META[category].shortLabel} rate updated`,
         });
         await loadData();
+      } else if (!result.success) {
+        showToast({
+          title: result.error?.message ?? "Unable to update rate.",
+          tone: "danger",
+        });
       }
     } finally {
       setBusyId(null);
@@ -203,7 +189,8 @@ export function AdminDashboard() {
       if (response.ok) {
         void triggerHaptic("success");
         showToast({
-          title: status === "RESOLVED" ? "Dispute resolved" : "Dispute reopened",
+          title:
+            status === "RESOLVED" ? "Dispute resolved" : "Dispute reopened",
         });
       }
       await loadData();
@@ -241,363 +228,83 @@ export function AdminDashboard() {
   };
 
   return (
-    <MobileAppShell<AdminTab>
-      title={
-        activeTab === "verify"
-          ? "NID Verification"
-          : activeTab === "rates"
-            ? "Market Rates"
-            : activeTab === "disputes"
-              ? "Disputes & Resets"
-              : "Admin Account"
-      }
-      subtitle="Platform moderation & rates"
-      roleBadge="Admin"
-      onRefresh={() => void loadData(true)}
+    <AdminShell
+      activeSection={activeSection}
+      onSectionChange={setActiveSection}
+      stats={stats}
       refreshing={refreshing}
-      activeTab={activeTab}
-      onTabChange={setActiveTab}
-      tabs={[
-        {
-          id: "verify",
-          label: "Verify",
-          icon: ShieldCheck,
-          badge: stats.pendingRecyclers,
-        },
-        { id: "rates", label: "Rates", icon: Scale },
-        {
-          id: "disputes",
-          label: "Queue",
-          icon: AlertTriangle,
-          badge: stats.openDisputes + stats.pendingResets,
-        },
-        { id: "profile", label: "Profile", icon: UserIcon },
-      ]}
+      lastSyncedAt={lastSyncedAt}
+      onRefresh={handleRefresh}
     >
-      <div className="mb-4 grid grid-cols-2 gap-2">
-        <Card className="p-3.5">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-ledger-muted">
-            Total Posts
-          </p>
-          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-ledger-ink">
-            {stats.totalPosts}
-          </p>
-        </Card>
-        <Card className="p-3.5">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-ledger-muted">
-            Completed Pickups
-          </p>
-          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-ledger-forest">
-            {stats.completedPickups}
-          </p>
-        </Card>
-      </div>
-
-      {activeTab === "verify" ? (
-        <div className="space-y-3">
-          {loading ? (
-            <div className="space-y-3">
-              <ListingCardSkeleton />
-              <ListingCardSkeleton />
-            </div>
-          ) : recyclers.length === 0 ? (
-            <EmptyState
-              variant="ledger"
-              title="No recycler accounts yet"
-              description="Registered recycler businesses will appear here for NID verification."
-            />
-          ) : (
-            recyclers.map((rec) => (
-              <Card key={rec.id} className="p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-sm font-bold text-ledger-ink">
-                      {rec.businessName}
-                    </h2>
-                    <p className="mt-0.5 text-xs text-ledger-secondary">
-                      {rec.user.fullName} · {rec.user.area}
-                    </p>
-                    <p className="mt-0.5 font-mono text-xs tabular-nums text-ledger-muted">
-                      {rec.user.phone} · {rec.serviceRadiusKm} km
-                    </p>
-                  </div>
-                  <StatusBadge status={rec.verificationStatus} />
-                </div>
-
-                <div className="mt-3 rounded-xl border border-ledger-border bg-ledger-recessed/70 px-3 py-2.5">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-ledger-muted">
-                    NID Number
-                  </p>
-                  <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-ledger-ink">
-                    {rec.nidNumber}
-                  </p>
-                  {rec.nidPhotoUrl ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setNidLightbox({
-                          src: rec.nidPhotoUrl as string,
-                          title: `${rec.businessName} NID`,
-                        })
-                      }
-                      className="mt-2 block w-full overflow-hidden rounded-lg border border-ledger-border transition active:scale-[0.99]"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={rec.nidPhotoUrl}
-                        alt={`NID for ${rec.businessName}`}
-                        className="h-36 w-full object-cover"
-                      />
-                    </button>
-                  ) : null}
-                </div>
-
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <Button
-                    size="small"
-                    disabled={
-                      busyId === rec.id || rec.verificationStatus === "VERIFIED"
-                    }
-                    onClick={() => handleVerify(rec.id, "VERIFIED")}
-                  >
-                    {busyId === rec.id ? (
-                      <LoaderCircle size={14} className="animate-spin" />
-                    ) : (
-                      <BadgeCheck size={14} />
-                    )}
-                    Approve
-                  </Button>
-                  <Button
-                    size="small"
-                    variant="danger"
-                    disabled={
-                      busyId === rec.id || rec.verificationStatus === "REJECTED"
-                    }
-                    onClick={() => handleVerify(rec.id, "REJECTED")}
-                  >
-                    <X size={14} /> Reject
-                  </Button>
-                </div>
-              </Card>
-            ))
-          )}
-        </div>
+      {activeSection === "overview" ? (
+        <OverviewSection
+          stats={stats}
+          categoryBreakdown={categoryBreakdown}
+          recentTransactions={recentTransactions}
+          loading={loading}
+          onNavigate={setActiveSection}
+        />
       ) : null}
 
-      {activeTab === "rates" ? (
-        <div className="space-y-3">
-          {loading ? (
-            <div className="space-y-3">
-              <ListingCardSkeleton />
-              <ListingCardSkeleton />
-            </div>
-          ) : (
-            rates.map((rate) => {
-              const draft = rateDrafts[rate.category] ?? {
-                min: String(rate.minPriceBdt),
-                max: String(rate.maxPriceBdt),
-              };
-              const meta = WASTE_CATEGORY_META[rate.category];
-              return (
-                <Card key={rate.id} className="p-4">
-                  <div className="mb-3 flex items-center justify-between">
-                    <h2 className="flex items-center gap-2 text-sm font-bold text-ledger-ink">
-                      <span
-                        aria-hidden="true"
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: meta.swatchColor }}
-                      />
-                      {meta.label}
-                    </h2>
-                    <span className="font-mono text-xs font-semibold tabular-nums text-ledger-forest">
-                      ৳{rate.minPriceBdt}–{rate.maxPriceBdt}/kg
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <Field
-                      label="Min (৳/kg)"
-                      type="number"
-                      inputMode="decimal"
-                      inputClassName="font-mono font-semibold tabular-nums"
-                      value={draft.min}
-                      onChange={(e) =>
-                        setRateDrafts((prev) => ({
-                          ...prev,
-                          [rate.category]: { ...draft, min: e.target.value },
-                        }))
-                      }
-                    />
-                    <Field
-                      label="Max (৳/kg)"
-                      type="number"
-                      inputMode="decimal"
-                      inputClassName="font-mono font-semibold tabular-nums"
-                      value={draft.max}
-                      onChange={(e) =>
-                        setRateDrafts((prev) => ({
-                          ...prev,
-                          [rate.category]: { ...draft, max: e.target.value },
-                        }))
-                      }
-                    />
-                  </div>
-                  <Button
-                    size="small"
-                    variant="secondary"
-                    className="mt-3 w-full"
-                    disabled={busyId === rate.category}
-                    onClick={() => handleSaveRate(rate.category)}
-                  >
-                    {busyId === rate.category ? (
-                      <LoaderCircle size={14} className="animate-spin" />
-                    ) : (
-                      <Check size={14} />
-                    )}
-                    Save Rate
-                  </Button>
-                </Card>
-              );
-            })
-          )}
-        </div>
+      {activeSection === "recyclers" ? (
+        <RecyclersSection
+          recyclers={recyclers}
+          loading={loading}
+          busyId={busyId}
+          onVerify={(id, status) => void handleVerify(id, status)}
+          onInspectNid={(src, title) => setNidLightbox({ src, title })}
+        />
       ) : null}
 
-      {activeTab === "disputes" ? (
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed p-1">
-            <button
-              type="button"
-              onClick={() => setModerationView("disputes")}
-              className={`min-h-[40px] rounded-lg text-xs font-semibold transition ${
-                moderationView === "disputes"
-                  ? "bg-ledger-surface text-ledger-ink shadow-ledger"
-                  : "text-ledger-muted hover:text-ledger-ink"
-              }`}
-            >
-              Disputes ({stats.openDisputes})
-            </button>
-            <button
-              type="button"
-              onClick={() => setModerationView("resets")}
-              className={`min-h-[40px] rounded-lg text-xs font-semibold transition ${
-                moderationView === "resets"
-                  ? "bg-ledger-surface text-ledger-ink shadow-ledger"
-                  : "text-ledger-muted hover:text-ledger-ink"
-              }`}
-            >
-              Reset Requests ({stats.pendingResets})
-            </button>
-          </div>
-
-          {loading ? (
-            <div className="space-y-3">
-              <ListingCardSkeleton />
-              <ListingCardSkeleton />
-            </div>
-          ) : moderationView === "disputes" ? (
-            disputes.length === 0 ? (
-              <EmptyState
-                variant="ledger"
-                title="No disputes reported"
-                description="Transaction issues filed by households or recyclers will appear here."
-              />
-            ) : (
-              disputes.map((d) => (
-                <Card key={d.id} className="p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-sm font-bold text-ledger-ink">
-                        {d.reason}
-                      </h2>
-                      <p className="mt-0.5 text-xs text-ledger-secondary">
-                        {d.post?.title} ({d.post?.area})
-                      </p>
-                    </div>
-                    <StatusBadge status={d.status} />
-                  </div>
-                  <p className="mt-2.5 rounded-xl border border-ledger-border bg-ledger-recessed/70 p-3 text-xs leading-relaxed text-ledger-ink">
-                    {d.details}
-                  </p>
-                  <div className="mt-3 flex items-center justify-between text-xs text-ledger-secondary">
-                    <span>
-                      {d.reporter?.fullName} ({d.reporter?.role}) ·{" "}
-                      <span className="font-mono tabular-nums">
-                        {d.reporter?.phone}
-                      </span>
-                    </span>
-                    {d.status === "OPEN" ? (
-                      <Button
-                        size="small"
-                        disabled={busyId === d.id}
-                        onClick={() => handleDisputeStatus(d.id, "RESOLVED")}
-                      >
-                        Resolve
-                      </Button>
-                    ) : (
-                      <Button
-                        size="small"
-                        variant="secondary"
-                        disabled={busyId === d.id}
-                        onClick={() => handleDisputeStatus(d.id, "OPEN")}
-                      >
-                        Reopen
-                      </Button>
-                    )}
-                  </div>
-                </Card>
-              ))
-            )
-          ) : passwordResets.length === 0 ? (
-            <EmptyState
-              variant="ledger"
-              title="No password reset requests"
-              description="Submitted account recovery requests will appear here for support follow-up."
-            />
-          ) : (
-            passwordResets.map((req) => (
-              <Card key={req.id} className="p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-sm font-bold text-ledger-ink">
-                      {req.identifier}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[11px] tabular-nums text-ledger-muted">
-                      Submitted{" "}
-                      {new Date(req.createdAt).toLocaleString("en-BD", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
-                    </p>
-                  </div>
-                  <StatusBadge status={req.status} />
-                </div>
-                <div className="mt-3 flex justify-end border-t border-ledger-border pt-3">
-                  {req.status === "PENDING" ? (
-                    <Button
-                      size="small"
-                      disabled={busyId === req.id}
-                      onClick={() => handleResetRequestStatus(req.id, "HANDLED")}
-                    >
-                      Mark Handled
-                    </Button>
-                  ) : (
-                    <Button
-                      size="small"
-                      variant="secondary"
-                      disabled={busyId === req.id}
-                      onClick={() => handleResetRequestStatus(req.id, "PENDING")}
-                    >
-                      Reopen
-                    </Button>
-                  )}
-                </div>
-              </Card>
-            ))
-          )}
-        </div>
+      {activeSection === "posts" ? (
+        <PostsSection
+          refreshKey={refreshKey}
+          onPostMutated={() => void loadData()}
+        />
       ) : null}
 
-      {activeTab === "profile" ? <ProfileTab /> : null}
+      {activeSection === "disputes" ? (
+        <DisputesSection
+          disputes={disputes}
+          loading={loading}
+          busyId={busyId}
+          onUpdateStatus={(id, status) => void handleDisputeStatus(id, status)}
+        />
+      ) : null}
+
+      {activeSection === "resets" ? (
+        <ResetsSection
+          resets={passwordResets}
+          loading={loading}
+          busyId={busyId}
+          onUpdateStatus={(id, status) =>
+            void handleResetRequestStatus(id, status)
+          }
+        />
+      ) : null}
+
+      {activeSection === "users" ? (
+        <UsersSection refreshKey={refreshKey} />
+      ) : null}
+
+      {activeSection === "rates" ? (
+        <RatesSection
+          rates={rates}
+          rateDrafts={rateDrafts}
+          loading={loading}
+          busyId={busyId}
+          onChangeDraft={(category, field, value) =>
+            setRateDrafts((prev) => ({
+              ...prev,
+              [category]: {
+                ...(prev[category] ?? { min: "", max: "" }),
+                [field]: value,
+              },
+            }))
+          }
+          onSaveRate={(category) => void handleSaveRate(category)}
+        />
+      ) : null}
 
       <ImageLightbox
         images={nidLightbox ? [nidLightbox.src] : []}
@@ -605,6 +312,6 @@ export function AdminDashboard() {
         altPrefix={nidLightbox?.title ?? "NID"}
         onClose={() => setNidLightbox(null)}
       />
-    </MobileAppShell>
+    </AdminShell>
   );
 }

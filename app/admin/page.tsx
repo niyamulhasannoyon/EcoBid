@@ -3,7 +3,7 @@ import { RoleGuard } from "@/components/dashboard/role-guard";
 
 export default function AdminPage() {
   return (
-    <RoleGuard requiredRole="ADMIN">
+    <RoleGuard requiredRole="ADMIN" fullWidth>
       <AdminDashboard />
     </RoleGuard>
   );
