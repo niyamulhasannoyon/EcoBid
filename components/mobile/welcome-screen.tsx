@@ -3,6 +3,7 @@
 import {
   ArrowRight,
   CheckCircle2,
+  Download,
   Home,
   KeyRound,
   Recycle,
@@ -127,6 +128,13 @@ export function WelcomeScreen({ rates }: { rates: RateRow[] }) {
             </span>
             <ThemeToggle />
             <Link
+              href="/download"
+              className="hidden min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus sm:inline-flex"
+            >
+              <Download size={15} aria-hidden="true" />
+              <span>Android App</span>
+            </Link>
+            <Link
               href="/login"
               className="inline-flex min-h-[44px] items-center justify-center rounded-xl px-3.5 text-sm font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
             >
@@ -187,6 +195,13 @@ export function WelcomeScreen({ rates }: { rates: RateRow[] }) {
                   className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-ledger-border bg-ledger-surface px-6 text-[15px] font-semibold text-ledger-ink shadow-ledger transition-[transform,background-color,border-color] duration-150 hover:border-ledger-forest/35 hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
                 >
                   Sign in
+                </Link>
+                <Link
+                  href="/download"
+                  className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-ledger-glassBorder bg-ledger-recessed/70 px-5 text-[15px] font-semibold text-ledger-accentInk transition hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
+                >
+                  <Download size={16} aria-hidden="true" />
+                  <span>Get Android APK</span>
                 </Link>
               </div>
 
@@ -544,6 +559,13 @@ export function WelcomeScreen({ rates }: { rates: RateRow[] }) {
             aria-label="Footer"
             className="flex flex-wrap items-center gap-1 text-xs font-medium text-ledger-secondary"
           >
+            <Link
+              href="/download"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 transition hover:bg-ledger-recessed hover:text-ledger-ink"
+            >
+              <Download size={13} aria-hidden="true" />
+              <span>Download App</span>
+            </Link>
             <button
               type="button"
               onClick={() => setInfoModal("support")}

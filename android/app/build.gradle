@@ -1,5 +1,13 @@
 apply plugin: 'com.android.application'
 
+def resolvedVersionCode = (project.findProperty('appVersionCode') ?: System.getenv('ANDROID_VERSION_CODE') ?: '1').toString().toInteger()
+def resolvedVersionName = (project.findProperty('appVersionName') ?: System.getenv('ANDROID_VERSION_NAME') ?: '1.0.0').toString()
+def releaseKeystorePath = project.findProperty('releaseKeystorePath') ?: System.getenv('ANDROID_KEYSTORE_PATH')
+def releaseKeystorePassword = project.findProperty('releaseKeystorePassword') ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
+def releaseKeyAlias = project.findProperty('releaseKeyAlias') ?: System.getenv('ANDROID_KEY_ALIAS')
+def releaseKeyPassword = project.findProperty('releaseKeyPassword') ?: System.getenv('ANDROID_KEY_PASSWORD')
+def hasReleaseKeystore = releaseKeystorePath && file(releaseKeystorePath).exists() && releaseKeystorePassword && releaseKeyAlias && releaseKeyPassword
+
 android {
     namespace = "bd.ecobid.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +15,8 @@ android {
         applicationId "bd.ecobid.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +24,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseKeystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
             shrinkResources true
+            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

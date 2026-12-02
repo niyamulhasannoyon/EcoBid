@@ -9,3 +9,5 @@ coverage
 *.tsbuildinfo
 public/uploads/*
 !public/uploads/.gitkeep
+*.keystore
+*.jks

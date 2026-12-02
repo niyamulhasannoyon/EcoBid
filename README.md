@@ -105,3 +105,9 @@ npx cap open android
 - `npm run typecheck` — TypeScript check
 - `npm run lint` — ESLint check
 - `npm run build` — Prisma generate + Next.js production build
+
+## Automated Android Releases (`/download`)
+
+- Pushing to `main` (or pushing a `v*` tag / running **Release Android APK** via GitHub Actions) builds `android/app/build/outputs/apk/release/app-release.apk`, generates `release.json`, and publishes a GitHub Release marked as `latest`.
+- The website route [`/download`](app/download/page.tsx) and direct download endpoint [`/api/download/apk`](app/api/download/apk/route.ts) always fetch and serve the latest published APK automatically.
+- For consistent upgradeable release signing in CI, add GitHub repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` (otherwise Gradle falls back to debug signing).
