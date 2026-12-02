@@ -73,6 +73,7 @@ export function CreateWastePostForm({
   const [createBusy, setCreateBusy] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [createError, setCreateError] = useState("");
+  const [weightPopKey, setWeightPopKey] = useState(0);
 
   useEffect(() => {
     if (initialRates && initialRates.length > 0) {
@@ -106,6 +107,7 @@ export function CreateWastePostForm({
       Math.min(5000, Math.round((base + delta) * 10) / 10),
     );
     setEstimatedWeightKg(String(next));
+    setWeightPopKey((k) => k + 1);
     void triggerHaptic("light");
   };
 
@@ -305,9 +307,9 @@ export function CreateWastePostForm({
                   setCategory(cat);
                   void triggerHaptic("light");
                 }}
-                className={`flex min-h-[56px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition active:scale-[0.98] ${
+                className={`flex min-h-[56px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-[transform,border-color,background-color] duration-150 active:scale-95 ${
                   selected
-                    ? "border-ledger-forest bg-ledger-forest/10 ring-1 ring-ledger-forest"
+                    ? "scale-[1.02] border-ledger-forest bg-ledger-forest/10 ring-1 ring-ledger-forest"
                     : "border-ledger-border bg-ledger-recessed/60 hover:bg-ledger-recessed"
                 }`}
               >
@@ -360,7 +362,13 @@ export function CreateWastePostForm({
           onChange={(e) => setDescription(e.target.value)}
         />
 
-        <div className="space-y-2">
+        <div className="relative space-y-2">
+          <span
+            key={weightPopKey}
+            className="eco-value-pop pointer-events-none absolute right-0 top-0 inline-block rounded-md bg-ledger-forest/10 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-ledger-forest"
+          >
+            {estimatedWeightKg || "0"} kg
+          </span>
           <Field
             label="Estimated weight (kg)"
             name="estimatedWeightKg"
@@ -422,9 +430,9 @@ export function CreateWastePostForm({
                     setPickupWindow(win);
                     void triggerHaptic("light");
                   }}
-                  className={`flex min-h-[48px] items-center justify-between gap-1.5 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition active:scale-[0.98] ${
+                  className={`flex min-h-[48px] items-center justify-between gap-1.5 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-[transform,border-color,background-color] duration-150 active:scale-95 ${
                     selected
-                      ? "border-ledger-forest bg-ledger-forest text-ledger-forestInk"
+                      ? "scale-[1.02] border-ledger-forest bg-ledger-forest text-ledger-forestInk"
                       : "border-ledger-border bg-ledger-recessed text-ledger-ink hover:bg-ledger-recessed/80"
                   }`}
                 >
@@ -483,7 +491,7 @@ export function CreateWastePostForm({
               {photoSlots.map((slot, idx) => (
                 <div
                   key={slot.id}
-                  className="relative overflow-hidden rounded-xl border border-ledger-border bg-ledger-recessed"
+                  className="eco-pop relative overflow-hidden rounded-xl border border-ledger-border bg-ledger-recessed"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img

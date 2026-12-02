@@ -13,7 +13,11 @@ import {
   clearSessionToken,
   saveSessionToken,
 } from "@/lib/api-client";
-import { initNativeShell, registerBackButtonListener } from "@/lib/native";
+import {
+  initNativeShell,
+  registerAppUrlOpenListener,
+  registerBackButtonListener,
+} from "@/lib/native";
 import type { User } from "@/types/auth";
 
 interface AuthContextValue {
@@ -65,6 +69,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh();
+    return registerAppUrlOpenListener((rawUrl) => {
+      if (!rawUrl.startsWith("bd.ecobid.app://auth/callback")) return;
+      try {
+        const parsed = new URL(rawUrl);
+        const token = parsed.searchParams.get("token");
+        const error = parsed.searchParams.get("error");
+        if (token) {
+          void saveSessionToken(token).then(() =>
+            refresh().then(() => {
+              if (typeof window !== "undefined") {
+                window.location.replace("/admin");
+              }
+            }),
+          );
+        } else if (error && typeof window !== "undefined") {
+          window.location.replace(`/login?error=${encodeURIComponent(error)}`);
+        }
+      } catch {
+        // Ignore malformed deep-link URLs
+      }
+    });
   }, [refresh]);
 
   const setSession = useCallback(async (nextUser: User, token?: string) => {

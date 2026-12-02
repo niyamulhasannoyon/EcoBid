@@ -418,3 +418,33 @@ export async function captureCompressedPhotoFiles(
     input.click();
   });
 }
+
+export function registerAppUrlOpenListener(
+  handler: (url: string) => void,
+): () => void {
+  if (!Capacitor.isNativePlatform()) {
+    return () => {};
+  }
+
+  let removed = false;
+  let listenerHandle: { remove: () => Promise<void> } | null = null;
+
+  void App.addListener("appUrlOpen", (event) => {
+    if (event.url) {
+      handler(event.url);
+    }
+  }).then((handle) => {
+    if (removed) {
+      void handle.remove();
+    } else {
+      listenerHandle = handle;
+    }
+  });
+
+  return () => {
+    removed = true;
+    if (listenerHandle) {
+      void listenerHandle.remove();
+    }
+  };
+}

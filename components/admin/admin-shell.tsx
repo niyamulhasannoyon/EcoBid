@@ -337,7 +337,9 @@ export function AdminShell({
         </header>
 
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
-          {children}
+          <div key={activeSection} className="eco-fade-in">
+            {children}
+          </div>
         </main>
       </div>
     </div>

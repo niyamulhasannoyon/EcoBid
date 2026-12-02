@@ -67,11 +67,18 @@ export function StatusBadge({ status }: { status: string }) {
     STATUS_STYLE_MAP[status] ??
     "border-ledger-border bg-ledger-recessed text-ledger-secondary";
   const label = STATUS_LABEL_MAP[status] ?? status;
+  const isLive = status === "OPEN" || status === "PICKUP_IN_PROGRESS";
 
   return (
     <span
-      className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide ${style}`}
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide ${style}`}
     >
+      {isLive ? (
+        <span
+          aria-hidden="true"
+          className="eco-dot-pulse h-1.5 w-1.5 rounded-full bg-current"
+        />
+      ) : null}
       {label}
     </span>
   );
@@ -103,10 +110,25 @@ export function OtpHandoverPassCard({
   showDetailsLink?: boolean;
 }) {
   return (
-    <Card className="overflow-hidden border-ledger-forest/40">
+    <Card className="eco-pop overflow-hidden border-ledger-forest/40">
       <div className="flex items-center justify-between gap-2 bg-ledger-forest px-4 py-2.5 text-ledger-forestInk">
         <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider">
           <KeyRound size={13} /> Handover Pass
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="h-3.5 w-3.5 text-emerald-200"
+          >
+            <path
+              d="M5 13l4 4L19 7"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="eco-check-draw"
+            />
+          </svg>
         </span>
         <span className="font-mono text-[10px] uppercase tracking-wider text-ledger-forestInk/80">
           Share After Weighing
@@ -252,23 +274,28 @@ export function RatingBottomSheet({
           <div className="grid grid-cols-5 gap-2">
             {[1, 2, 3, 4, 5].map((value) => {
               const active = score >= value;
+              const isSelectedExact = score === value;
               return (
                 <button
                   key={value}
                   type="button"
                   onClick={() => setScore(value)}
                   aria-label={`${value} stars`}
-                  className={`flex min-h-[48px] items-center justify-center gap-1 rounded-xl border font-mono text-sm font-semibold tabular-nums transition active:scale-[0.98] ${
+                  className={`flex min-h-[48px] items-center justify-center gap-1 rounded-xl border font-mono text-sm font-semibold tabular-nums transition-[transform,border-color,background-color,color] duration-150 active:scale-95 ${
                     active
                       ? "border-ledger-ochre bg-ledger-ochre/10 text-ledger-ochre"
                       : "border-ledger-border bg-ledger-recessed text-ledger-muted"
                   }`}
                 >
                   <Star
+                    key={`${value}-${isSelectedExact ? "pop" : "idle"}`}
                     size={15}
-                    className={
-                      active ? "fill-ledger-ochre text-ledger-ochre" : ""
+                    style={
+                      isSelectedExact ? { animationDuration: "140ms" } : undefined
                     }
+                    className={`transition-transform duration-150 ${
+                      isSelectedExact ? "eco-value-pop " : ""
+                    }${active ? "scale-105 fill-ledger-ochre text-ledger-ochre" : "scale-100"}`}
                   />
                   {value}
                 </button>

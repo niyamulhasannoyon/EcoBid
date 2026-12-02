@@ -60,7 +60,7 @@ export function ImageLightbox({
       ref={dialogRef}
       aria-label="Inspect material photo"
       {...({ closedby: "any" } as Record<string, string>)}
-      className="m-0 h-dvh max-h-dvh w-screen max-w-none bg-[#121412]/95 p-0 text-[#FAF9F6] backdrop:bg-black/85 open:flex open:flex-col"
+      className="eco-lightbox m-0 h-dvh max-h-dvh w-screen max-w-none bg-[#121412]/95 p-0 text-[#FAF9F6] backdrop:bg-black/85 open:flex open:flex-col"
     >
       <div className="flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3">
         <span className="font-mono text-xs tabular-nums text-[#B8B3AA]">

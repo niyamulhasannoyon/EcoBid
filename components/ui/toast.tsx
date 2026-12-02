@@ -40,16 +40,24 @@ function ToastItem({
   onDismiss: (id: string) => void;
 }) {
   const pausedRef = useRef(false);
+  const [exiting, setExiting] = useState(false);
+
+  const triggerDismiss = useCallback(() => {
+    setExiting(true);
+    window.setTimeout(() => {
+      onDismiss(toast.id);
+    }, 160);
+  }, [onDismiss, toast.id]);
 
   useEffect(() => {
     const duration = toast.durationMs ?? 3800;
     const timer = window.setInterval(() => {
       if (!pausedRef.current) {
-        onDismiss(toast.id);
+        triggerDismiss();
       }
     }, duration);
     return () => window.clearInterval(timer);
-  }, [toast.id, toast.durationMs, onDismiss]);
+  }, [toast.durationMs, triggerDismiss]);
 
   const accentClass =
     toast.tone === "danger"
@@ -60,7 +68,9 @@ function ToastItem({
 
   return (
     <div
-      className={`ledger-toast-item pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border border-ledger-border bg-ledger-surface px-3.5 py-3 shadow-lg ${accentClass}`}
+      className={`ledger-toast-item pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border border-ledger-border bg-ledger-surface px-3.5 py-3 shadow-lg ${accentClass} ${
+        exiting ? "pointer-events-none -translate-y-2 opacity-0" : "translate-y-0 opacity-100"
+      }`}
       onMouseEnter={() => {
         pausedRef.current = true;
       }}
@@ -93,7 +103,7 @@ function ToastItem({
       </div>
       <button
         type="button"
-        onClick={() => onDismiss(toast.id)}
+        onClick={triggerDismiss}
         aria-label="Close notification"
         className="-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ledger-muted transition hover:bg-ledger-recessed hover:text-ledger-ink"
       >

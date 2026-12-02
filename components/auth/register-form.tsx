@@ -22,6 +22,7 @@ import { apiFetch, saveSessionToken } from "@/lib/api-client";
 import { DHAKA_AREA_PRESETS, SERVICE_RADII_KM } from "@/lib/constants";
 import { compressImageFileToBlob, getCurrentLocation } from "@/lib/device";
 import { getDashboardPathForRole } from "@/lib/geo";
+import { triggerHaptic } from "@/lib/native";
 import {
   registerSchema,
   type RegisterFormInput,
@@ -66,6 +67,7 @@ export function RegisterForm({
   const { setSession } = useAuth();
   const { showToast } = useToast();
   const [submitError, setSubmitError] = useState("");
+  const [errorShakeKey, setErrorShakeKey] = useState(0);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [gpsNotice, setGpsNotice] = useState("");
   const [nidPhotoPreviewUrl, setNidPhotoPreviewUrl] = useState<string | null>(
@@ -189,6 +191,8 @@ export function RegisterForm({
           });
         }
         setSubmitError(result.error?.message ?? "Unable to create your account.");
+        setErrorShakeKey((k) => k + 1);
+        void triggerHaptic("error");
         return;
       }
 
@@ -241,7 +245,13 @@ export function RegisterForm({
       router.replace(getDashboardPathForRole(activeUser.role));
     } catch {
       setSubmitError("Connection error. Check your internet and try again.");
+      setErrorShakeKey((k) => k + 1);
+      void triggerHaptic("error");
     }
+  };
+
+  const onInvalid = () => {
+    void triggerHaptic("error");
   };
 
   return (
@@ -255,7 +265,7 @@ export function RegisterForm({
         </p>
       </header>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4" noValidate>
         <fieldset>
           <legend className="mb-1.5 text-xs font-semibold text-ledger-secondary">
             I want to
@@ -263,46 +273,58 @@ export function RegisterForm({
           <div
             role="radiogroup"
             aria-label="Account role"
-            className="grid grid-cols-2 gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed p-1"
+            className="rounded-xl border border-ledger-border bg-ledger-recessed p-1"
           >
-            {roles.map(({ value, title, subtitle }) => {
-              const selected = role === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() =>
-                    setValue("role", value, {
-                      shouldValidate: true,
-                      shouldDirty: true,
-                    })
-                  }
-                  className={`flex min-h-[50px] items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition active:scale-[0.98] ${
-                    selected
-                      ? "bg-ledger-surface text-ledger-ink shadow-ledger ring-1 ring-ledger-forest"
-                      : "text-ledger-secondary hover:text-ledger-ink"
-                  }`}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-bold">
-                      {title}
-                    </span>
-                    <span className="mt-0.5 block truncate text-[11px] text-ledger-muted">
-                      {subtitle}
-                    </span>
-                  </span>
-                  <span
-                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+            <div className="relative grid grid-cols-2">
+              <span
+                aria-hidden="true"
+                style={{
+                  transform:
+                    role === "RECYCLER" ? "translateX(100%)" : "translateX(0%)",
+                  transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-lg bg-ledger-surface shadow-ledger ring-1 ring-ledger-forest transition-transform duration-200"
+              />
+              {roles.map(({ value, title, subtitle }) => {
+                const selected = role === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => {
+                      void triggerHaptic("light");
+                      setValue("role", value, {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      });
+                    }}
+                    className={`relative z-10 flex min-h-[50px] items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition-colors duration-150 active:scale-[0.98] ${
                       selected
-                        ? "bg-ledger-forest"
-                        : "border border-ledger-border bg-transparent"
+                        ? "text-ledger-ink"
+                        : "text-ledger-secondary hover:text-ledger-ink"
                     }`}
-                  />
-                </button>
-              );
-            })}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-bold">
+                        {title}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[11px] text-ledger-muted">
+                        {subtitle}
+                      </span>
+                    </span>
+                    <span
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full transition-colors duration-150 ${
+                        selected
+                          ? "bg-ledger-forest"
+                          : "border border-ledger-border bg-transparent"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <input type="hidden" {...register("role")} />
         </fieldset>
@@ -362,7 +384,13 @@ export function RegisterForm({
             className="w-full justify-center"
           >
             {gpsBusy ? (
-              <LoaderCircle size={15} className="animate-spin text-ledger-forest" />
+              <span className="relative inline-flex items-center justify-center">
+                <span
+                  aria-hidden="true"
+                  className="eco-dot-pulse absolute -inset-1 rounded-full bg-ledger-forest/20"
+                />
+                <LoaderCircle size={15} className="relative animate-spin text-ledger-forest" />
+              </span>
             ) : (
               <LocateFixed size={15} className="text-ledger-forest" />
             )}
@@ -373,14 +401,17 @@ export function RegisterForm({
                 : "Use current GPS (optional)"}
           </Button>
           {gpsNotice ? (
-            <p className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-ledger-forest">
+            <p
+              key={gpsNotice}
+              className="eco-pop flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-ledger-forest"
+            >
               <Check size={13} /> {gpsNotice}
             </p>
           ) : null}
         </div>
 
         {role === "RECYCLER" ? (
-          <div className="space-y-4 border-t border-ledger-border pt-4">
+          <div className="eco-fade-up space-y-4 border-t border-ledger-border pt-4">
             <p className="text-xs font-semibold text-ledger-ink">
               Business &amp; NID verification
             </p>
@@ -517,16 +548,22 @@ export function RegisterForm({
             {passwordStrength ? (
               <div className="mt-2" aria-live="polite">
                 <div className="flex gap-1" aria-hidden="true">
-                  {[0, 1, 2].map((segment) => (
-                    <span
-                      key={segment}
-                      className={`h-1 flex-1 rounded-full ${
-                        segment < passwordStrength.score
-                          ? passwordStrength.color
-                          : "bg-ledger-border"
-                      }`}
-                    />
-                  ))}
+                  {[0, 1, 2].map((segment) => {
+                    const filled = segment < passwordStrength.score;
+                    return (
+                      <span
+                        key={segment}
+                        className="relative h-1 flex-1 overflow-hidden rounded-full bg-ledger-border"
+                      >
+                        <span
+                          style={{
+                            transform: filled ? "scaleX(1)" : "scaleX(0)",
+                          }}
+                          className={`block h-full w-full origin-left rounded-full transition-transform duration-200 ${passwordStrength.color}`}
+                        />
+                      </span>
+                    );
+                  })}
                 </div>
                 <p className="mt-1 text-[11px] font-medium text-ledger-secondary">
                   Strength: {passwordStrength.label}
@@ -547,8 +584,9 @@ export function RegisterForm({
 
         {submitError ? (
           <p
+            key={errorShakeKey}
             role="alert"
-            className="rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3.5 py-3 text-xs font-medium text-ledger-crimson"
+            className="eco-shake rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3.5 py-3 text-xs font-medium text-ledger-crimson"
           >
             {submitError}
           </p>
@@ -557,7 +595,7 @@ export function RegisterForm({
         <Button
           type="submit"
           disabled={isSubmitting}
-          className="h-[52px] w-full rounded-xl text-[15px]"
+          className="group h-[52px] w-full rounded-xl text-[15px]"
         >
           {isSubmitting ? (
             <>
@@ -566,7 +604,11 @@ export function RegisterForm({
             </>
           ) : (
             <>
-              Create account <ArrowRight size={17} />
+              Create account{" "}
+              <ArrowRight
+                size={17}
+                className="transition-transform duration-150 group-hover:translate-x-0.5"
+              />
             </>
           )}
         </Button>

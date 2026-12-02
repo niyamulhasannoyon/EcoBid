@@ -4,6 +4,7 @@
 
 :root {
   color-scheme: light;
+  --ease-eco: cubic-bezier(0.22, 1, 0.36, 1);
   --bg-canvas: #ffffff;
   --bg-surface: #ffffff;
   --bg-recessed: #f7f8f7;
@@ -99,13 +100,230 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+dialog.eco-bottom-sheet[open] {
+  animation: eco-sheet-up 260ms var(--ease-eco) both;
+}
+
+dialog.eco-bottom-sheet[open]::backdrop {
+  animation: eco-fade-in 180ms var(--ease-eco) both;
+}
+
+dialog.eco-lightbox[open] {
+  animation: eco-pop 200ms var(--ease-eco) both;
+}
+
+dialog.eco-lightbox[open]::backdrop {
+  animation: eco-fade-in 180ms var(--ease-eco) both;
+}
+
+@keyframes eco-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes eco-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes eco-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes eco-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes eco-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes eco-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes eco-check-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes eco-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes eco-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+@keyframes eco-value-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes eco-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.eco-fade-up {
+  animation: eco-fade-up 260ms var(--ease-eco) both;
+}
+
+.eco-fade-in {
+  animation: eco-fade-in 180ms var(--ease-eco) both;
+}
+
+.eco-pop {
+  animation: eco-pop 200ms var(--ease-eco) both;
+}
+
+.eco-shake {
+  animation: eco-shake 280ms var(--ease-eco) both;
+}
+
+.eco-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.eco-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: eco-shimmer 1.35s var(--ease-eco) infinite;
+  pointer-events: none;
+}
+
+:root[data-theme="dark"] .eco-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    transparent 100%
+  );
+}
+
+.eco-check-draw {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: eco-check-draw 320ms var(--ease-eco) both;
+}
+
+.eco-progress {
+  transform-origin: left;
+  animation: eco-progress 4000ms linear both;
+}
+
+.eco-dot-pulse {
+  animation: eco-dot-pulse 1.8s ease-in-out infinite;
+}
+
+.eco-value-pop {
+  animation: eco-value-pop 150ms var(--ease-eco) both;
+}
+
+.eco-mask-fade-r {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+}
+
 .ledger-toast-item {
-  transition: opacity 180ms ease, transform 180ms ease;
-  transition-behavior: allow-discrete;
+  animation: eco-toast-in 220ms var(--ease-eco) both;
+  transition: opacity 180ms var(--ease-eco), transform 180ms var(--ease-eco);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ledger-toast-item {
-    transition: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .eco-shimmer::after {
+    display: none;
   }
 }

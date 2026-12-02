@@ -342,8 +342,16 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                   description="Verified recyclers inside this area can view your listing and submit ৳/kg offers."
                 />
               ) : (
-                sortedBids.map((bid) => (
-                  <Card key={bid.id} className="p-3.5">
+                sortedBids.map((bid, idx) => (
+                  <Card
+                    key={bid.id}
+                    style={
+                      idx < 6
+                        ? { animationDelay: `${idx * 35}ms` }
+                        : undefined
+                    }
+                    className="eco-fade-up p-3.5"
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-1.5">

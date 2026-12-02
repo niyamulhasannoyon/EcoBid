@@ -21,12 +21,14 @@ export function RecyclersSection({
   recyclers,
   loading,
   busyId,
+  justConfirmedId,
   onVerify,
   onInspectNid,
 }: {
   recyclers: AdminRecyclerRecord[];
   loading: boolean;
   busyId: string | null;
+  justConfirmedId?: string | null;
   onVerify: (id: string, status: "VERIFIED" | "REJECTED") => void;
   onInspectNid: (src: string, title: string) => void;
 }) {
@@ -109,7 +111,7 @@ export function RecyclersSection({
       </Card>
 
       {loading ? (
-        <Card className="h-64 animate-pulse p-6" />
+        <Card className="eco-shimmer h-64 p-6" />
       ) : filtered.length === 0 ? (
         <EmptyState
           variant="ledger"
@@ -195,7 +197,26 @@ export function RecyclersSection({
                       )}
                     </td>
                     <td className="px-4 py-3.5">
-                      <StatusBadge status={rec.verificationStatus} />
+                      <div className="flex items-center gap-1.5">
+                        <StatusBadge status={rec.verificationStatus} />
+                        {justConfirmedId === rec.id ? (
+                          <svg
+                            aria-label="Approved"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            className="h-4 w-4 text-ledger-forest"
+                          >
+                            <path
+                              d="M5 13l4 4L19 7"
+                              stroke="currentColor"
+                              strokeWidth="2.5"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="eco-check-draw"
+                            />
+                          </svg>
+                        ) : null}
+                      </div>
                       {rec.verifiedAt ? (
                         <p className="mt-1 font-mono text-[10px] tabular-nums text-ledger-muted">
                           {new Date(rec.verifiedAt).toLocaleDateString("en-BD")}

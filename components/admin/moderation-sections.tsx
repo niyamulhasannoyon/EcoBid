@@ -285,6 +285,7 @@ export function RatesSection({
   rateDrafts,
   loading,
   busyId,
+  justConfirmedId,
   onChangeDraft,
   onSaveRate,
 }: {
@@ -292,6 +293,7 @@ export function RatesSection({
   rateDrafts: Record<string, { min: string; max: string }>;
   loading: boolean;
   busyId: string | null;
+  justConfirmedId?: string | null;
   onChangeDraft: (category: WasteCategory, field: "min" | "max", value: string) => void;
   onSaveRate: (category: WasteCategory) => void;
 }) {
@@ -299,7 +301,7 @@ export function RatesSection({
     return (
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 5 }).map((_, i) => (
-          <Card key={i} className="h-48 animate-pulse p-5" />
+          <Card key={i} className="eco-shimmer h-48 p-5" />
         ))}
       </div>
     );
@@ -375,8 +377,31 @@ export function RatesSection({
             </div>
 
             <div className="mt-4 flex items-center justify-between border-t border-ledger-border pt-3">
-              <span className="font-mono text-[10px] text-ledger-muted">
-                {isDirty ? "Unsaved changes" : "Synced"}
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-ledger-muted">
+                {justConfirmedId === rate.category ? (
+                  <>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      className="h-3.5 w-3.5 text-ledger-forest"
+                    >
+                      <path
+                        d="M5 13l4 4L19 7"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="eco-check-draw"
+                      />
+                    </svg>
+                    <span className="font-semibold text-ledger-forest">Saved</span>
+                  </>
+                ) : isDirty ? (
+                  "Unsaved changes"
+                ) : (
+                  "Synced"
+                )}
               </span>
               <Button
                 size="small"

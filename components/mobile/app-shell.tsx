@@ -89,7 +89,9 @@ export function MobileAppShell<T extends string>({
         </header>
 
         <main className="flex-1 px-4 pt-4 pb-5">
-          {children}
+          <div key={activeTab} className="eco-fade-in">
+            {children}
+          </div>
         </main>
 
         <nav
@@ -105,13 +107,23 @@ export function MobileAppShell<T extends string>({
                   type="button"
                   onClick={() => onTabChange(id)}
                   aria-current={active ? "page" : undefined}
-                  className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 px-1 transition active:scale-[0.98] ${
+                  className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 px-1 transition-[transform,color] duration-150 active:scale-95 ${
                     active
                       ? "text-ledger-forest"
                       : "text-ledger-muted hover:text-ledger-ink"
                   }`}
                 >
-                  <span className="relative">
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-0 h-[2.5px] w-8 rounded-full bg-ledger-forest transition-transform duration-200 ease-out ${
+                      active ? "scale-x-100" : "scale-x-0"
+                    }`}
+                  />
+                  <span
+                    className={`relative transition-transform duration-150 ${
+                      active ? "scale-105" : "scale-100"
+                    }`}
+                  >
                     <Icon size={20} strokeWidth={active ? 2.25 : 1.75} />
                     {typeof badge === "number" && badge > 0 ? (
                       <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-ochre px-1 font-mono text-[10px] font-bold tabular-nums text-[#FAF9F6]">

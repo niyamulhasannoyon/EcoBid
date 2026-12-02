@@ -15,7 +15,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl border font-medium transition-[transform,background-color,border-color,color] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ledger-forest focus-visible:ring-offset-2 focus-visible:ring-offset-ledger-canvas disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`inline-flex items-center justify-center gap-2 rounded-xl border font-medium transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ledger-forest focus-visible:ring-offset-2 focus-visible:ring-offset-ledger-canvas disabled:cursor-not-allowed disabled:opacity-50 ${
         size === "small" ? "min-h-[44px] px-3.5 text-xs" : "min-h-[48px] px-4 text-sm"
       } ${
         variant === "primary"

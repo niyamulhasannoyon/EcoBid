@@ -4,7 +4,7 @@ export function SkeletonBlock({ className = "" }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse rounded-lg bg-ledger-recessed ${className}`}
+      className={`eco-shimmer rounded-lg bg-ledger-recessed ${className}`}
     />
   );
 }
@@ -36,7 +36,7 @@ export function HeroLedgerSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="animate-pulse rounded-2xl border border-ledger-border bg-ledger-recessed p-5"
+      className="eco-shimmer rounded-2xl border border-ledger-border bg-ledger-recessed p-5"
     >
       <SkeletonBlock className="h-3 w-28 bg-ledger-border/60" />
       <SkeletonBlock className="mt-3 h-8 w-36 bg-ledger-border/60" />

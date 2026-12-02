@@ -69,6 +69,7 @@ export function AdminDashboard() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [justConfirmedId, setJustConfirmedId] = useState<string | null>(null);
   const [rateDrafts, setRateDrafts] = useState<
     Record<string, { min: string; max: string }>
   >({});
@@ -134,6 +135,10 @@ export function AdminDashboard() {
       );
       if (response.ok) {
         void triggerHaptic(status === "VERIFIED" ? "success" : "warning");
+        if (status === "VERIFIED") {
+          setJustConfirmedId(recyclerProfileId);
+          window.setTimeout(() => setJustConfirmedId(null), 2200);
+        }
         showToast({
           title:
             status === "VERIFIED" ? "Recycler approved" : "Recycler rejected",
@@ -161,6 +166,8 @@ export function AdminDashboard() {
       });
       if (response.ok && result.success) {
         void triggerHaptic("success");
+        setJustConfirmedId(category);
+        window.setTimeout(() => setJustConfirmedId(null), 2200);
         showToast({
           title: `${WASTE_CATEGORY_META[category].shortLabel} rate updated`,
         });
@@ -251,6 +258,7 @@ export function AdminDashboard() {
           recyclers={recyclers}
           loading={loading}
           busyId={busyId}
+          justConfirmedId={justConfirmedId}
           onVerify={(id, status) => void handleVerify(id, status)}
           onInspectNid={(src, title) => setNidLightbox({ src, title })}
         />
@@ -293,6 +301,7 @@ export function AdminDashboard() {
           rateDrafts={rateDrafts}
           loading={loading}
           busyId={busyId}
+          justConfirmedId={justConfirmedId}
           onChangeDraft={(category, field, value) =>
             setRateDrafts((prev) => ({
               ...prev,

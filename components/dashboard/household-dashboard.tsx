@@ -308,7 +308,7 @@ export function HouseholdDashboard() {
                 description="Tap Post below to list sorted recyclables and compare offers from nearby buyers."
               />
             ) : (
-              activePosts.map((post) => {
+              activePosts.map((post, idx) => {
                 const pendingBids = post.bids.filter(
                   (b) => b.status === "PENDING",
                 );
@@ -318,7 +318,12 @@ export function HouseholdDashboard() {
                   <Link
                     key={post.id}
                     href={`/dashboard/household/posts/${post.id}`}
-                    className="block rounded-xl border border-ledger-border bg-ledger-surface p-3.5 shadow-ledger transition active:scale-[0.99] hover:border-ledger-forest/50"
+                    style={
+                      idx < 6
+                        ? { animationDelay: `${idx * 35}ms` }
+                        : undefined
+                    }
+                    className="eco-fade-up block rounded-xl border border-ledger-border bg-ledger-surface p-3.5 shadow-ledger transition active:scale-[0.99] hover:border-ledger-forest/50"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">

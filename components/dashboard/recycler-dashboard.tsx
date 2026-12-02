@@ -194,6 +194,8 @@ export function RecyclerDashboard() {
   const [pickupOtp, setPickupOtp] = useState("");
   const [completeBusy, setCompleteBusy] = useState(false);
   const [completeError, setCompleteError] = useState("");
+  const [otpShakeKey, setOtpShakeKey] = useState(0);
+  const [pickupSuccessMsg, setPickupSuccessMsg] = useState<string | null>(null);
 
   // Action busy for withdraw/start
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
@@ -406,6 +408,8 @@ export function RecyclerDashboard() {
     if (!completePost) return;
     if (pickupOtp.trim().length !== 4) {
       setCompleteError("Enter all 4 digits of the household OTP.");
+      setOtpShakeKey((k) => k + 1);
+      void triggerHaptic("error");
       return;
     }
     setCompleteBusy(true);
@@ -426,10 +430,15 @@ export function RecyclerDashboard() {
         setCompleteError(
           result.error?.message ?? "Unable to verify OTP and complete pickup.",
         );
+        setOtpShakeKey((k) => k + 1);
         void triggerHaptic("error");
         return;
       }
       void triggerHaptic("success");
+      setPickupSuccessMsg(
+        `Pickup completed · ৳${finalPayoutBdt} settled for ${completePost.title}`,
+      );
+      window.setTimeout(() => setPickupSuccessMsg(null), 4500);
       showToast({
         title: "OTP verified",
         description: `Pickup settled for ৳${finalPayoutBdt}.`,
@@ -438,6 +447,7 @@ export function RecyclerDashboard() {
       await loadData();
     } catch {
       setCompleteError("Connection error. Try again.");
+      setOtpShakeKey((k) => k + 1);
       void triggerHaptic("error");
     } finally {
       setCompleteBusy(false);
@@ -545,7 +555,7 @@ export function RecyclerDashboard() {
             </div>
           </search>
 
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
+          <div className="eco-mask-fade-r no-scrollbar flex gap-1.5 overflow-x-auto pb-1 pr-8">
             <button
               type="button"
               onClick={() => setCategoryFilter("ALL")}
@@ -624,14 +634,22 @@ export function RecyclerDashboard() {
             />
           ) : (
             <>
-              {sortedFeedPosts.map((post) => {
+              {sortedFeedPosts.map((post, idx) => {
                 const myExistingBid = post.bids.find(
                   (b) => b.recyclerId === user?.id,
                 );
                 const highestBid = post.bids[0];
                 const meta = WASTE_CATEGORY_META[post.category];
                 return (
-                  <Card key={post.id} className="p-4">
+                  <Card
+                    key={post.id}
+                    style={
+                      idx < 6
+                        ? { animationDelay: `${idx * 35}ms` }
+                        : undefined
+                    }
+                    className="eco-fade-up p-4"
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -830,6 +848,26 @@ export function RecyclerDashboard() {
 
       {activeTab === "pickups" ? (
         <div className="space-y-3">
+          {pickupSuccessMsg ? (
+            <div className="eco-pop flex items-center gap-2.5 rounded-xl border border-ledger-forest/35 bg-ledger-forest/10 px-3.5 py-3 text-xs font-semibold text-ledger-forest">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                className="h-4 w-4 shrink-0 text-ledger-forest"
+              >
+                <path
+                  d="M5 13l4 4L19 7"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="eco-check-draw"
+                />
+              </svg>
+              <span>{pickupSuccessMsg}</span>
+            </div>
+          ) : null}
           {loading ? (
             <div className="space-y-3">
               <ListingCardSkeleton />
@@ -1039,7 +1077,10 @@ export function RecyclerDashboard() {
               <span className="text-xs font-medium text-ledger-secondary">
                 Estimated total ({bidPost.estimatedWeightKg} kg)
               </span>
-              <span className="font-mono text-base font-bold tabular-nums text-ledger-forest">
+              <span
+                key={estimatedBidTotal}
+                className="eco-value-pop font-mono text-base font-bold tabular-nums text-ledger-forest"
+              >
                 ৳{estimatedBidTotal}
               </span>
             </div>
@@ -1136,7 +1177,10 @@ export function RecyclerDashboard() {
                     kg × ৳{completePost.acceptedBid?.pricePerKg}/kg
                   </p>
                 </div>
-                <span className="font-mono text-2xl font-bold tabular-nums text-ledger-forest">
+                <span
+                  key={finalPayoutBdt}
+                  className="eco-value-pop font-mono text-2xl font-bold tabular-nums text-ledger-forest"
+                >
                   ৳{finalPayoutBdt}
                 </span>
               </div>
@@ -1170,12 +1214,15 @@ export function RecyclerDashboard() {
               </div>
             </div>
 
-            <SegmentedOtpInput value={pickupOtp} onChange={setPickupOtp} />
+            <div key={otpShakeKey} className={otpShakeKey > 0 ? "eco-shake" : ""}>
+              <SegmentedOtpInput value={pickupOtp} onChange={setPickupOtp} />
+            </div>
 
             {completeError ? (
               <p
+                key={`err-${otpShakeKey}`}
                 role="alert"
-                className="rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3 py-2.5 text-xs font-medium text-ledger-crimson"
+                className="eco-shake rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3 py-2.5 text-xs font-medium text-ledger-crimson"
               >
                 {completeError}
               </p>
