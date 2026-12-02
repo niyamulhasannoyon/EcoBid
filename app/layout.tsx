@@ -31,7 +31,7 @@ const hindSiliguri = Hind_Siliguri({
 });
 
 export const metadata: Metadata = {
-  title: "EcoBid — Dhaka Recyclables Ledger",
+  title: "EcoBid — Local Recyclables Marketplace",
   description:
     "Hyperlocal BDT/kg recyclable waste marketplace for households and verified recyclers in Bangladesh.",
 };
@@ -40,7 +40,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#F6F4EE",
+  themeColor: "#FFFFFF",
 };
 
 const themeBootScript = `

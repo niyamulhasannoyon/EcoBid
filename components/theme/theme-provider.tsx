@@ -40,7 +40,7 @@ function applyDocumentTheme(next: AppTheme) {
   if (themeColorMeta) {
     themeColorMeta.setAttribute(
       "content",
-      next === "dark" ? "#121412" : "#F6F4EE",
+      next === "dark" ? "#121412" : "#FFFFFF",
     );
   }
 }

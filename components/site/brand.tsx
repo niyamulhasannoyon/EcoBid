@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export function BrandMark({ size = 34 }: { size?: number }) {
+export function BrandMark({ size = 32 }: { size?: number }) {
   return (
     <svg
       width={size}
@@ -15,36 +15,24 @@ export function BrandMark({ size = 34 }: { size?: number }) {
         y="2"
         width="32"
         height="32"
-        rx="8"
+        rx="9"
         fill="var(--accent-primary)"
       />
-      <rect
-        x="6.5"
-        y="6.5"
-        width="23"
-        height="23"
-        rx="5"
-        stroke="var(--accent-primary-fg)"
-        strokeWidth="1.75"
-      />
       <path
-        d="M11 13.5H21.5L18.5 10.5"
+        d="M11.5 14H22.5L19.2 10.7"
         stroke="var(--accent-primary-fg)"
-        strokeWidth="2"
+        strokeWidth="2.1"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
-        d="M25 22.5H14.5L17.5 25.5"
+        d="M24.5 22H13.5L16.8 25.3"
         stroke="var(--accent-primary-fg)"
-        strokeWidth="2"
+        strokeWidth="2.1"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path
-        d="M18 15.2L20.8 18L18 20.8L15.2 18L18 15.2Z"
-        fill="#D97706"
-      />
+      <circle cx="18" cy="18" r="2.1" fill="#ECFDF5" />
     </svg>
   );
 }
@@ -62,16 +50,9 @@ export function Brand({
       className="inline-flex min-h-[44px] items-center gap-2.5 active:scale-[0.98]"
       aria-label="EcoBid"
     >
-      <BrandMark size={compact ? 30 : 34} />
-      <span className="flex flex-col leading-none">
-        <span className="text-[15px] font-bold tracking-tight text-ledger-ink">
-          EcoBid
-        </span>
-        {!compact ? (
-          <span className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-ledger-muted">
-            Dhaka Ledger
-          </span>
-        ) : null}
+      <BrandMark size={compact ? 28 : 32} />
+      <span className="text-[17px] font-bold leading-none tracking-[-0.025em] text-ledger-ink">
+        EcoBid
       </span>
     </Link>
   );
