@@ -41,7 +41,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#FFFFFF",
+  themeColor: "#F6F4EE",
 };
 
 const themeBootScript = `
@@ -53,7 +53,7 @@ const themeBootScript = `
     if (t === 'dark') {
       document.documentElement.dataset.theme = 'dark';
       if (meta) meta.setAttribute('content', 'dark');
-      if (themeMeta) themeMeta.setAttribute('content', '#121412');
+      if (themeMeta) themeMeta.setAttribute('content', '#0E1210');
     } else {
       if (meta) meta.setAttribute('content', 'light');
     }

@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { MobileAppShell } from "@/components/mobile/app-shell";
+import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
 import {
   DisputeBottomSheet,
   OtpHandoverPassCard,
@@ -204,18 +205,28 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
           </div>
         ) : (
           <>
-            <section className="space-y-3 border-b border-ledger-border pb-6">
+            <section className="space-y-3 rounded-3xl border border-ledger-border bg-ledger-surface p-4 shadow-ledger">
               <div className="flex items-start justify-between gap-2">
-                <div className="space-y-1">
-                  <p className="text-xs text-ledger-secondary">
-                    {WASTE_CATEGORY_META[post.category].shortLabel} ·{" "}
-                    <span className="font-mono tabular-nums text-ledger-ink">
-                      {post.estimatedWeightKg} kg
-                    </span>
-                  </p>
-                  <h2 className="text-base font-bold text-ledger-ink">
-                    {post.title}
-                  </h2>
+                <div className="flex min-w-0 items-start gap-3">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                    style={{
+                      backgroundColor: `${WASTE_CATEGORY_META[post.category].swatchColor}16`,
+                    }}
+                  >
+                    <WasteCategoryGlyph category={post.category} size={18} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium text-ledger-secondary">
+                      {WASTE_CATEGORY_META[post.category].shortLabel} ·{" "}
+                      <span className="font-mono font-semibold tabular-nums text-ledger-ink">
+                        {post.estimatedWeightKg} kg
+                      </span>
+                    </p>
+                    <h2 className="mt-0.5 text-base font-bold text-ledger-ink">
+                      {post.title}
+                    </h2>
+                  </div>
                 </div>
                 <StatusBadge status={post.status} />
               </div>
@@ -224,9 +235,9 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                 {post.description}
               </p>
 
-              <div className="space-y-1 rounded-xl bg-ledger-recessed p-3 text-xs">
-                <p className="flex items-center gap-1.5 font-medium text-ledger-ink">
-                  <MapPin size={13} className="shrink-0 text-ledger-secondary" />
+              <div className="space-y-1 rounded-2xl border border-ledger-border/70 bg-ledger-recessed/70 p-3 text-xs">
+                <p className="flex items-center gap-1.5 font-semibold text-ledger-ink">
+                  <MapPin size={13} className="shrink-0 text-ledger-accentInk" />
                   {post.address}, {post.area}
                 </p>
                 <p className="text-ledger-secondary">{post.pickupWindow}</p>
@@ -315,27 +326,30 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                   description="Nearby buyers can view this post and send per-kg offers."
                 />
               ) : (
-                <div className="divide-y divide-ledger-border border-t border-ledger-border">
+                <div className="space-y-3">
                   {sortedBids.map((bid) => (
-                    <div key={bid.id} className="py-3.5">
+                    <div
+                      key={bid.id}
+                      className="rounded-2xl border border-ledger-border bg-ledger-surface p-4 shadow-ledger"
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <p className="text-sm font-semibold text-ledger-ink">
+                            <p className="text-sm font-bold text-ledger-ink">
                               {bid.recycler?.businessName ??
                                 bid.recycler?.fullName}
                             </p>
                             {bid.recycler?.verificationStatus === "VERIFIED" ? (
                               <BadgeCheck
                                 size={14}
-                                className="text-ledger-forest"
+                                className="text-ledger-accentInk"
                               />
                             ) : null}
                           </div>
                           <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ledger-secondary">
                             <Star
                               size={11}
-                              className="fill-ledger-ink text-ledger-ink"
+                              className="fill-amber-400 text-amber-500"
                             />
                             <span className="font-mono tabular-nums">
                               {bid.recycler?.ratingCount
@@ -346,7 +360,7 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="font-mono text-sm font-bold tabular-nums text-ledger-ink">
+                          <p className="font-mono text-sm font-extrabold tabular-nums text-ledger-accentInk">
                             ৳{bid.pricePerKg}/kg
                           </p>
                           <p className="font-mono text-[11px] tabular-nums text-ledger-muted">
@@ -356,12 +370,12 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                       </div>
 
                       {bid.note ? (
-                        <p className="mt-2 rounded-lg bg-ledger-recessed px-3 py-2 text-xs text-ledger-secondary">
+                        <p className="mt-2.5 rounded-xl bg-ledger-recessed px-3 py-2 text-xs text-ledger-secondary">
                           {bid.note}
                         </p>
                       ) : null}
 
-                      <div className="mt-3 flex items-center justify-between gap-2">
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-ledger-border/70 pt-3">
                         <StatusBadge status={bid.status} />
                         {post.status === "OPEN" && bid.status === "PENDING" ? (
                           <Button
@@ -379,7 +393,7 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                         ) : bid.status === "ACCEPTED" && bid.recycler?.phone ? (
                           <a
                             href={`tel:${bid.recycler.phone}`}
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-semibold text-ledger-ink"
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink"
                           >
                             <Phone size={13} />
                             {bid.recycler.phone}

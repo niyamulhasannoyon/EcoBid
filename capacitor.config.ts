@@ -7,10 +7,10 @@ const config: CapacitorConfig = {
   appId: "bd.ecobid.app",
   appName: "EcoBid",
   webDir: "capacitor-dist",
-  backgroundColor: "#FFFFFF",
+  backgroundColor: "#F6F4EE",
   android: {
     allowMixedContent: Boolean(serverUrl && serverUrl.startsWith("http://")),
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#F6F4EE",
   },
   server: {
     androidScheme: "https",
@@ -24,11 +24,11 @@ const config: CapacitorConfig = {
   plugins: {
     StatusBar: {
       style: "LIGHT",
-      backgroundColor: "#FFFFFF",
+      backgroundColor: "#F6F4EE",
       overlaysWebView: false,
     },
     SplashScreen: {
-      backgroundColor: "#FFFFFF",
+      backgroundColor: "#F6F4EE",
       launchShowDuration: 1200,
       launchAutoHide: true,
       showSpinner: false,

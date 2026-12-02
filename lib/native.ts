@@ -29,7 +29,7 @@ export async function syncNativeTheme(theme: "light" | "dark"): Promise<void> {
   try {
     await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
     await StatusBar.setBackgroundColor({
-      color: isDark ? "#121412" : "#FFFFFF",
+      color: isDark ? "#0E1210" : "#F6F4EE",
     });
   } catch {
     // Ignore on unsupported platforms

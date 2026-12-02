@@ -34,7 +34,9 @@ import {
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
 import { getDashboardPathForRole } from "@/lib/geo";
+import { isNativePlatform } from "@/lib/native";
 import type { WasteCategory } from "@/types/marketplace";
+import { NativeWelcome } from "@/components/mobile/native-welcome";
 
 interface RateRow {
   category: WasteCategory;
@@ -49,6 +51,11 @@ export function WelcomeScreen({ rates }: { rates: RateRow[] }) {
   const router = useRouter();
   const didRedirectRef = useRef(false);
   const [infoModal, setInfoModal] = useState<InfoModalType>(null);
+  const [isNative, setIsNative] = useState(false);
+
+  useEffect(() => {
+    setIsNative(isNativePlatform());
+  }, []);
 
   useEffect(() => {
     if (!loading && user && !didRedirectRef.current) {
@@ -83,6 +90,10 @@ export function WelcomeScreen({ rates }: { rates: RateRow[] }) {
         </div>
       </div>
     );
+  }
+
+  if (isNative) {
+    return <NativeWelcome rates={rates} />;
   }
 
   const ceilingPrice = Math.max(

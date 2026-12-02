@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
 import { MobileAppShell } from "@/components/mobile/app-shell";
 import {
   DisputeBottomSheet,
@@ -32,6 +33,7 @@ import {
   PAYMENT_METHOD_LABELS,
   WASTE_CATEGORY_META,
 } from "@/lib/constants";
+import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
 import type { MarketRateItem, WastePostItem } from "@/types/marketplace";
 
@@ -131,6 +133,8 @@ export function HouseholdDashboard() {
     return true;
   });
 
+  const firstName = user?.fullName?.split(" ")[0] ?? "EcoBid";
+
   return (
     <MobileAppShell<HouseholdTab>
       title={
@@ -140,6 +144,8 @@ export function HouseholdDashboard() {
             ? "Orders"
             : "Profile"
       }
+      subtitle={user?.area}
+      roleBadge="Household"
       onRefresh={() => void loadData(true)}
       refreshing={refreshing}
       activeTab={activeTab}
@@ -157,39 +163,60 @@ export function HouseholdDashboard() {
       ]}
     >
       {activeTab === "home" ? (
-        <div className="space-y-7">
+        <div className="space-y-6">
           {loading ? (
             <HeroLedgerSkeleton />
           ) : (
             <section
               aria-label="Summary"
-              className="rounded-xl bg-ledger-recessed p-4"
+              className="relative overflow-hidden rounded-3xl bg-hero-gradient p-5 text-white shadow-elevated"
             >
-              <div className="grid grid-cols-3 gap-3">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full"
+                style={{
+                  background:
+                    "radial-gradient(circle, rgba(255,255,255,0.18) 0%, transparent 70%)",
+                }}
+              />
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-white/85">
+                  Hi, {firstName}
+                </p>
+                <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
+                  Scrap Ledger
+                </span>
+              </div>
+
+              <div className="relative z-10 mt-3">
+                <p className="text-[11px] font-medium text-white/75">
+                  Total Earned
+                </p>
+                <p className="mt-0.5 font-mono text-3xl font-extrabold tracking-tight tabular-nums text-white">
+                  ৳{stats.totalEarnedBdt}
+                </p>
+              </div>
+
+              <div className="relative z-10 mt-4 grid grid-cols-2 gap-2.5 rounded-2xl border border-white/15 bg-black/15 p-3">
                 <div>
-                  <p className="text-xs text-ledger-secondary">Earned</p>
-                  <p className="mt-1 font-mono text-xl font-bold tabular-nums text-ledger-forest">
-                    ৳{stats.totalEarnedBdt}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-ledger-secondary">Recycled</p>
-                  <p className="mt-1 font-mono text-xl font-bold tabular-nums text-ledger-ink">
+                  <p className="text-[11px] text-white/75">Recycled</p>
+                  <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-white">
                     {stats.totalRecycledKg} kg
                   </p>
                 </div>
-                <div>
-                  <p className="text-xs text-ledger-secondary">Active</p>
-                  <p className="mt-1 font-mono text-xl font-bold tabular-nums text-ledger-ink">
+                <div className="border-l border-white/15 pl-3">
+                  <p className="text-[11px] text-white/75">Active posts</p>
+                  <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-emerald-200">
                     {stats.activePostsCount}
                   </p>
                 </div>
               </div>
 
-              <div className="mt-4">
+              <div className="relative z-10 mt-4">
                 <Link
                   href="/dashboard/household/post"
-                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-ledger-forest px-4 text-sm font-semibold text-ledger-forestInk transition active:scale-[0.98] hover:bg-ledger-forestHover"
+                  onClick={() => void triggerHaptic("light")}
+                  className="eco-btn-shimmer flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-bold text-emerald-950 shadow-soft transition active:scale-[0.98]"
                 >
                   <PlusCircle size={17} /> Post recyclables
                 </Link>
@@ -222,28 +249,40 @@ export function HouseholdDashboard() {
           ) : null}
 
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-ledger-ink">
+            <div className="mb-2.5 flex items-center justify-between px-0.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ledger-secondary">
                 Today&apos;s rates
               </h2>
-              <span className="font-mono text-[11px] text-ledger-muted">
+              <span className="font-mono text-[11px] font-semibold text-ledger-muted">
                 BDT / kg
               </span>
             </div>
-            <div className="divide-y divide-ledger-border rounded-xl bg-ledger-recessed">
+            <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1">
               {rates.map((rate) => {
                 const meta = WASTE_CATEGORY_META[rate.category];
                 return (
                   <div
                     key={rate.category}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5"
+                    className="flex w-[126px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-ledger-border bg-ledger-surface p-3 shadow-ledger"
                   >
-                    <span className="text-xs font-medium text-ledger-ink">
+                    <div className="flex items-center justify-between">
+                      <span
+                        className="flex h-8 w-8 items-center justify-center rounded-xl"
+                        style={{ backgroundColor: `${meta.swatchColor}16` }}
+                      >
+                        <WasteCategoryGlyph category={rate.category} size={16} />
+                      </span>
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: meta.swatchColor }}
+                      />
+                    </div>
+                    <p className="mt-2 text-xs font-bold text-ledger-ink">
                       {meta.shortLabel}
-                    </span>
-                    <span className="font-mono text-xs font-semibold tabular-nums text-ledger-ink">
+                    </p>
+                    <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-ledger-accentInk">
                       ৳{rate.minPriceBdt}–{rate.maxPriceBdt}
-                    </span>
+                    </p>
                   </div>
                 );
               })}
@@ -251,15 +290,18 @@ export function HouseholdDashboard() {
           </section>
 
           <section>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-ledger-ink">
+            <div className="mb-2.5 flex items-center justify-between px-0.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-ledger-secondary">
                 Active posts ({activePosts.length})
               </h2>
               {posts.length > activePosts.length ? (
                 <button
                   type="button"
-                  onClick={() => setActiveTab("orders")}
-                  className="text-xs font-semibold text-ledger-forest"
+                  onClick={() => {
+                    void triggerHaptic("light");
+                    setActiveTab("orders");
+                  }}
+                  className="text-xs font-bold text-ledger-accentInk"
                 >
                   All orders
                 </button>
@@ -277,7 +319,7 @@ export function HouseholdDashboard() {
                 description="List sorted recyclables to get per-kg offers from nearby buyers."
               />
             ) : (
-              <div className="divide-y divide-ledger-border border-t border-ledger-border">
+              <div className="space-y-2.5">
                 {activePosts.map((post) => {
                   const pendingBids = post.bids.filter(
                     (b) => b.status === "PENDING",
@@ -288,23 +330,32 @@ export function HouseholdDashboard() {
                     <Link
                       key={post.id}
                       href={`/dashboard/household/posts/${post.id}`}
-                      className="block py-3.5 transition active:opacity-75"
+                      onClick={() => void triggerHaptic("light")}
+                      className="block rounded-2xl border border-ledger-border bg-ledger-surface p-3.5 shadow-ledger transition active:scale-[0.99]"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 space-y-1">
-                          <p className="text-xs text-ledger-secondary">
-                            {meta.shortLabel} ·{" "}
-                            <span className="font-mono tabular-nums">
-                              {post.estimatedWeightKg} kg
-                            </span>
-                          </p>
-                          <h3 className="truncate text-sm font-semibold text-ledger-ink">
-                            {post.title}
-                          </h3>
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                            style={{ backgroundColor: `${meta.swatchColor}16` }}
+                          >
+                            <WasteCategoryGlyph category={post.category} size={18} />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-ledger-secondary">
+                              {meta.shortLabel} ·{" "}
+                              <span className="font-mono font-semibold tabular-nums text-ledger-ink">
+                                {post.estimatedWeightKg} kg
+                              </span>
+                            </p>
+                            <h3 className="mt-0.5 truncate text-sm font-bold text-ledger-ink">
+                              {post.title}
+                            </h3>
+                          </div>
                         </div>
                         <div className="shrink-0 text-right">
                           {post.status === "OPEN" ? (
-                            <span className="font-mono text-xs font-medium tabular-nums text-ledger-secondary">
+                            <span className="inline-flex rounded-full border border-ledger-border bg-ledger-recessed px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-ledger-ink">
                               {pendingBids.length}{" "}
                               {pendingBids.length === 1 ? "bid" : "bids"}
                             </span>
@@ -313,9 +364,9 @@ export function HouseholdDashboard() {
                           )}
                         </div>
                       </div>
-                      <div className="mt-2 flex items-center justify-between text-xs text-ledger-secondary">
+                      <div className="mt-3 flex items-center justify-between border-t border-ledger-border/70 pt-2.5 text-xs text-ledger-secondary">
                         <span>{post.pickupWindow}</span>
-                        <span className="inline-flex items-center gap-1 font-mono font-semibold tabular-nums text-ledger-ink">
+                        <span className="inline-flex items-center gap-1 font-mono font-bold tabular-nums text-ledger-accentInk">
                           {topBid ? (
                             `৳${topBid.pricePerKg}/kg`
                           ) : (
@@ -336,8 +387,8 @@ export function HouseholdDashboard() {
       ) : null}
 
       {activeTab === "orders" ? (
-        <div className="space-y-5">
-          <div className="grid grid-cols-4 gap-1 rounded-xl bg-ledger-recessed p-1">
+        <div className="space-y-4">
+          <div className="grid grid-cols-4 gap-1 rounded-2xl border border-ledger-border bg-ledger-recessed p-1">
             {(
               [
                 ["ALL", "All"],
@@ -349,10 +400,13 @@ export function HouseholdDashboard() {
               <button
                 key={key}
                 type="button"
-                onClick={() => setStatusFilter(key)}
-                className={`min-h-[38px] rounded-lg px-2 text-xs font-semibold transition ${
+                onClick={() => {
+                  void triggerHaptic("light");
+                  setStatusFilter(key);
+                }}
+                className={`min-h-[38px] rounded-xl px-2 text-xs font-bold transition ${
                   statusFilter === key
-                    ? "bg-ledger-surface text-ledger-ink"
+                    ? "bg-ledger-surface text-ledger-ink shadow-sm"
                     : "text-ledger-secondary hover:text-ledger-ink"
                 }`}
               >
@@ -373,14 +427,14 @@ export function HouseholdDashboard() {
               action={
                 <Link
                   href="/dashboard/household/post"
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-ledger-forest px-4 text-xs font-semibold text-ledger-forestInk"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-2xl bg-ledger-forest px-4 text-xs font-semibold text-ledger-forestInk"
                 >
                   Post recyclables
                 </Link>
               }
             />
           ) : (
-            <div className="divide-y divide-ledger-border border-t border-ledger-border">
+            <div className="space-y-3">
               {filteredPosts.map((post) => {
                 const pendingBids = post.bids.filter(
                   (b) => b.status === "PENDING",
@@ -392,67 +446,82 @@ export function HouseholdDashboard() {
                 const meta = WASTE_CATEGORY_META[post.category];
 
                 return (
-                  <article key={post.id} className="py-4">
+                  <article
+                    key={post.id}
+                    className="rounded-2xl border border-ledger-border bg-ledger-surface p-4 shadow-ledger"
+                  >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 space-y-1">
-                        <p className="text-xs text-ledger-secondary">
-                          {meta.shortLabel} ·{" "}
-                          <span className="font-mono tabular-nums">
-                            {post.estimatedWeightKg} kg
-                          </span>
-                        </p>
-                        <h2 className="truncate text-sm font-semibold text-ledger-ink">
-                          {post.title}
-                        </h2>
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                          style={{ backgroundColor: `${meta.swatchColor}16` }}
+                        >
+                          <WasteCategoryGlyph category={post.category} size={18} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-medium text-ledger-secondary">
+                            {meta.shortLabel} ·{" "}
+                            <span className="font-mono font-semibold tabular-nums text-ledger-ink">
+                              {post.estimatedWeightKg} kg
+                            </span>
+                          </p>
+                          <h2 className="mt-0.5 truncate text-sm font-bold text-ledger-ink">
+                            {post.title}
+                          </h2>
+                        </div>
                       </div>
                       <StatusBadge status={post.status} />
                     </div>
 
-                    <p className="mt-1.5 text-xs text-ledger-secondary">
+                    <p className="mt-2 text-xs text-ledger-secondary">
                       {post.area} · {post.pickupWindow}
                     </p>
 
                     {post.pickupOtp &&
                     (post.status === "BID_ACCEPTED" ||
                       post.status === "PICKUP_IN_PROGRESS") ? (
-                      <div className="mt-3 flex items-center justify-between rounded-xl bg-ledger-recessed px-3.5 py-2.5">
-                        <span className="text-xs font-medium text-ledger-secondary">
-                          Pickup code
+                      <div className="mt-3 flex items-center justify-between rounded-2xl border border-dashed border-ledger-border bg-ledger-recessed/70 px-3.5 py-2.5">
+                        <span className="text-xs font-semibold text-ledger-secondary">
+                          Pickup OTP
                         </span>
-                        <span className="font-mono text-lg font-bold tracking-[0.2em] tabular-nums text-ledger-ink">
+                        <span className="font-mono text-lg font-extrabold tracking-[0.22em] tabular-nums text-ledger-accentInk">
                           {post.pickupOtp}
                         </span>
                       </div>
                     ) : null}
 
                     {post.transaction ? (
-                      <p className="mt-2 font-mono text-xs font-semibold tabular-nums text-ledger-forest">
-                        Paid ৳{post.transaction.totalAmountBdt} ·{" "}
-                        {post.transaction.actualWeightKg} kg ·{" "}
-                        {PAYMENT_METHOD_LABELS[post.transaction.paymentMethod]}
-                      </p>
+                      <div className="mt-3 flex items-center justify-between rounded-2xl border border-ledger-glassBorder bg-ledger-forest/5 px-3.5 py-2 font-mono text-xs font-bold tabular-nums text-ledger-accentInk">
+                        <span>
+                          Paid ৳{post.transaction.totalAmountBdt} ·{" "}
+                          {post.transaction.actualWeightKg} kg
+                        </span>
+                        <span className="font-sans text-[11px]">
+                          {PAYMENT_METHOD_LABELS[post.transaction.paymentMethod]}
+                        </span>
+                      </div>
                     ) : topBid ? (
-                      <p className="mt-2 font-mono text-xs tabular-nums text-ledger-ink">
+                      <p className="mt-2.5 font-mono text-xs font-semibold tabular-nums text-ledger-ink">
                         Top offer ৳{topBid.pricePerKg}/kg{" "}
-                        <span className="font-sans text-ledger-muted">
+                        <span className="font-sans font-normal text-ledger-muted">
                           ({pendingBids.length}{" "}
                           {pendingBids.length === 1 ? "bid" : "bids"})
                         </span>
                       </p>
                     ) : (
-                      <p className="mt-2 text-xs text-ledger-muted">
+                      <p className="mt-2.5 text-xs text-ledger-muted">
                         No bids yet
                       </p>
                     )}
 
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-ledger-border/70 pt-3">
                       <div className="flex items-center gap-2">
                         {(post.status === "BID_ACCEPTED" ||
                           post.status === "PICKUP_IN_PROGRESS") &&
                         post.acceptedBid?.recycler?.phone ? (
                           <a
                             href={`tel:${post.acceptedBid.recycler.phone}`}
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-semibold text-ledger-ink"
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink"
                           >
                             <Phone size={13} /> Call
                           </a>
@@ -497,7 +566,7 @@ export function HouseholdDashboard() {
 
                       <Link
                         href={`/dashboard/household/posts/${post.id}`}
-                        className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-semibold text-ledger-ink transition active:scale-[0.98]"
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-bold text-ledger-ink transition active:scale-[0.98]"
                       >
                         {post.status === "OPEN" ? "Bids" : "Details"}
                         <ChevronRight size={14} />
