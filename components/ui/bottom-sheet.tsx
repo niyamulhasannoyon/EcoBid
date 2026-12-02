@@ -80,7 +80,7 @@ export function BottomSheet({
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="m-0 mt-auto w-full max-w-md justify-self-center rounded-t-2xl border-x border-t border-ledger-border bg-ledger-surface p-0 text-ledger-ink shadow-xl open:flex open:max-h-[88dvh] open:flex-col"
+      className="m-0 mt-auto w-full max-w-[430px] justify-self-center rounded-t-2xl border-x border-t border-ledger-border bg-ledger-surface p-0 text-ledger-ink shadow-xl open:flex open:max-h-[88dvh] open:flex-col"
     >
       <div className="flex shrink-0 flex-col border-b border-ledger-border px-4 pt-2.5 pb-3">
         <div

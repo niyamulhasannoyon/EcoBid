@@ -37,16 +37,18 @@ export function RoleGuard({
 
   if (loading || !user || user.role !== requiredRole) {
     return (
-      <main className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col bg-ledger-canvas px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-8 md:border-x md:border-ledger-border">
-        <div className="flex h-14 items-center justify-between border-b border-ledger-border pb-2">
-          <Brand compact href="/" />
-        </div>
-        <div className="mt-5 space-y-4">
-          <HeroLedgerSkeleton />
-          <ListingCardSkeleton />
-          <ListingCardSkeleton />
-        </div>
-      </main>
+      <div className="min-h-[100dvh] bg-ledger-surface md:flex md:items-center md:justify-center md:bg-[#F1F3F2] md:px-4 md:py-6">
+        <main className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-ledger-surface px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-8 max-md:rounded-none max-md:border-0 max-md:shadow-none md:h-[min(844px,calc(100dvh-3rem))] md:min-h-0 md:rounded-[28px] md:border md:border-black/[0.06] md:p-6 md:shadow-[0_20px_60px_-20px_rgba(15,23,42,0.12)]">
+          <div className="flex h-14 items-center justify-between border-b border-ledger-border pb-2">
+            <Brand compact href="/" />
+          </div>
+          <div className="mt-5 space-y-4">
+            <HeroLedgerSkeleton />
+            <ListingCardSkeleton />
+            <ListingCardSkeleton />
+          </div>
+        </main>
+      </div>
     );
   }
 

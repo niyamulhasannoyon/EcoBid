@@ -26,22 +26,24 @@ export function RegisterLayout({
   }, [loading, user, router]);
 
   return (
-    <main className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col bg-ledger-canvas md:border-x md:border-ledger-border">
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-ledger-border bg-ledger-surface/95 px-3 pt-[env(safe-area-inset-top,0px)] backdrop-blur-sm">
-        <Link
-          href="/"
-          aria-label="Back to welcome"
-          className="flex h-12 w-12 items-center justify-center rounded-xl text-ledger-secondary transition active:scale-[0.98] hover:bg-ledger-recessed hover:text-ledger-ink"
-        >
-          <ArrowLeft size={20} />
-        </Link>
-        <Brand compact />
-        <div className="w-12" aria-hidden="true" />
-      </header>
+    <div className="min-h-[100dvh] bg-ledger-surface md:flex md:items-center md:justify-center md:bg-[#F1F3F2] md:px-4 md:py-6">
+      <main className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-ledger-surface px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] max-md:rounded-none max-md:border-0 max-md:shadow-none md:max-h-[calc(100dvh-3rem)] md:min-h-0 md:overflow-y-auto md:rounded-[28px] md:border md:border-black/[0.06] md:p-6 md:shadow-[0_20px_60px_-20px_rgba(15,23,42,0.12)]">
+        <header className="flex shrink-0 items-center justify-between">
+          <Link
+            href="/"
+            aria-label="Back to welcome"
+            className="-ml-2 flex h-11 w-11 items-center justify-center rounded-xl text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-[0.98]"
+          >
+            <ArrowLeft size={20} />
+          </Link>
+          <Brand compact />
+          <div className="w-11" aria-hidden="true" />
+        </header>
 
-      <div className="flex-1 px-4 py-6 pb-[max(2rem,env(safe-area-inset-bottom,0px))]">
-        <RegisterForm initialRole={initialRole} />
-      </div>
-    </main>
+        <div className="flex-1 pt-5">
+          <RegisterForm initialRole={initialRole} />
+        </div>
+      </main>
+    </div>
   );
 }

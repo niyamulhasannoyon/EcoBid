@@ -157,7 +157,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         role="region"
         aria-label="Notifications"
         {...({ popover: "manual" } as Record<string, string>)}
-        className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top,0px))] z-50 m-0 mx-auto flex w-full max-w-md flex-col gap-2 border-0 bg-transparent p-3"
+        className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top,0px))] z-50 m-0 mx-auto flex w-full max-w-[430px] flex-col gap-2 border-0 bg-transparent p-3"
       >
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />

@@ -10,7 +10,6 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { PasswordField } from "@/components/auth/password-field";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
@@ -111,94 +110,93 @@ export function LoginForm() {
   return (
     <div>
       <div className="mb-6">
-        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ledger-ochre">
-          Member Access
-        </p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-ledger-ink">
-          Sign in
+        <h1 className="text-[26px] font-bold leading-tight tracking-[-0.03em] text-ledger-ink">
+          Welcome back
         </h1>
         <p className="mt-1.5 text-sm text-ledger-secondary">
-          Use your registered email or Bangladesh phone number.
+          Sign in with your phone number or email.
         </p>
       </div>
 
-      <Card className="p-4">
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <Field
-            label="Email or phone number"
-            placeholder="01XXXXXXXXX or name@example.com"
-            autoComplete="username"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            enterKeyHint="next"
-            error={errors.identifier?.message}
-            {...register("identifier")}
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <Field
+          label="Phone number or email"
+          placeholder="01XXXXXXXXX or name@example.com"
+          autoComplete="username"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="next"
+          error={errors.identifier?.message}
+          {...register("identifier")}
+        />
+
+        <div>
+          <PasswordField
+            label="Password"
+            placeholder="Enter your password"
+            autoComplete="current-password"
+            enterKeyHint="done"
+            error={errors.password?.message}
+            {...register("password")}
           />
 
-          <div>
-            <PasswordField
-              label="Password"
-              placeholder="Enter password"
-              autoComplete="current-password"
-              enterKeyHint="done"
-              error={errors.password?.message}
-              {...register("password")}
-            />
-
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs font-medium text-ledger-secondary">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-ledger-border bg-ledger-recessed accent-ledger-forest"
-                  {...register("rememberMe")}
-                />
-                Remember me
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  setResetNotice("");
-                  setResetError("");
-                  setResetOpen(true);
-                }}
-                className="flex min-h-[44px] items-center px-1 text-xs font-semibold text-ledger-forest underline decoration-ledger-forest/35 underline-offset-4 transition active:scale-[0.98] hover:text-ledger-forestHover"
-              >
-                Reset password
-              </button>
-            </div>
-          </div>
-
-          {submitError ? (
-            <p
-              role="alert"
-              className="rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3.5 py-3 text-xs font-medium text-ledger-crimson"
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-medium text-ledger-secondary">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-ledger-border bg-ledger-recessed accent-ledger-forest"
+                {...register("rememberMe")}
+              />
+              Remember me
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setResetNotice("");
+                setResetError("");
+                setResetOpen(true);
+              }}
+              className="flex min-h-[44px] items-center px-1 text-xs font-semibold text-ledger-forest transition hover:text-ledger-forestHover active:scale-[0.98]"
             >
-              {submitError}
-            </p>
-          ) : null}
+              Forgot password?
+            </button>
+          </div>
+        </div>
 
-          <Button type="submit" disabled={isSubmitting} className="w-full">
-            {isSubmitting ? (
-              <>
-                <LoaderCircle size={17} className="animate-spin" /> Signing in...
-              </>
-            ) : (
-              <>
-                Sign In <ArrowRight size={16} />
-              </>
-            )}
-          </Button>
-        </form>
-      </Card>
+        {submitError ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3.5 py-3 text-xs font-medium text-ledger-crimson"
+          >
+            {submitError}
+          </p>
+        ) : null}
+
+        <Button
+          type="submit"
+          disabled={isSubmitting}
+          className="h-[52px] w-full rounded-xl text-[15px]"
+        >
+          {isSubmitting ? (
+            <>
+              <LoaderCircle size={17} className="animate-spin" /> Signing in...
+            </>
+          ) : (
+            <>
+              Sign in <ArrowRight size={17} />
+            </>
+          )}
+        </Button>
+      </form>
 
       <p className="mt-6 text-center text-sm text-ledger-secondary">
         New to EcoBid?{" "}
         <Link
           href="/register"
-          className="font-semibold text-ledger-forest underline decoration-ledger-forest/40 underline-offset-4"
+          className="font-semibold text-ledger-forest hover:underline"
         >
-          Create Account
+          Create an account
         </Link>
       </p>
 
