@@ -5,36 +5,57 @@
 :root {
   color-scheme: light;
   --ease-eco: cubic-bezier(0.22, 1, 0.36, 1);
-  --bg-canvas: #ffffff;
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --bg-canvas: #f6f4ee;
   --bg-surface: #ffffff;
-  --bg-recessed: #f4f5f6;
-  --border-hairline: #eceef0;
-  --text-primary: #111315;
-  --text-secondary: #5c636a;
-  --text-muted: #717880;
-  --accent-primary: #065f46;
-  --accent-primary-hover: #054d39;
+  --bg-recessed: #edeae1;
+  --border-hairline: #e2ddd2;
+  --text-primary: #111613;
+  --text-secondary: #4e5852;
+  --text-muted: #69746d;
+  --accent-primary: #14532d;
+  --accent-primary-hover: #0f3f22;
   --accent-primary-fg: #ffffff;
-  --accent-ochre: #92400e;
+  --accent-emerald: #10b981;
+  --accent-ink: #14532d;
+  --accent-ochre: #b45309;
   --accent-danger: #be123c;
-  --surface-shadow: none;
+  --accent-glow: rgba(20, 83, 45, 0.22);
+  --gradient-hero: linear-gradient(135deg, #14532d 0%, #0f6b47 52%, #059669 100%);
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(20, 83, 45, 0.14);
+  --ring-focus: rgba(20, 83, 45, 0.28);
+  --surface-shadow: 0 1px 2px rgba(17, 22, 19, 0.04), 0 8px 24px -12px rgba(17, 22, 19, 0.08);
+  --shadow-soft: 0 2px 6px -1px rgba(17, 22, 19, 0.05), 0 12px 28px -10px rgba(17, 22, 19, 0.08);
+  --shadow-elevated: 0 4px 12px -2px rgba(17, 22, 19, 0.06), 0 24px 48px -16px rgba(20, 83, 45, 0.16);
+  --shadow-glow: 0 8px 28px -6px var(--accent-glow);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg-canvas: #111315;
-  --bg-surface: #111315;
-  --bg-recessed: #1a1d20;
-  --border-hairline: #272b30;
-  --text-primary: #f4f5f6;
-  --text-secondary: #a1a8b0;
-  --text-muted: #7c838b;
-  --accent-primary: #065f46;
-  --accent-primary-hover: #047857;
+  --bg-canvas: #0e1210;
+  --bg-surface: #151b18;
+  --bg-recessed: #1c2420;
+  --border-hairline: #28332d;
+  --text-primary: #f3f5f2;
+  --text-secondary: #a7b3ac;
+  --text-muted: #828e87;
+  --accent-primary: #166534;
+  --accent-primary-hover: #15803d;
   --accent-primary-fg: #ffffff;
-  --accent-ochre: #d97706;
+  --accent-emerald: #34d399;
+  --accent-ink: #34d399;
+  --accent-ochre: #f59e0b;
   --accent-danger: #fb7185;
-  --surface-shadow: none;
+  --accent-glow: rgba(52, 211, 153, 0.22);
+  --gradient-hero: linear-gradient(135deg, #0b2e19 0%, #14532d 55%, #047857 100%);
+  --glass-bg: rgba(21, 27, 24, 0.8);
+  --glass-border: rgba(52, 211, 153, 0.18);
+  --ring-focus: rgba(52, 211, 153, 0.32);
+  --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 10px 26px -12px rgba(0, 0, 0, 0.45);
+  --shadow-soft: 0 2px 8px -2px rgba(0, 0, 0, 0.36), 0 14px 32px -12px rgba(0, 0, 0, 0.5);
+  --shadow-elevated: 0 6px 16px -4px rgba(0, 0, 0, 0.45), 0 24px 52px -14px rgba(0, 0, 0, 0.65);
+  --shadow-glow: 0 8px 28px -6px var(--accent-glow);
 }
 
 * {
@@ -177,8 +198,102 @@ dialog.eco-lightbox[open]::backdrop {
   }
 }
 
+@keyframes eco-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes eco-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes eco-float-alt {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 8px, 0);
+  }
+}
+
+@keyframes eco-blob-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -14px, 0) scale(1.06);
+  }
+}
+
+@keyframes eco-shimmer {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes eco-check-draw {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes eco-step-forward {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes eco-step-backward {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes eco-skeleton-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
 .eco-fade-in {
   animation: eco-fade-in 140ms var(--ease-eco) both;
+}
+
+.eco-fade-up {
+  animation: eco-fade-up 480ms var(--ease-eco) both;
 }
 
 .eco-pop {
@@ -187,6 +302,101 @@ dialog.eco-lightbox[open]::backdrop {
 
 .eco-shake {
   animation: eco-shake 260ms var(--ease-eco) both;
+}
+
+.eco-float {
+  animation: eco-float 6.5s ease-in-out infinite;
+}
+
+.eco-float-alt {
+  animation: eco-float-alt 7.5s ease-in-out infinite;
+}
+
+.eco-blob-drift {
+  animation: eco-blob-drift 16s ease-in-out infinite;
+}
+
+.eco-step-forward {
+  animation: eco-step-forward 280ms var(--ease-eco) both;
+}
+
+.eco-step-backward {
+  animation: eco-step-backward 280ms var(--ease-eco) both;
+}
+
+.eco-check-stroke {
+  stroke-dasharray: 36;
+  stroke-dashoffset: 0;
+  animation: eco-check-draw 420ms var(--ease-eco) both;
+}
+
+.eco-btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.eco-btn-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.24),
+    transparent
+  );
+  transform: translateX(-120%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.eco-btn-shimmer:hover::after {
+  animation: eco-shimmer 750ms var(--ease-eco);
+}
+
+.eco-skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.eco-skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.35),
+    transparent
+  );
+  animation: eco-skeleton-sweep 1.6s ease-in-out infinite;
+}
+
+:root[data-theme="dark"] .eco-skeleton-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.08),
+    transparent
+  );
+}
+
+.eco-hero-gradient-text {
+  background-image: linear-gradient(135deg, #14532d 0%, #059669 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+:root[data-theme="dark"] .eco-hero-gradient-text {
+  background-image: linear-gradient(135deg, #34d399 0%, #6ee7b7 100%);
+}
+
+html[data-tab-hidden="true"] .eco-float,
+html[data-tab-hidden="true"] .eco-float-alt,
+html[data-tab-hidden="true"] .eco-blob-drift,
+html[data-tab-hidden="true"] .eco-pulse-paused {
+  animation-play-state: paused !important;
 }
 
 .ledger-toast-item {
@@ -202,5 +412,11 @@ dialog.eco-lightbox[open]::backdrop {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .eco-float,
+  .eco-float-alt,
+  .eco-blob-drift {
+    animation: none !important;
   }
 }

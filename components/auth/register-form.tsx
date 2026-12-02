@@ -2,19 +2,34 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  AlertCircle,
+  ArrowLeft,
   ArrowRight,
+  Building2,
   Camera,
   Check,
+  CreditCard,
+  Home,
   LoaderCircle,
   LocateFixed,
+  Lock,
+  Mail,
+  MapPin,
+  Phone,
+  Recycle,
+  ShieldCheck,
+  UserRound,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useForm } from "react-hook-form";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PasswordField } from "@/components/auth/password-field";
+import { PasswordStrength } from "@/components/auth/password-strength";
+import { RoleCard } from "@/components/auth/role-card";
+import { StepProgress } from "@/components/auth/step-progress";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
@@ -32,30 +47,31 @@ import type { AuthResponse, User } from "@/types/auth";
 
 type RegistrationRole = "HOUSEHOLD" | "RECYCLER";
 
-const roles: { value: RegistrationRole; title: string; subtitle: string }[] = [
-  {
-    value: "HOUSEHOLD",
-    title: "Household",
-    subtitle: "Sell waste",
-  },
-  {
-    value: "RECYCLER",
-    title: "Recycler",
-    subtitle: "Buy & collect",
-  },
-];
+const QUICK_AREAS = DHAKA_AREA_PRESETS.slice(0, 6);
 
-function getPasswordStrength(password: string) {
-  if (!password) return null;
+const HOUSEHOLD_STEPS = ["Account", "Location", "Security"];
+const RECYCLER_STEPS = ["Account", "Location", "Verification", "Security"];
 
-  const score =
-    Number(password.length >= 8) +
-    Number(/[a-z]/.test(password) && /\d/.test(password)) +
-    Number(/[A-Z]/.test(password) && /[^a-zA-Z0-9]/.test(password));
-
-  if (score <= 1) return { score: 1, label: "Weak", color: "bg-ledger-crimson" };
-  if (score === 2) return { score: 2, label: "Fair", color: "bg-ledger-ochre" };
-  return { score: 3, label: "Strong", color: "bg-ledger-forest" };
+function getStepForField(
+  field: keyof RegisterInput,
+  role: RegistrationRole,
+): number {
+  if (field === "fullName" || field === "phone" || field === "email" || field === "role") {
+    return 1;
+  }
+  if (field === "area" || field === "lat" || field === "lng") {
+    return 2;
+  }
+  if (
+    role === "RECYCLER" &&
+    (field === "businessName" ||
+      field === "nidNumber" ||
+      field === "serviceRadiusKm" ||
+      field === "nidPhotoUrl")
+  ) {
+    return 3;
+  }
+  return role === "RECYCLER" ? 4 : 3;
 }
 
 export function RegisterForm({
@@ -66,6 +82,10 @@ export function RegisterForm({
   const router = useRouter();
   const { setSession } = useAuth();
   const { showToast } = useToast();
+  const containerRef = useRef<HTMLElement>(null);
+
+  const [step, setStep] = useState(1);
+  const [direction, setDirection] = useState<"forward" | "backward">("forward");
   const [submitError, setSubmitError] = useState("");
   const [errorShakeKey, setErrorShakeKey] = useState(0);
   const [gpsBusy, setGpsBusy] = useState(false);
@@ -78,6 +98,7 @@ export function RegisterForm({
     thumb: File;
   } | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -90,12 +111,15 @@ export function RegisterForm({
   const {
     register,
     handleSubmit,
+    trigger,
     watch,
     setValue,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormInput, unknown, RegisterInput>({
     resolver: zodResolver(registerSchema),
+    mode: "onTouched",
+    shouldUnregister: false,
     defaultValues: {
       role: initialRole,
       fullName: "",
@@ -114,11 +138,25 @@ export function RegisterForm({
   });
 
   const role = watch("role");
+  const fullName = watch("fullName");
+  const phone = watch("phone");
+  const area = watch("area");
+  const businessName = watch("businessName");
+  const nidNumber = watch("nidNumber");
   const password = watch("password") ?? "";
   const selectedRadius = watch("serviceRadiusKm");
   const lat = watch("lat");
   const lng = watch("lng");
-  const passwordStrength = getPasswordStrength(password);
+
+  const stepLabels = role === "RECYCLER" ? RECYCLER_STEPS : HOUSEHOLD_STEPS;
+  const totalSteps = stepLabels.length;
+  const isFinalStep = step === totalSteps;
+  const isVerificationStep = role === "RECYCLER" && step === 3;
+  const isSecurityStep = step === totalSteps;
+
+  const scrollToTop = () => {
+    containerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const handleUseGps = async () => {
     setGpsBusy(true);
@@ -127,10 +165,12 @@ export function RegisterForm({
       const coords = await getCurrentLocation();
       setValue("lat", coords.lat, { shouldDirty: true });
       setValue("lng", coords.lng, { shouldDirty: true });
+      void triggerHaptic("success");
       setGpsNotice(
         `GPS locked (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`,
       );
     } catch (err) {
+      void triggerHaptic("error");
       setGpsNotice(
         err instanceof Error ? err.message : "Could not capture GPS location.",
       );
@@ -152,14 +192,55 @@ export function RegisterForm({
       setNidPhotoPreviewUrl(URL.createObjectURL(compressed.file));
       setNidPhotoFiles(compressed);
       setValue("nidPhotoUrl", null, { shouldDirty: true });
+      void triggerHaptic("light");
     } catch (err) {
       setSubmitError(
         err instanceof Error ? err.message : "Unable to process NID photo.",
       );
+      void triggerHaptic("error");
     } finally {
       setPhotoBusy(false);
       event.target.value = "";
     }
+  };
+
+  const handleNextStep = async () => {
+    setSubmitError("");
+    let fieldsToValidate: (keyof RegisterFormInput)[] = [];
+
+    if (step === 1) {
+      fieldsToValidate = ["fullName", "phone", "email"];
+    } else if (step === 2) {
+      fieldsToValidate = ["area"];
+    } else if (isVerificationStep) {
+      fieldsToValidate = ["businessName", "nidNumber", "serviceRadiusKm"];
+    }
+
+    const valid = await trigger(fieldsToValidate, { shouldFocus: true });
+    if (!valid) {
+      void triggerHaptic("error");
+      return;
+    }
+
+    void triggerHaptic("light");
+    setDirection("forward");
+    setStep((prev) => Math.min(totalSteps, prev + 1));
+    scrollToTop();
+  };
+
+  const handlePrevStep = () => {
+    setSubmitError("");
+    void triggerHaptic("light");
+    setDirection("backward");
+    setStep((prev) => Math.max(1, prev - 1));
+    scrollToTop();
+  };
+
+  const jumpToStep = (targetStep: number) => {
+    if (targetStep === step) return;
+    setDirection(targetStep < step ? "backward" : "forward");
+    setStep(targetStep);
+    void triggerHaptic("light");
   };
 
   const onSubmit = async (values: RegisterInput) => {
@@ -180,15 +261,26 @@ export function RegisterForm({
       );
 
       if (!response.ok || !result.success || !result.data) {
+        let earliestErrorStep: number | null = null;
         if (result.error?.fieldErrors) {
           Object.entries(result.error.fieldErrors).forEach(([name, messages]) => {
             if (messages?.[0]) {
-              setError(name as keyof RegisterInput, {
+              const fieldName = name as keyof RegisterInput;
+              setError(fieldName, {
                 type: "server",
                 message: messages[0],
               });
+              const target = getStepForField(fieldName, values.role);
+              earliestErrorStep =
+                earliestErrorStep === null
+                  ? target
+                  : Math.min(earliestErrorStep, target);
             }
           });
+        }
+        if (earliestErrorStep !== null && earliestErrorStep !== step) {
+          setDirection(earliestErrorStep < step ? "backward" : "forward");
+          setStep(earliestErrorStep);
         }
         setSubmitError(result.error?.message ?? "Unable to create your account.");
         setErrorShakeKey((k) => k + 1);
@@ -241,8 +333,12 @@ export function RegisterForm({
         }
       }
 
+      setIsSuccess(true);
+      void triggerHaptic("success");
       await setSession(activeUser, token);
-      router.replace(getDashboardPathForRole(activeUser.role));
+      window.setTimeout(() => {
+        router.replace(getDashboardPathForRole(activeUser.role));
+      }, 650);
     } catch {
       setSubmitError("Connection error. Check your internet and try again.");
       setErrorShakeKey((k) => k + 1);
@@ -254,164 +350,272 @@ export function RegisterForm({
     void triggerHaptic("error");
   };
 
-  return (
-    <section>
-      <h1 className="mb-6 text-[26px] font-bold leading-tight tracking-[-0.03em] text-ledger-ink">
-        Create account
-      </h1>
-
-      <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4" noValidate>
-        <fieldset>
-          <legend className="mb-1.5 text-xs font-semibold text-ledger-secondary">
-            Account type
-          </legend>
-          <div
-            role="radiogroup"
-            aria-label="Account role"
-            className="rounded-xl bg-ledger-recessed p-1"
+  if (isSuccess) {
+    return (
+      <section className="eco-fade-up flex flex-col items-center py-10 text-center">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-ledger-forest/15 text-ledger-accentInk">
+          <svg
+            width="34"
+            height="34"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
           >
-            <div className="relative grid grid-cols-2">
-              <span
-                aria-hidden="true"
-                style={{
-                  transform:
-                    role === "RECYCLER" ? "translateX(100%)" : "translateX(0%)",
-                  transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
-                }}
-                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-lg border border-ledger-border bg-ledger-surface transition-transform duration-200"
-              />
-              {roles.map(({ value, title, subtitle }) => {
-                const selected = role === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => {
-                      void triggerHaptic("light");
-                      setValue("role", value, {
-                        shouldValidate: true,
-                        shouldDirty: true,
-                      });
-                    }}
-                    className={`relative z-10 flex min-h-[50px] items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition-colors duration-150 active:scale-[0.98] ${
-                      selected
-                        ? "text-ledger-ink"
-                        : "text-ledger-secondary hover:text-ledger-ink"
-                    }`}
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs font-bold">
-                        {title}
-                      </span>
-                      <span className="mt-0.5 block truncate text-[11px] text-ledger-muted">
-                        {subtitle}
-                      </span>
-                    </span>
-                    <span
-                      className={`h-2.5 w-2.5 shrink-0 rounded-full transition-colors duration-150 ${
+            <path
+              d="M5 13l4 4L19 7"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="eco-check-stroke"
+            />
+          </svg>
+        </div>
+        <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-ledger-ink">
+          Account created
+        </h1>
+        <p className="mt-2 max-w-xs text-sm text-ledger-secondary">
+          {role === "RECYCLER"
+            ? "Your profile is ready. EcoBid is reviewing your NID details while taking you to your dashboard."
+            : "Welcome to EcoBid. Taking you to your household dashboard now."}
+        </p>
+      </section>
+    );
+  }
+
+  const stepAnimClass =
+    direction === "forward" ? "eco-step-forward" : "eco-step-backward";
+
+  return (
+    <section ref={containerRef} className="eco-fade-up">
+      <div className="mb-4">
+        <h1 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-ledger-ink">
+          Create account
+        </h1>
+        <p className="mt-1 text-xs text-ledger-secondary">
+          Set up your EcoBid profile in under a minute.
+        </p>
+      </div>
+
+      <StepProgress
+        currentStep={step}
+        totalSteps={totalSteps}
+        stepLabels={stepLabels}
+      />
+
+      <form
+        onSubmit={handleSubmit(onSubmit, onInvalid)}
+        className="mt-4 space-y-5"
+        noValidate
+      >
+        {/* Keep role & hidden numeric fields registered across steps */}
+        <input type="hidden" {...register("role")} />
+        <input
+          type="hidden"
+          {...register("serviceRadiusKm", { valueAsNumber: true })}
+        />
+
+        {step === 1 ? (
+          <div key="step-1" className={`${stepAnimClass} space-y-4`}>
+            <fieldset>
+              <legend className="mb-2 text-xs font-semibold text-ledger-secondary">
+                Choose your account type
+              </legend>
+              <div
+                role="radiogroup"
+                aria-label="Account role"
+                className="grid grid-cols-2 gap-3"
+              >
+                <RoleCard
+                  title="Household"
+                  benefit="Post scrap & compare local ৳/kg offers"
+                  icon={Home}
+                  selected={role === "HOUSEHOLD"}
+                  onSelect={() => {
+                    void triggerHaptic("light");
+                    setValue("role", "HOUSEHOLD", {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    });
+                  }}
+                />
+                <RoleCard
+                  title="Recycler"
+                  benefit="Bid on nearby lots with NID trust"
+                  icon={Recycle}
+                  selected={role === "RECYCLER"}
+                  onSelect={() => {
+                    void triggerHaptic("light");
+                    setValue("role", "RECYCLER", {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    });
+                  }}
+                />
+              </div>
+            </fieldset>
+
+            <Field
+              label="Full name"
+              placeholder="e.g. Tariqul Islam"
+              leadingIcon={<UserRound size={17} />}
+              autoComplete="name"
+              enterKeyHint="next"
+              error={errors.fullName?.message}
+              {...register("fullName")}
+            />
+
+            <Field
+              label="Bangladesh phone"
+              type="tel"
+              placeholder="01XXXXXXXXX"
+              leadingIcon={<Phone size={17} />}
+              inputMode="tel"
+              autoComplete="tel"
+              enterKeyHint="next"
+              error={errors.phone?.message}
+              {...register("phone")}
+            />
+
+            <Field
+              label="Email address"
+              type="email"
+              placeholder="name@example.com"
+              leadingIcon={<Mail size={17} />}
+              autoComplete="email"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="done"
+              error={errors.email?.message}
+              {...register("email")}
+            />
+          </div>
+        ) : null}
+
+        {step === 2 ? (
+          <div key="step-2" className={`${stepAnimClass} space-y-4`}>
+            <Field
+              label="Area / Thana"
+              placeholder="e.g. Dhanmondi, Dhaka"
+              leadingIcon={<MapPin size={17} />}
+              list="dhaka-area-presets"
+              autoComplete="street-address"
+              enterKeyHint="done"
+              error={errors.area?.message}
+              {...register("area")}
+            />
+            <datalist id="dhaka-area-presets">
+              {DHAKA_AREA_PRESETS.map((preset) => (
+                <option key={preset} value={preset} />
+              ))}
+            </datalist>
+
+            <div>
+              <p className="mb-2 text-[11px] font-semibold text-ledger-muted">
+                Popular Dhaka areas
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_AREAS.map((preset) => {
+                  const selected = area === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        void triggerHaptic("light");
+                        setValue("area", preset, {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        });
+                      }}
+                      className={`min-h-[36px] rounded-full border px-3 text-xs font-medium transition active:scale-[0.97] ${
                         selected
-                          ? "bg-ledger-forest"
-                          : "border border-ledger-border bg-transparent"
+                          ? "border-ledger-forest bg-ledger-forest/10 font-semibold text-ledger-accentInk"
+                          : "border-ledger-border bg-ledger-recessed/70 text-ledger-secondary hover:border-ledger-forest/30 hover:text-ledger-ink"
                       }`}
+                    >
+                      {preset.replace(", Dhaka", "")}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-ledger-border bg-ledger-recessed/55 p-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold text-ledger-ink">
+                    Pin exact GPS (optional)
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-ledger-muted">
+                    Helps match pickups by exact distance.
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  onClick={handleUseGps}
+                  disabled={gpsBusy}
+                  className="shrink-0"
+                >
+                  {gpsBusy ? (
+                    <LoaderCircle
+                      size={14}
+                      className="animate-spin text-ledger-accentInk"
                     />
-                  </button>
-                );
-              })}
+                  ) : (
+                    <LocateFixed size={14} className="text-ledger-accentInk" />
+                  )}
+                  {gpsBusy
+                    ? "Reading..."
+                    : typeof lat === "number" && typeof lng === "number"
+                      ? "Update GPS"
+                      : "Use my location"}
+                </Button>
+              </div>
+              {gpsNotice ? (
+                <p className="mt-2.5 flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-ledger-accentInk">
+                  <Check size={13} aria-hidden="true" />
+                  <span>{gpsNotice}</span>
+                </p>
+              ) : null}
             </div>
           </div>
-          <input type="hidden" {...register("role")} />
-        </fieldset>
+        ) : null}
 
-        <Field
-          label="Full name"
-          placeholder="e.g. Tariqul Islam"
-          autoComplete="name"
-          enterKeyHint="next"
-          error={errors.fullName?.message}
-          {...register("fullName")}
-        />
-        <Field
-          label="Bangladesh phone"
-          type="tel"
-          placeholder="01XXXXXXXXX"
-          inputMode="tel"
-          autoComplete="tel"
-          enterKeyHint="next"
-          error={errors.phone?.message}
-          {...register("phone")}
-        />
-        <Field
-          label="Email address"
-          type="email"
-          placeholder="name@example.com"
-          autoComplete="email"
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          enterKeyHint="next"
-          error={errors.email?.message}
-          {...register("email")}
-        />
+        {isVerificationStep ? (
+          <div key="step-3-recycler" className={`${stepAnimClass} space-y-4`}>
+            <div className="flex items-start gap-2.5 rounded-2xl border border-ledger-glassBorder bg-ledger-forest/5 p-3.5 text-xs text-ledger-ink">
+              <ShieldCheck
+                size={18}
+                className="mt-0.5 shrink-0 text-ledger-accentInk"
+                aria-hidden="true"
+              />
+              <p className="leading-relaxed">
+                <span className="font-semibold">
+                  Your NID is reviewed by EcoBid before you can bid.
+                </span>{" "}
+                <span className="text-ledger-secondary">
+                  This protects households during doorstep weighing and pickup.
+                </span>
+              </p>
+            </div>
 
-        <div className="space-y-2.5">
-          <Field
-            label="Area / Thana"
-            placeholder="e.g. Dhanmondi, Dhaka"
-            list="dhaka-area-presets"
-            autoComplete="street-address"
-            enterKeyHint="next"
-            error={errors.area?.message}
-            {...register("area")}
-          />
-          <datalist id="dhaka-area-presets">
-            {DHAKA_AREA_PRESETS.map((preset) => (
-              <option key={preset} value={preset} />
-            ))}
-          </datalist>
-
-          <Button
-            variant="secondary"
-            size="small"
-            onClick={handleUseGps}
-            disabled={gpsBusy}
-            className="w-full justify-center"
-          >
-            {gpsBusy ? (
-              <LoaderCircle size={15} className="animate-spin text-ledger-forest" />
-            ) : (
-              <LocateFixed size={15} className="text-ledger-secondary" />
-            )}
-            {gpsBusy
-              ? "Reading GPS..."
-              : typeof lat === "number" && typeof lng === "number"
-                ? "Update GPS"
-                : "Use GPS (optional)"}
-          </Button>
-          {gpsNotice ? (
-            <p className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-ledger-forest">
-              <Check size={13} /> {gpsNotice}
-            </p>
-          ) : null}
-        </div>
-
-        {role === "RECYCLER" ? (
-          <div className="eco-fade-up space-y-4 border-t border-ledger-border pt-4">
-            <p className="text-xs font-semibold text-ledger-ink">
-              Business &amp; NID verification
-            </p>
             <Field
               label="Shop / Business name"
               placeholder="e.g. Green Scrap Enterprise"
+              leadingIcon={<Building2 size={17} />}
               autoComplete="organization"
               enterKeyHint="next"
               error={errors.businessName?.message}
               {...register("businessName")}
             />
+
             <Field
               label="NID number"
               placeholder="10, 13, or 17 digits"
+              leadingIcon={<CreditCard size={17} />}
               inputMode="numeric"
               enterKeyHint="next"
               error={errors.nidNumber?.message}
@@ -419,12 +623,17 @@ export function RegisterForm({
             />
 
             <div>
-              <p
-                id="service-radius-label"
-                className="mb-2 text-xs font-semibold text-ledger-secondary"
-              >
-                Service radius
-              </p>
+              <div className="mb-2 flex items-center justify-between">
+                <p
+                  id="service-radius-label"
+                  className="text-xs font-semibold text-ledger-secondary"
+                >
+                  Service radius
+                </p>
+                <span className="font-mono text-xs font-bold tabular-nums text-ledger-accentInk">
+                  {Number(selectedRadius)} km
+                </span>
+              </div>
               <div
                 role="group"
                 aria-labelledby="service-radius-label"
@@ -437,16 +646,17 @@ export function RegisterForm({
                       key={km}
                       type="button"
                       aria-pressed={selected}
-                      onClick={() =>
+                      onClick={() => {
+                        void triggerHaptic("light");
                         setValue("serviceRadiusKm", km, {
                           shouldValidate: true,
                           shouldDirty: true,
-                        })
-                      }
-                      className={`min-h-[44px] rounded-xl border font-mono text-xs tabular-nums transition active:scale-[0.98] ${
+                        });
+                      }}
+                      className={`min-h-[46px] rounded-xl border font-mono text-xs tabular-nums transition active:scale-[0.98] ${
                         selected
-                          ? "border-ledger-ink bg-ledger-ink font-semibold text-ledger-canvas"
-                          : "border-ledger-border bg-ledger-recessed text-ledger-secondary hover:text-ledger-ink"
+                          ? "border-ledger-forest bg-ledger-forest font-semibold text-ledger-forestInk shadow-soft"
+                          : "border-ledger-border bg-ledger-recessed/70 text-ledger-secondary hover:border-ledger-forest/35 hover:text-ledger-ink"
                       }`}
                     >
                       {km} km
@@ -454,13 +664,13 @@ export function RegisterForm({
                   );
                 })}
               </div>
-              <input
-                type="hidden"
-                {...register("serviceRadiusKm", { valueAsNumber: true })}
-              />
               {errors.serviceRadiusKm?.message ? (
-                <p className="mt-1.5 text-xs font-medium text-ledger-crimson">
-                  {errors.serviceRadiusKm.message}
+                <p
+                  role="alert"
+                  className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-ledger-crimson"
+                >
+                  <AlertCircle size={14} aria-hidden="true" />
+                  <span>{errors.serviceRadiusKm.message}</span>
                 </p>
               ) : null}
             </div>
@@ -470,15 +680,15 @@ export function RegisterForm({
                 htmlFor="nid-photo-input"
                 className="mb-1.5 block text-xs font-semibold text-ledger-secondary"
               >
-                NID photo (optional)
+                NID photo (optional, speeds up approval)
               </label>
               {nidPhotoPreviewUrl ? (
-                <div className="relative overflow-hidden rounded-xl border border-ledger-border bg-ledger-recessed p-2">
+                <div className="relative overflow-hidden rounded-2xl border border-ledger-border bg-ledger-recessed p-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={nidPhotoPreviewUrl}
                     alt="NID preview"
-                    className="h-36 w-full rounded-lg object-cover"
+                    className="h-36 w-full rounded-xl object-cover"
                   />
                   <button
                     type="button"
@@ -489,7 +699,7 @@ export function RegisterForm({
                       setNidPhotoFiles(null);
                       setValue("nidPhotoUrl", null);
                     }}
-                    className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-lg border border-ledger-border bg-ledger-surface/95 text-ledger-ink shadow"
+                    className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-xl border border-ledger-border bg-ledger-surface/95 text-ledger-ink shadow"
                   >
                     <X size={16} />
                   </button>
@@ -497,15 +707,18 @@ export function RegisterForm({
               ) : (
                 <label
                   htmlFor="nid-photo-input"
-                  className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-ledger-border bg-ledger-recessed px-4 py-3 text-xs font-semibold text-ledger-secondary transition hover:border-ledger-forest/60 hover:text-ledger-ink active:scale-[0.98]"
+                  className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-ledger-border bg-ledger-recessed/70 px-4 py-3 text-xs font-semibold text-ledger-secondary transition hover:border-ledger-forest/50 hover:bg-ledger-surface hover:text-ledger-ink active:scale-[0.98]"
                 >
                   {photoBusy ? (
-                    <LoaderCircle size={16} className="animate-spin text-ledger-forest" />
+                    <LoaderCircle
+                      size={16}
+                      className="animate-spin text-ledger-accentInk"
+                    />
                   ) : (
-                    <Camera size={16} className="text-ledger-forest" />
+                    <Camera size={16} className="text-ledger-accentInk" />
                   )}
                   {photoBusy
-                    ? "Preparing image..."
+                    ? "Compressing image..."
                     : "Upload or snap NID photo"}
                 </label>
               )}
@@ -521,90 +734,161 @@ export function RegisterForm({
           </div>
         ) : null}
 
-        <div className="space-y-4 border-t border-ledger-border pt-4">
-          <div>
+        {isSecurityStep ? (
+          <div key="step-security" className={`${stepAnimClass} space-y-4`}>
+            <div>
+              <PasswordField
+                label="Password"
+                placeholder="Create a strong password"
+                leadingIcon={<Lock size={17} />}
+                autoComplete="new-password"
+                enterKeyHint="next"
+                error={errors.password?.message}
+                {...register("password")}
+              />
+              <PasswordStrength password={password} />
+            </div>
+
             <PasswordField
-              label="Password"
-              placeholder="Min 8 chars, upper, lower, number & symbol"
+              label="Confirm password"
+              placeholder="Re-enter password"
+              leadingIcon={<Lock size={17} />}
               autoComplete="new-password"
-              enterKeyHint="next"
-              error={errors.password?.message}
-              {...register("password")}
+              enterKeyHint="done"
+              error={errors.confirmPassword?.message}
+              {...register("confirmPassword")}
             />
-            {passwordStrength ? (
-              <div className="mt-2" aria-live="polite">
-                <div className="flex gap-1" aria-hidden="true">
-                  {[0, 1, 2].map((segment) => {
-                    const filled = segment < passwordStrength.score;
-                    return (
-                      <span
-                        key={segment}
-                        className="relative h-1 flex-1 overflow-hidden rounded-full bg-ledger-border"
-                      >
-                        <span
-                          style={{
-                            transform: filled ? "scaleX(1)" : "scaleX(0)",
-                          }}
-                          className={`block h-full w-full origin-left rounded-full transition-transform duration-200 ${passwordStrength.color}`}
-                        />
-                      </span>
-                    );
-                  })}
-                </div>
-                <p className="mt-1 text-[11px] font-medium text-ledger-secondary">
-                  Strength: {passwordStrength.label}
-                </p>
+
+            {/* Pre-submit summary */}
+            <div className="rounded-2xl border border-ledger-border bg-ledger-recessed/55 p-3.5 text-xs">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="font-bold text-ledger-ink">
+                  Profile summary
+                </span>
+                <button
+                  type="button"
+                  onClick={() => jumpToStep(1)}
+                  className="font-semibold text-ledger-accentInk hover:underline"
+                >
+                  Edit
+                </button>
               </div>
-            ) : null}
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+                <div>
+                  <dt className="text-ledger-muted">Role</dt>
+                  <dd className="font-semibold text-ledger-ink">
+                    {role === "RECYCLER" ? "Recycler" : "Household"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-ledger-muted">Name</dt>
+                  <dd className="truncate font-semibold text-ledger-ink">
+                    {fullName || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-ledger-muted">Phone</dt>
+                  <dd className="font-mono font-semibold text-ledger-ink">
+                    {phone || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-ledger-muted">Area</dt>
+                  <dd className="truncate font-semibold text-ledger-ink">
+                    {area || "—"}
+                  </dd>
+                </div>
+                {role === "RECYCLER" ? (
+                  <>
+                    <div>
+                      <dt className="text-ledger-muted">Business</dt>
+                      <dd className="truncate font-semibold text-ledger-ink">
+                        {businessName || "—"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-ledger-muted">NID &amp; radius</dt>
+                      <dd className="truncate font-mono font-semibold text-ledger-ink">
+                        {nidNumber ? `***${nidNumber.slice(-4)}` : "—"} ·{" "}
+                        {Number(selectedRadius)} km
+                      </dd>
+                    </div>
+                  </>
+                ) : null}
+              </dl>
+            </div>
           </div>
-
-          <PasswordField
-            label="Confirm password"
-            placeholder="Re-enter password"
-            autoComplete="new-password"
-            enterKeyHint="done"
-            error={errors.confirmPassword?.message}
-            {...register("confirmPassword")}
-          />
-        </div>
-
-        {submitError ? (
-          <p
-            key={errorShakeKey}
-            role="alert"
-            className="eco-shake rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3.5 py-3 text-xs font-medium text-ledger-crimson"
-          >
-            {submitError}
-          </p>
         ) : null}
 
-        <Button
-          type="submit"
-          disabled={isSubmitting}
-          className="group h-[52px] w-full rounded-xl text-[15px]"
-        >
-          {isSubmitting ? (
-            <>
-              <LoaderCircle size={17} className="animate-spin" /> Creating
-              account...
-            </>
+        {submitError ? (
+          <div
+            key={errorShakeKey}
+            role="alert"
+            className="eco-shake flex items-start gap-2.5 rounded-2xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3.5 py-3 text-xs font-medium text-ledger-crimson"
+          >
+            <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>{submitError}</span>
+          </div>
+        ) : null}
+
+        <div className="flex items-center gap-2.5 pt-1">
+          {step > 1 ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handlePrevStep}
+              disabled={isSubmitting}
+              className="h-[52px] shrink-0 px-4"
+            >
+              <ArrowLeft size={17} aria-hidden="true" />
+              Back
+            </Button>
+          ) : null}
+
+          {isFinalStep ? (
+            <Button
+              type="submit"
+              shimmer
+              disabled={isSubmitting}
+              className="group h-[52px] flex-1 text-[15px]"
+            >
+              {isSubmitting ? (
+                <>
+                  <LoaderCircle size={17} className="animate-spin" /> Creating
+                  account...
+                </>
+              ) : (
+                <>
+                  Create account
+                  <ArrowRight
+                    size={17}
+                    className="transition-transform duration-150 group-hover:translate-x-0.5"
+                  />
+                </>
+              )}
+            </Button>
           ) : (
-            <>
-              Create account{" "}
+            <Button
+              type="button"
+              shimmer
+              onClick={handleNextStep}
+              className="group h-[52px] flex-1 text-[15px]"
+            >
+              Continue
               <ArrowRight
                 size={17}
                 className="transition-transform duration-150 group-hover:translate-x-0.5"
               />
-            </>
+            </Button>
           )}
-        </Button>
+        </div>
       </form>
 
       <p className="mt-6 text-center text-sm text-ledger-secondary">
         Already have an account?{" "}
         <Link
           href="/login"
-          className="font-semibold text-ledger-forest hover:underline"
+          className="font-bold text-ledger-accentInk hover:underline"
         >
           Sign in
         </Link>

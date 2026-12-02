@@ -1,11 +1,20 @@
 "use client";
 
-import { ArrowRight, CheckCircle2, LoaderCircle } from "lucide-react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Home,
+  LoaderCircle,
+  Lock,
+  Mail,
+  Recycle,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PasswordField } from "@/components/auth/password-field";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
@@ -109,6 +118,7 @@ export function LoginForm({
       }
 
       didAutoRedirectRef.current = true;
+      void triggerHaptic("success");
       await setSession(result.data.user, result.data.token);
       router.replace(getDashboardPathForRole(result.data.user.role));
     } catch {
@@ -149,15 +159,29 @@ export function LoginForm({
   };
 
   return (
-    <div>
-      <h1 className="mb-6 text-[26px] font-bold leading-tight tracking-[-0.03em] text-ledger-ink">
-        Sign in
-      </h1>
+    <div className="eco-fade-up">
+      <div className="mb-6">
+        <p className="text-xs font-bold uppercase tracking-wider text-ledger-accentInk">
+          Welcome back
+        </p>
+        <h1 className="mt-1 text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-ledger-ink">
+          Sign in to EcoBid
+        </h1>
+        <p className="mt-1.5 text-sm text-ledger-secondary">
+          Check live bids, pickup OTPs, and your ৳/kg transaction ledger.
+        </p>
+      </div>
 
-      <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4" noValidate>
+      <form
+        onSubmit={handleSubmit(onSubmit, onInvalid)}
+        className="space-y-4"
+        noValidate
+      >
         <Field
           label="Phone or email"
           placeholder="01XXXXXXXXX or name@example.com"
+          leadingIcon={<Mail size={17} />}
+          inputMode="text"
           autoComplete="username"
           autoCorrect="off"
           autoCapitalize="none"
@@ -171,6 +195,7 @@ export function LoginForm({
           <PasswordField
             label="Password"
             placeholder="Enter your password"
+            leadingIcon={<Lock size={17} />}
             autoComplete="current-password"
             enterKeyHint="done"
             error={errors.password?.message}
@@ -178,7 +203,7 @@ export function LoginForm({
           />
 
           <div className="mt-1.5 flex items-center justify-between gap-2">
-            <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-medium text-ledger-secondary">
+            <label className="flex min-h-[48px] cursor-pointer items-center gap-2 text-xs font-medium text-ledger-secondary">
               <input
                 type="checkbox"
                 className="h-4 w-4 rounded border-ledger-border bg-ledger-recessed accent-ledger-forest"
@@ -193,7 +218,7 @@ export function LoginForm({
                 setResetError("");
                 setResetOpen(true);
               }}
-              className="flex min-h-[44px] items-center px-1 text-xs font-semibold text-ledger-forest transition hover:text-ledger-forestHover active:scale-[0.98]"
+              className="flex min-h-[48px] items-center rounded-xl px-2 text-xs font-semibold text-ledger-accentInk transition hover:bg-ledger-recessed active:scale-[0.98]"
             >
               Forgot password?
             </button>
@@ -201,19 +226,21 @@ export function LoginForm({
         </div>
 
         {submitError ? (
-          <p
+          <div
             key={errorShakeKey}
             role="alert"
-            className="eco-shake rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3.5 py-3 text-xs font-medium text-ledger-crimson"
+            className="eco-shake flex items-start gap-2.5 rounded-2xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3.5 py-3 text-xs font-medium text-ledger-crimson"
           >
-            {submitError}
-          </p>
+            <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>{submitError}</span>
+          </div>
         ) : null}
 
         <Button
           type="submit"
+          shimmer
           disabled={isSubmitting || googleRedirecting}
-          className="group h-[52px] w-full rounded-xl text-[15px]"
+          className="group h-[52px] w-full text-[15px]"
         >
           {isSubmitting ? (
             <>
@@ -257,7 +284,7 @@ export function LoginForm({
                 setTimeout(() => setGoogleRedirecting(false), 1500);
               }
             }}
-            className="mt-2 inline-flex h-[48px] w-full items-center justify-center gap-2.5 rounded-xl border border-ledger-border bg-ledger-surface px-4 text-sm font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ledger-forest"
+            className="mt-2 inline-flex h-[48px] w-full items-center justify-center gap-2.5 rounded-2xl border border-ledger-border bg-ledger-surface px-4 text-sm font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
           >
             {googleRedirecting ? (
               <LoaderCircle size={17} className="animate-spin" />
@@ -295,15 +322,35 @@ export function LoginForm({
         </div>
       ) : null}
 
-      <p className="mt-6 text-center text-sm text-ledger-secondary">
-        New to EcoBid?{" "}
-        <Link
-          href="/register"
-          className="font-semibold text-ledger-forest hover:underline"
-        >
-          Create an account
-        </Link>
-      </p>
+      {/* Register hints */}
+      <div className="mt-7 border-t border-ledger-border pt-5">
+        <p className="text-center text-xs font-medium text-ledger-secondary">
+          New to EcoBid?{" "}
+          <Link
+            href="/register"
+            className="font-bold text-ledger-accentInk hover:underline"
+          >
+            Create an account
+          </Link>
+        </p>
+
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <Link
+            href="/register?role=HOUSEHOLD"
+            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed/60 px-3 text-xs font-semibold text-ledger-secondary transition hover:border-ledger-forest/35 hover:bg-ledger-surface hover:text-ledger-ink active:scale-[0.98]"
+          >
+            <Home size={14} className="text-ledger-accentInk" aria-hidden="true" />
+            <span>As Household</span>
+          </Link>
+          <Link
+            href="/register?role=RECYCLER"
+            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed/60 px-3 text-xs font-semibold text-ledger-secondary transition hover:border-ledger-forest/35 hover:bg-ledger-surface hover:text-ledger-ink active:scale-[0.98]"
+          >
+            <Recycle size={14} className="text-ledger-accentInk" aria-hidden="true" />
+            <span>As Recycler</span>
+          </Link>
+        </div>
+      </div>
 
       <BottomSheet
         open={resetOpen}
@@ -312,10 +359,10 @@ export function LoginForm({
       >
         {resetNotice ? (
           <div className="space-y-4">
-            <div className="flex items-start gap-3 rounded-xl border border-ledger-forest/35 bg-ledger-forest/10 p-3.5">
+            <div className="flex items-start gap-3 rounded-2xl border border-ledger-forest/35 bg-ledger-forest/10 p-3.5">
               <CheckCircle2
                 size={18}
-                className="mt-0.5 shrink-0 text-ledger-forest"
+                className="mt-0.5 shrink-0 text-ledger-accentInk"
               />
               <p className="text-xs leading-relaxed text-ledger-ink">
                 {resetNotice}
@@ -341,6 +388,7 @@ export function LoginForm({
             <Field
               label="Registered phone or email"
               placeholder="01XXXXXXXXX or name@example.com"
+              leadingIcon={<Mail size={17} />}
               autoComplete="username"
               autoCorrect="off"
               autoCapitalize="none"
@@ -351,9 +399,10 @@ export function LoginForm({
             {resetError ? (
               <p
                 role="alert"
-                className="rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3.5 py-2.5 text-xs font-medium text-ledger-crimson"
+                className="flex items-start gap-2 rounded-2xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3.5 py-2.5 text-xs font-medium text-ledger-crimson"
               >
-                {resetError}
+                <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{resetError}</span>
               </p>
             ) : null}
             <Button

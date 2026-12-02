@@ -61,7 +61,7 @@ function ToastItem({
 
   return (
     <div
-      className={`ledger-toast-item pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border border-ledger-border bg-ledger-surface px-3.5 py-3 ${
+      className={`ledger-toast-item pointer-events-auto flex w-full items-start gap-2.5 rounded-2xl border border-ledger-border bg-ledger-surface px-3.5 py-3 shadow-elevated ${
         exiting ? "pointer-events-none -translate-y-2 opacity-0" : "translate-y-0 opacity-100"
       }`}
       onMouseEnter={() => {

@@ -1,3 +1,4 @@
+import { AlertCircle } from "lucide-react";
 import type {
   InputHTMLAttributes,
   ReactNode,
@@ -10,6 +11,7 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string;
   hint?: string;
   inputClassName?: string;
+  leadingIcon?: ReactNode;
   trailing?: ReactNode;
 }
 
@@ -19,6 +21,7 @@ export function Field({
   hint,
   id,
   inputClassName = "",
+  leadingIcon,
   trailing,
   ...props
 }: FieldProps) {
@@ -27,27 +30,48 @@ export function Field({
     <div className="space-y-1.5">
       <label
         htmlFor={fieldId}
-        className="block text-xs font-semibold text-ledger-secondary"
+        className="block text-xs font-semibold tracking-tight text-ledger-secondary"
       >
         {label}
       </label>
-      <div className="relative flex items-center">
+      <div className="group relative flex items-center">
+        {leadingIcon ? (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors duration-150 ${
+              error
+                ? "text-ledger-crimson"
+                : "text-ledger-muted group-focus-within:text-ledger-accentInk"
+            }`}
+          >
+            {leadingIcon}
+          </span>
+        ) : null}
         <input
           id={fieldId}
           aria-invalid={Boolean(error)}
           aria-describedby={
             error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined
           }
-          className={`min-h-[48px] w-full rounded-xl border bg-ledger-recessed px-3.5 text-base text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-[1.5px] focus:border-ledger-forest focus:bg-ledger-surface ${
-            error ? "border-ledger-crimson bg-ledger-surface" : "border-ledger-border"
+          className={`min-h-[48px] w-full rounded-2xl border bg-ledger-recessed/70 text-base text-ledger-ink outline-none transition-[border-color,background-color,box-shadow] duration-150 placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface focus:ring-4 focus:ring-ledger-ringFocus ${
+            leadingIcon ? "pl-11 pr-3.5" : "px-3.5"
+          } ${
+            error
+              ? "border-ledger-crimson bg-ledger-surface focus:border-ledger-crimson focus:ring-ledger-crimson/20"
+              : "border-ledger-border hover:border-ledger-muted/50"
           } ${inputClassName}`}
           {...props}
         />
         {trailing}
       </div>
       {error ? (
-        <p id={`${fieldId}-error`} className="text-xs font-medium text-ledger-crimson">
-          {error}
+        <p
+          id={`${fieldId}-error`}
+          role="alert"
+          className="flex items-start gap-1.5 text-xs font-medium text-ledger-crimson"
+        >
+          <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
         </p>
       ) : hint ? (
         <p id={`${fieldId}-hint`} className="text-xs text-ledger-muted">
@@ -58,7 +82,8 @@ export function Field({
   );
 }
 
-interface TextareaFieldProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+interface TextareaFieldProps
+  extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   label: string;
   error?: string;
   hint?: string;
@@ -77,7 +102,7 @@ export function TextareaField({
     <div className="space-y-1.5">
       <label
         htmlFor={fieldId}
-        className="block text-xs font-semibold text-ledger-secondary"
+        className="block text-xs font-semibold tracking-tight text-ledger-secondary"
       >
         {label}
       </label>
@@ -87,14 +112,21 @@ export function TextareaField({
         aria-describedby={
           error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined
         }
-        className={`min-h-[96px] w-full rounded-xl border bg-ledger-recessed p-3.5 text-base text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-[1.5px] focus:border-ledger-forest focus:bg-ledger-surface ${
-          error ? "border-ledger-crimson bg-ledger-surface" : "border-ledger-border"
+        className={`min-h-[96px] w-full rounded-2xl border bg-ledger-recessed/70 p-3.5 text-base text-ledger-ink outline-none transition-[border-color,background-color,box-shadow] duration-150 placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface focus:ring-4 focus:ring-ledger-ringFocus ${
+          error
+            ? "border-ledger-crimson bg-ledger-surface focus:border-ledger-crimson focus:ring-ledger-crimson/20"
+            : "border-ledger-border hover:border-ledger-muted/50"
         } ${className}`}
         {...props}
       />
       {error ? (
-        <p id={`${fieldId}-error`} className="text-xs font-medium text-ledger-crimson">
-          {error}
+        <p
+          id={`${fieldId}-error`}
+          role="alert"
+          className="flex items-start gap-1.5 text-xs font-medium text-ledger-crimson"
+        >
+          <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
         </p>
       ) : hint ? (
         <p id={`${fieldId}-hint`} className="text-xs text-ledger-muted">
@@ -124,23 +156,30 @@ export function SelectField({
     <div className="space-y-1.5">
       <label
         htmlFor={fieldId}
-        className="block text-xs font-semibold text-ledger-secondary"
+        className="block text-xs font-semibold tracking-tight text-ledger-secondary"
       >
         {label}
       </label>
       <select
         id={fieldId}
         aria-invalid={Boolean(error)}
-        className={`min-h-[48px] w-full rounded-xl border bg-ledger-recessed px-3.5 text-base text-ledger-ink outline-none transition focus:border-[1.5px] focus:border-ledger-forest focus:bg-ledger-surface ${
-          error ? "border-ledger-crimson bg-ledger-surface" : "border-ledger-border"
+        className={`min-h-[48px] w-full rounded-2xl border bg-ledger-recessed/70 px-3.5 text-base text-ledger-ink outline-none transition-[border-color,background-color,box-shadow] duration-150 focus:border-ledger-forest focus:bg-ledger-surface focus:ring-4 focus:ring-ledger-ringFocus ${
+          error
+            ? "border-ledger-crimson bg-ledger-surface focus:border-ledger-crimson focus:ring-ledger-crimson/20"
+            : "border-ledger-border hover:border-ledger-muted/50"
         } ${className}`}
         {...props}
       >
         {children}
       </select>
       {error ? (
-        <p id={`${fieldId}-error`} className="text-xs font-medium text-ledger-crimson">
-          {error}
+        <p
+          id={`${fieldId}-error`}
+          role="alert"
+          className="flex items-start gap-1.5 text-xs font-medium text-ledger-crimson"
+        >
+          <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
         </p>
       ) : null}
     </div>
