@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
 def resolvedVersionCode = (project.findProperty('appVersionCode') ?: System.getenv('ANDROID_VERSION_CODE') ?: '1').toString().toInteger()
-def resolvedVersionName = (project.findProperty('appVersionName') ?: System.getenv('ANDROID_VERSION_NAME') ?: '1.0.0').toString()
+def resolvedVersionName = (project.findProperty('appVersionName') ?: System.getenv('ANDROID_VERSION_NAME') ?: '1.1.0').toString()
 def releaseKeystorePath = project.findProperty('releaseKeystorePath') ?: System.getenv('ANDROID_KEYSTORE_PATH')
 def releaseKeystorePassword = project.findProperty('releaseKeystorePassword') ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
 def releaseKeyAlias = project.findProperty('releaseKeyAlias') ?: System.getenv('ANDROID_KEY_ALIAS')

@@ -42,7 +42,7 @@ function formatReleaseDate(iso: string | null): string {
 }
 
 export default async function DownloadPage() {
-  const release = await getLatestAppRelease();
+  const release = await getLatestAppRelease({ fresh: true });
 
   return (
     <div className="relative min-h-[100dvh] overflow-x-clip bg-ledger-canvas text-ledger-ink">
