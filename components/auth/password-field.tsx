@@ -1,9 +1,8 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
-import { useState } from "react";
+import { useState, type InputHTMLAttributes } from "react";
 import { Field } from "@/components/ui/field";
-import type { InputHTMLAttributes } from "react";
 
 interface PasswordFieldProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
@@ -13,21 +12,22 @@ interface PasswordFieldProps
 
 export function PasswordField({ label, error, ...props }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
+
   return (
     <Field
       label={label}
       error={error}
       type={visible ? "text" : "password"}
-      inputClassName="pr-10"
+      inputClassName="pr-12"
       trailing={
         <button
           type="button"
           onClick={() => setVisible((current) => !current)}
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
-          className="absolute inset-y-0 right-0 flex items-center pr-3 text-zinc-500 transition hover:text-zinc-200"
+          className="absolute right-0 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-xl text-[#A1A1AA] transition active:scale-[0.98] hover:text-[#FAFAFA]"
         >
-          {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       }
       {...props}

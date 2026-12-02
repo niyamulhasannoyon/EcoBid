@@ -1,7 +1,12 @@
 import { Prisma } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { NextRequest } from "next/server";
-import { errorResponse, getErrorMessage, successResponse, validationErrorResponse } from "@/lib/api-response";
+import {
+  errorResponse,
+  getErrorMessage,
+  successResponse,
+  validationErrorResponse,
+} from "@/lib/api-response";
 import { assertAuthConfigured, AUTH_COOKIE, createAuthToken } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { registerSchema } from "@/lib/validations/auth";
@@ -20,7 +25,11 @@ export async function POST(request: NextRequest) {
   try {
     assertAuthConfigured();
   } catch {
-    return errorResponse("AUTH_NOT_CONFIGURED", "Authentication is not configured.", 503);
+    return errorResponse(
+      "AUTH_NOT_CONFIGURED",
+      "Authentication is not configured.",
+      503,
+    );
   }
 
   try {
@@ -32,6 +41,8 @@ export async function POST(request: NextRequest) {
         phone: input.phone,
         email: input.email.toLowerCase(),
         area: input.area,
+        lat: input.lat ?? null,
+        lng: input.lng ?? null,
         passwordHash,
         role: input.role,
         ...(input.role === "RECYCLER"
@@ -40,6 +51,7 @@ export async function POST(request: NextRequest) {
                 create: {
                   businessName: input.businessName,
                   nidNumber: input.nidNumber,
+                  nidPhotoUrl: input.nidPhotoUrl || null,
                   serviceRadiusKm: input.serviceRadiusKm,
                   verificationStatus: "PENDING",
                 },
@@ -51,8 +63,8 @@ export async function POST(request: NextRequest) {
     });
 
     const publicUser = toPublicUser(user);
-    const { token, duration } = await createAuthToken(publicUser, false);
-    const response = successResponse({ user: publicUser }, 201);
+    const { token, duration } = await createAuthToken(publicUser, true);
+    const response = successResponse({ user: publicUser, token }, 201);
     response.cookies.set(AUTH_COOKIE, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -92,8 +104,16 @@ export async function POST(request: NextRequest) {
     }
     console.error("Registration failed:", getErrorMessage(error));
     if (error instanceof Error && error.message.startsWith("JWT_SECRET")) {
-      return errorResponse("AUTH_NOT_CONFIGURED", "Authentication is not configured.", 503);
+      return errorResponse(
+        "AUTH_NOT_CONFIGURED",
+        "Authentication is not configured.",
+        503,
+      );
     }
-    return errorResponse("REGISTRATION_FAILED", "Unable to create your account right now.", 500);
+    return errorResponse(
+      "REGISTRATION_FAILED",
+      "Unable to create your account right now.",
+      500,
+    );
   }
 }

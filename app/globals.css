@@ -5,9 +5,14 @@
 :root {
   color-scheme: dark;
   --background: #09090b;
-  --surface: #111113;
+  --surface: #121215;
+  --surface-elevated: #1a1a1f;
   --border: #27272a;
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
   --emerald: #10b981;
+  --amber: #f59e0b;
+  --rose: #f43f5e;
 }
 
 * {
@@ -15,26 +20,29 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-padding-top: calc(3.5rem + env(safe-area-inset-top, 0px));
+  scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 body {
   margin: 0;
-  background: var(--background);
-  color: #fafafa;
+  background-color: var(--background);
+  color: var(--text-primary);
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
 }
 
 ::selection {
-  background: rgba(16, 185, 129, 0.3);
-  color: white;
+  background: rgba(16, 185, 129, 0.28);
+  color: #fafafa;
 }
 
 button,
 a,
 summary,
-select {
+select,
+label {
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -42,4 +50,15 @@ input,
 select,
 textarea {
   color-scheme: dark;
+  font-size: max(1rem, 1em);
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }

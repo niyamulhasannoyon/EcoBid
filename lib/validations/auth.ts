@@ -2,16 +2,128 @@ import { z } from "zod";
 
 export const bangladeshPhoneRegex = /^01[3-9]\d{8}$/;
 export const nidRegex = /^(?:\d{10}|\d{13}|\d{17})$/;
+const nameCharactersRegex = /^[\p{L}][\p{L}\s.'\u2019-]*$/u;
+const emailDomainRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** Collapse extra whitespace inside user-entered text. */
+export function normalizeWhitespace(value: string): string {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+/** Normalize Bangladesh phone formats (+8801..., 8801..., spaces/dashes) to 01XXXXXXXXX. */
+export function normalizeBangladeshPhone(value: string): string {
+  const compact = value.trim().replace(/[\s()-]/g, "");
+  if (compact.startsWith("+880")) {
+    return `0${compact.slice(4)}`;
+  }
+  if (compact.startsWith("880") && compact.length === 13) {
+    return `0${compact.slice(3)}`;
+  }
+  return compact;
+}
+
+export const fullNameSchema = z
+  .string()
+  .transform(normalizeWhitespace)
+  .pipe(
+    z
+      .string()
+      .min(2, "Enter your full name (at least 2 characters)")
+      .max(80, "Full name must be 80 characters or fewer")
+      .refine(
+        (value) => nameCharactersRegex.test(value),
+        "Enter a valid name using letters only",
+      )
+      .refine(
+        (value) => !/[.'\u2019-]{2,}/.test(value),
+        "Avoid repeated punctuation in your name",
+      )
+      .refine(
+        (value) => (value.match(/\p{L}/gu)?.length ?? 0) >= 2,
+        "Full name must include at least 2 letters",
+      ),
+  );
+
+export const phoneSchema = z
+  .string()
+  .transform(normalizeBangladeshPhone)
+  .pipe(
+    z
+      .string()
+      .regex(
+        bangladeshPhoneRegex,
+        "Enter a valid 11-digit Bangladesh number (013–019, e.g. 017XXXXXXXX)",
+      ),
+  );
+
+export const emailSchema = z
+  .string()
+  .transform((value) => value.trim().toLowerCase())
+  .pipe(
+    z
+      .string()
+      .min(1, "Enter your email address")
+      .max(254, "Email address must be 254 characters or fewer")
+      .email("Enter a valid email address")
+      .refine(
+        (value) => emailDomainRegex.test(value) && !value.includes(".."),
+        "Enter a valid email address with a domain (e.g. name@example.com)",
+      ),
+  );
+
+export const registrationPasswordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .max(72, "Password must be 72 characters or fewer")
+  .refine((value) => !/\s/.test(value), "Password cannot contain spaces")
+  .refine(
+    (value) => /[a-z]/.test(value),
+    "Include at least one lowercase letter (a–z)",
+  )
+  .refine(
+    (value) => /[A-Z]/.test(value),
+    "Include at least one uppercase letter (A–Z)",
+  )
+  .refine((value) => /\d/.test(value), "Include at least one number (0–9)")
+  .refine(
+    (value) => /[^A-Za-z0-9]/.test(value),
+    "Include at least one special character (e.g. @, #, $)",
+  );
+
+const optionalCoordinate = z
+  .number()
+  .finite()
+  .min(-180)
+  .max(180)
+  .nullable()
+  .optional();
+
+const optionalPhotoUrl = z
+  .string()
+  .trim()
+  .max(2_000_000)
+  .refine(
+    (value) =>
+      value === "" ||
+      value.startsWith("/api/uploads/") ||
+      value.startsWith("https://") ||
+      value.startsWith("data:image/"),
+    "Invalid image reference",
+  )
+  .nullable()
+  .optional();
 
 const commonRegistrationFields = {
-  fullName: z.string().trim().min(2, "Enter your full name").max(80),
-  phone: z
+  fullName: fullNameSchema,
+  phone: phoneSchema,
+  email: emailSchema,
+  area: z
     .string()
-    .trim()
-    .regex(bangladeshPhoneRegex, "Enter a valid 11-digit Bangladesh number"),
-  email: z.string().trim().email("Enter a valid email address").max(254),
-  area: z.string().trim().min(3, "Enter your area or address").max(160),
-  password: z.string().min(8, "Use at least 8 characters").max(72),
+    .transform(normalizeWhitespace)
+    .pipe(z.string().min(3, "Enter your area or thana").max(160)),
+  lat: optionalCoordinate,
+  lng: optionalCoordinate,
+  password: registrationPasswordSchema,
   confirmPassword: z.string().min(1, "Confirm your password"),
 };
 
@@ -22,16 +134,21 @@ export const registerSchema = z
       role: z.literal("HOUSEHOLD"),
       businessName: z.string().optional(),
       nidNumber: z.string().optional(),
+      nidPhotoUrl: optionalPhotoUrl,
       serviceRadiusKm: z.coerce.number().int().min(1).max(100).optional(),
     }),
     z.object({
       ...commonRegistrationFields,
       role: z.literal("RECYCLER"),
-      businessName: z.string().trim().min(2, "Enter your shop or business name").max(100),
+      businessName: z
+        .string()
+        .transform(normalizeWhitespace)
+        .pipe(z.string().min(2, "Enter your shop or business name").max(100)),
       nidNumber: z
         .string()
         .trim()
         .regex(nidRegex, "NID must contain 10, 13, or 17 digits"),
+      nidPhotoUrl: optionalPhotoUrl,
       serviceRadiusKm: z.coerce.number().int().min(1).max(100),
     }),
   ])
@@ -45,20 +162,47 @@ export const registerSchema = z
     }
   });
 
+const identifierSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter your email or phone number")
+  .transform((value) =>
+    value.includes("@")
+      ? value.toLowerCase()
+      : normalizeBangladeshPhone(value),
+  )
+  .refine(
+    (value) =>
+      value.includes("@")
+        ? emailSchema.safeParse(value).success
+        : bangladeshPhoneRegex.test(value),
+    "Enter a valid email address or 11-digit Bangladesh phone number",
+  );
+
 export const loginSchema = z.object({
-  identifier: z
-    .string()
-    .trim()
-    .min(1, "Enter your email or phone number")
-    .refine(
-      (value) => value.includes("@") || bangladeshPhoneRegex.test(value),
-      "Enter a valid email address or Bangladesh phone number",
-    ),
+  identifier: identifierSchema,
   password: z.string().min(1, "Enter your password"),
   rememberMe: z.boolean().default(false),
+});
+
+export const passwordResetRequestSchema = z.object({
+  identifier: identifierSchema,
+});
+
+export const profileUpdateSchema = z.object({
+  area: z
+    .string()
+    .transform(normalizeWhitespace)
+    .pipe(z.string().min(3, "Enter your area or thana").max(160))
+    .optional(),
+  lat: optionalCoordinate,
+  lng: optionalCoordinate,
+  serviceRadiusKm: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type RegisterFormInput = z.input<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type LoginFormInput = z.input<typeof loginSchema>;
+export type PasswordResetRequestInput = z.infer<typeof passwordResetRequestSchema>;
+export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;

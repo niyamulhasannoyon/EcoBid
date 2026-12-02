@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { FirebaseAnalytics } from "@/components/analytics/firebase-analytics";
 import { AuthProvider } from "@/components/auth/auth-provider";
@@ -17,15 +17,26 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "EcoBid — Local recycling, fairly priced",
+  title: "EcoBid — Bangladesh Recyclables Marketplace",
   description:
-    "List household recyclables, compare local BDT/kg offers, and arrange a verified pickup in Dhaka.",
+    "Hyperlocal BDT/kg recyclable waste marketplace for households and verified recyclers in Bangladesh.",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#09090B",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${inter.variable} ${jetBrainsMono.variable}`}>
+      <body
+        className={`${inter.variable} ${jetBrainsMono.variable} min-h-[100dvh] bg-[#09090B] text-[#FAFAFA]`}
+      >
         <AuthProvider>
           <FirebaseAnalytics />
           {children}

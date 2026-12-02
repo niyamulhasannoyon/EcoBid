@@ -1,30 +1,18 @@
-import { cookies } from "next/headers";
+import { NextRequest } from "next/server";
 import { errorResponse, getErrorMessage, successResponse } from "@/lib/api-response";
-import { AUTH_COOKIE, verifyAuthToken } from "@/lib/auth";
-import { prisma } from "@/lib/db";
-import { toPublicUser } from "@/lib/user";
+import { authenticateRequest } from "@/lib/server-auth";
 
-export async function GET() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(AUTH_COOKIE)?.value;
-  if (!token) return errorResponse("UNAUTHENTICATED", "Sign in to continue.", 401);
-
-  let userId: string;
+export async function GET(request: NextRequest) {
   try {
-    ({ userId } = await verifyAuthToken(token));
-  } catch {
-    return errorResponse("UNAUTHENTICATED", "Your session has expired. Please sign in again.", 401);
-  }
-
-  try {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      include: { recycler: true },
-    });
-    if (!user) return errorResponse("UNAUTHENTICATED", "Your account could not be found.", 401);
-    return successResponse({ user: toPublicUser(user) });
+    const auth = await authenticateRequest(request);
+    if (auth.error) return auth.error;
+    return successResponse({ user: auth.user });
   } catch (error) {
     console.error("Session lookup failed:", getErrorMessage(error));
-    return errorResponse("SESSION_LOOKUP_FAILED", "Unable to load your account right now.", 500);
+    return errorResponse(
+      "SESSION_LOOKUP_FAILED",
+      "Unable to load your account right now.",
+      500,
+    );
   }
 }

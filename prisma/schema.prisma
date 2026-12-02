@@ -10,6 +10,7 @@ datasource db {
 enum UserRole {
   HOUSEHOLD
   RECYCLER
+  ADMIN
 }
 
 enum VerificationStatus {
@@ -18,17 +19,63 @@ enum VerificationStatus {
   REJECTED
 }
 
+enum WasteCategory {
+  PLASTIC
+  PAPER_CARDBOARD
+  METAL_IRON
+  GLASS
+  E_WASTE
+}
+
+enum PostStatus {
+  OPEN
+  BID_ACCEPTED
+  PICKUP_IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum BidStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum PaymentMethod {
+  CASH
+  BKASH
+  NAGAD
+}
+
+enum DisputeStatus {
+  OPEN
+  RESOLVED
+}
+
 model User {
-  id           String           @id @default(cuid())
-  fullName     String
-  phone        String           @unique
-  email        String           @unique
-  area         String
-  passwordHash String
-  role         UserRole
-  recycler     RecyclerProfile?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  id              String           @id @default(cuid())
+  fullName        String
+  phone           String           @unique
+  email           String           @unique
+  area            String
+  lat             Float?
+  lng             Float?
+  passwordHash    String
+  role            UserRole
+  ratingAvg       Float            @default(0)
+  ratingCount     Int              @default(0)
+  recycler        RecyclerProfile?
+  wastePosts      WastePost[]      @relation("SellerPosts")
+  bids            Bid[]            @relation("RecyclerBids")
+  ratingsGiven    Rating[]         @relation("RatingsGiven")
+  ratingsReceived Rating[]         @relation("RatingsReceived")
+  disputes        Dispute[]        @relation("DisputeReporter")
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([role])
+  @@index([area])
 }
 
 model RecyclerProfile {
@@ -36,9 +83,118 @@ model RecyclerProfile {
   userId             String             @unique
   businessName       String
   nidNumber          String             @unique
+  nidPhotoUrl        String?
   serviceRadiusKm    Int
   verificationStatus VerificationStatus @default(PENDING)
+  verifiedAt         DateTime?
   user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
+
+  @@index([verificationStatus])
+}
+
+model MarketRate {
+  id          String        @id @default(cuid())
+  category    WasteCategory @unique
+  minPriceBdt Float
+  maxPriceBdt Float
+  unit        String        @default("kg")
+  updatedAt   DateTime      @updatedAt
+}
+
+model WastePost {
+  id                String             @id @default(cuid())
+  sellerId          String
+  category          WasteCategory
+  title             String
+  description       String
+  estimatedWeightKg Float
+  photos            String[]           @default([])
+  address           String
+  area              String
+  lat               Float?
+  lng               Float?
+  pickupWindow      String
+  status            PostStatus         @default(OPEN)
+  acceptedBidId     String?            @unique
+  pickupOtp         String?
+  seller            User               @relation("SellerPosts", fields: [sellerId], references: [id], onDelete: Cascade)
+  bids              Bid[]              @relation("PostBids")
+  acceptedBid       Bid?               @relation("AcceptedBid", fields: [acceptedBidId], references: [id], onDelete: SetNull)
+  transaction       PickupTransaction?
+  ratings           Rating[]
+  disputes          Dispute[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([sellerId, status])
+  @@index([status, category])
+  @@index([createdAt])
+}
+
+model Bid {
+  id                String             @id @default(cuid())
+  postId            String
+  recyclerId        String
+  pricePerKg        Float
+  estimatedTotalBdt Float
+  note              String?
+  pickupEta         String?
+  status            BidStatus          @default(PENDING)
+  post              WastePost          @relation("PostBids", fields: [postId], references: [id], onDelete: Cascade)
+  acceptedForPost   WastePost?         @relation("AcceptedBid")
+  recycler          User               @relation("RecyclerBids", fields: [recyclerId], references: [id], onDelete: Cascade)
+  transaction       PickupTransaction?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@unique([postId, recyclerId])
+  @@index([postId, status])
+  @@index([recyclerId, status])
+}
+
+model PickupTransaction {
+  id             String        @id @default(cuid())
+  postId         String        @unique
+  bidId          String        @unique
+  actualWeightKg Float
+  pricePerKg     Float
+  totalAmountBdt Float
+  paymentMethod  PaymentMethod
+  otpVerifiedAt  DateTime
+  completedAt    DateTime      @default(now())
+  post           WastePost     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  bid            Bid           @relation(fields: [bidId], references: [id], onDelete: Cascade)
+}
+
+model Rating {
+  id         String    @id @default(cuid())
+  postId     String
+  fromUserId String
+  toUserId   String
+  score      Int
+  comment    String?
+  post       WastePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  fromUser   User      @relation("RatingsGiven", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser     User      @relation("RatingsReceived", fields: [toUserId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+
+  @@unique([postId, fromUserId])
+  @@index([toUserId])
+}
+
+model Dispute {
+  id         String        @id @default(cuid())
+  postId     String
+  reporterId String
+  reason     String
+  details    String
+  status     DisputeStatus @default(OPEN)
+  post       WastePost     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reporter   User          @relation("DisputeReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  createdAt  DateTime      @default(now())
+
+  @@index([status, createdAt])
+  @@index([postId])
 }

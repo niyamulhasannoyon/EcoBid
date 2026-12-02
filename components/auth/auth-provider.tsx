@@ -8,12 +8,19 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import {
+  apiFetch,
+  clearSessionToken,
+  saveSessionToken,
+} from "@/lib/api-client";
+import { initNativeShell, registerBackButtonListener } from "@/lib/native";
 import type { User } from "@/types/auth";
 
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
   setUser: (user: User | null) => void;
+  setSession: (user: User, token?: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -24,17 +31,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
+  useEffect(() => {
+    void initNativeShell();
+    return registerBackButtonListener(() => {
+      // Allow open native <dialog> modals to close first on Android hardware Back
+      const openDialog = document.querySelector("dialog[open]") as HTMLDialogElement | null;
+      if (openDialog) {
+        openDialog.close();
+        return true;
+      }
+      return false;
+    });
+  }, []);
+
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch("/api/auth/me");
-      if (!response.ok) {
+      const { response, result } = await apiFetch<{ user: User }>("/api/auth/me");
+      if (!response.ok || !result.success || !result.data) {
         setUser(null);
         return;
       }
-      const result = await response.json();
-      setUser(result.data.user as User);
-    } catch (error) {
-      console.error("Unable to refresh your session:", error);
+      setUser(result.data.user);
+    } catch {
       setUser(null);
     } finally {
       setLoading(false);
@@ -45,14 +63,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
 
+  const setSession = useCallback(async (nextUser: User, token?: string) => {
+    if (token) {
+      await saveSessionToken(token);
+    }
+    setUser(nextUser);
+  }, []);
+
   const logout = useCallback(async () => {
-    const response = await fetch("/api/auth/logout", { method: "POST" });
-    if (!response.ok) throw new Error("Unable to sign out. Please try again.");
-    setUser(null);
+    try {
+      await apiFetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      await clearSessionToken();
+      setUser(null);
+    }
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, setUser, logout, refresh }}>
+    <AuthContext.Provider
+      value={{ user, loading, setUser, setSession, logout, refresh }}
+    >
       {children}
     </AuthContext.Provider>
   );

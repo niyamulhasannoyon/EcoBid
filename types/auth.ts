@@ -1,10 +1,13 @@
-export type UserRole = "HOUSEHOLD" | "RECYCLER";
+export type UserRole = "HOUSEHOLD" | "RECYCLER" | "ADMIN";
 export type VerificationStatus = "PENDING" | "VERIFIED" | "REJECTED";
 
 export interface RecyclerProfile {
   businessName: string;
+  nidNumber?: string;
+  nidPhotoUrl?: string | null;
   serviceRadiusKm: number;
   verificationStatus: VerificationStatus;
+  verifiedAt?: string | null;
 }
 
 export interface User {
@@ -13,7 +16,11 @@ export interface User {
   phone: string;
   email: string;
   area: string;
+  lat: number | null;
+  lng: number | null;
   role: UserRole;
+  ratingAvg: number;
+  ratingCount: number;
   recyclerProfile?: RecyclerProfile | null;
 }
 
@@ -29,4 +36,5 @@ export interface ApiResponse<T> {
 
 export interface AuthResponse {
   user: User;
+  token: string;
 }

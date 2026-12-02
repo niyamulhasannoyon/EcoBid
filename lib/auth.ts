@@ -1,5 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
-import type { User } from "@/types/auth";
+import { cookies, headers } from "next/headers";
+import type { NextRequest } from "next/server";
+import type { User, UserRole } from "@/types/auth";
 
 export const AUTH_COOKIE = "ecobid_session";
 const SESSION_DURATION_SECONDS = 60 * 60 * 24;
@@ -35,13 +37,55 @@ export async function createAuthToken(user: User, rememberMe: boolean) {
   return { token, duration };
 }
 
-export async function verifyAuthToken(token: string) {
+export async function verifyAuthToken(
+  token: string,
+): Promise<{ userId: string; role: UserRole }> {
   const { payload } = await jwtVerify(token, getJwtSecret());
   if (
     typeof payload.sub !== "string" ||
-    (payload.role !== "HOUSEHOLD" && payload.role !== "RECYCLER")
+    (payload.role !== "HOUSEHOLD" &&
+      payload.role !== "RECYCLER" &&
+      payload.role !== "ADMIN")
   ) {
     throw new Error("Invalid authentication token");
   }
   return { userId: payload.sub, role: payload.role };
+}
+
+export function extractBearerToken(headerValue: string | null): string | null {
+  if (!headerValue) return null;
+  const match = /^Bearer\s+(.+)$/i.exec(headerValue.trim());
+  return match?.[1]?.trim() || null;
+}
+
+function extractCookieToken(cookieHeader: string | null, name: string): string | null {
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const [rawKey, ...rawVal] = part.trim().split("=");
+    if (rawKey === name) {
+      return decodeURIComponent(rawVal.join("="));
+    }
+  }
+  return null;
+}
+
+export function getAuthTokenFromRequest(request: NextRequest | Request): string | null {
+  const bearer = extractBearerToken(request.headers.get("authorization"));
+  if (bearer) return bearer;
+
+  if ("cookies" in request && typeof request.cookies?.get === "function") {
+    return request.cookies.get(AUTH_COOKIE)?.value ?? null;
+  }
+
+  return extractCookieToken(request.headers.get("cookie"), AUTH_COOKIE);
+}
+
+export async function getAuthTokenFromServer(): Promise<string | null> {
+  const headerStore = await headers();
+  const bearer = extractBearerToken(headerStore.get("authorization"));
+  if (bearer) return bearer;
+
+  const cookieStore = await cookies();
+  return cookieStore.get(AUTH_COOKIE)?.value ?? null;
 }
