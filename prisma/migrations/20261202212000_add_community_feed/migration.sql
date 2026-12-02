@@ -23,7 +23,7 @@ ADD COLUMN     "isHidden" BOOLEAN NOT NULL DEFAULT false,
 ADD COLUMN     "likeCount" INTEGER NOT NULL DEFAULT 0;
 
 -- CreateTable
-CREATE TABLE "StoredAsset" (
+CREATE TABLE IF NOT EXISTS "StoredAsset" (
     "id" TEXT NOT NULL,
     "key" TEXT NOT NULL,
     "contentType" TEXT NOT NULL,
@@ -121,7 +121,7 @@ CREATE TABLE "AdminAuditLog" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "StoredAsset_key_key" ON "StoredAsset"("key");
+CREATE UNIQUE INDEX IF NOT EXISTS "StoredAsset_key_key" ON "StoredAsset"("key");
 
 -- CreateIndex
 CREATE INDEX "PostLike_postId_idx" ON "PostLike"("postId");
