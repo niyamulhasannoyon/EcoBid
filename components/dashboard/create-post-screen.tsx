@@ -2,6 +2,7 @@
 
 import { Package, PlusCircle, User as UserIcon, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/components/auth/auth-provider";
 import { CreateWastePostForm } from "@/components/dashboard/create-waste-post-form";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { MobileAppShell } from "@/components/mobile/app-shell";
@@ -9,6 +10,7 @@ import { MobileAppShell } from "@/components/mobile/app-shell";
 type HouseholdNavTab = "community" | "post" | "orders" | "profile";
 
 export function CreatePostScreen() {
+  const { user } = useAuth();
   const router = useRouter();
   const { t } = useLanguage();
 
@@ -24,7 +26,7 @@ export function CreatePostScreen() {
   return (
     <MobileAppShell<HouseholdNavTab>
       title={t.household.createPostTitle}
-      subtitle={t.household.createPostTitle}
+      subtitle={user?.area}
       activeTab="post"
       onTabChange={handleTabChange}
       tabs={[

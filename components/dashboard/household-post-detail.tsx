@@ -244,6 +244,7 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
   return (
     <MobileAppShell<HouseholdNavTab>
       title={post?.title ?? "Post details"}
+      subtitle={post?.area ?? user?.area}
       onRefresh={() => void loadPost(true)}
       refreshing={refreshing}
       activeTab="orders"

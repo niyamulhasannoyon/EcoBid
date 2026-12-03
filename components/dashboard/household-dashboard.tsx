@@ -14,7 +14,6 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { CommunityFeed } from "@/components/community/CommunityFeed";
-import { NotificationBell } from "@/components/community/NotificationBell";
 import { MarketRatesStrip } from "@/components/dashboard/market-rates-strip";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
@@ -169,14 +168,12 @@ export function HouseholdDashboard() {
     <MobileAppShell<HouseholdTab>
       title={
         activeTab === "community"
-          ? t.nav.community
+          ? "ReValue"
           : activeTab === "orders"
             ? t.nav.pickups
             : t.nav.profile
       }
       subtitle={user?.area}
-      roleBadge={t.roles.HOUSEHOLD}
-      headerRight={<NotificationBell />}
       onRefresh={() => {
         void loadData(true);
         if (activeTab === "community") {
@@ -494,7 +491,12 @@ export function HouseholdDashboard() {
         </div>
       ) : null}
 
-      {activeTab === "profile" ? <ProfileTab /> : null}
+      {activeTab === "profile" ? (
+        <ProfileTab
+          onRefresh={() => void loadData(true)}
+          refreshing={refreshing}
+        />
+      ) : null}
 
       <RatingBottomSheet
         open={Boolean(ratingTarget)}

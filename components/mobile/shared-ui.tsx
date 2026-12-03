@@ -13,6 +13,7 @@ import {
   MapPin,
   Moon,
   Phone,
+  RefreshCw,
   ShieldCheck,
   Star,
   Sun,
@@ -488,7 +489,13 @@ export function useProfileTabReturnEffect(onOpenProfileTab: () => void) {
   }, [onOpenProfileTab, showToast]);
 }
 
-export function ProfileTab() {
+export function ProfileTab({
+  onRefresh,
+  refreshing = false,
+}: {
+  onRefresh?: () => void;
+  refreshing?: boolean;
+} = {}) {
   const { user, setUser, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const { lang, t } = useLanguage();
@@ -979,6 +986,30 @@ export function ProfileTab() {
           </button>
         </div>
       </section>
+
+      {/* Refresh Data (for desktop / non-touch users) */}
+      {onRefresh ? (
+        <section className="flex items-center justify-between gap-3 rounded-2xl border border-ledger-border bg-ledger-surface px-4 py-3 shadow-ledger">
+          <span className="text-sm font-bold text-ledger-ink">
+            {t.common.refresh}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              void triggerHaptic("light");
+              onRefresh();
+            }}
+            disabled={refreshing}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-border/60 active:scale-95 disabled:opacity-50"
+          >
+            <RefreshCw
+              size={14}
+              className={refreshing ? "animate-spin text-ledger-accentInk" : ""}
+            />
+            {refreshing ? t.common.loading : t.common.refresh}
+          </button>
+        </section>
+      ) : null}
 
       {/* Sign out */}
       <div className="pt-1">

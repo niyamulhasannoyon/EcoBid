@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { syncNativeTheme } from "@/lib/native";
+import { syncNativeStatusBar, syncNativeTheme } from "@/lib/native";
 
 export type AppTheme = "light" | "dark";
 
@@ -72,6 +72,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
+
+  useEffect(() => {
+    applyDocumentTheme(theme);
+    void syncNativeStatusBar(theme);
+  }, [theme]);
 
   const setTheme = useCallback((next: AppTheme) => {
     setThemeState(next);

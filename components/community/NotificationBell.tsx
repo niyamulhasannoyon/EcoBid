@@ -38,7 +38,11 @@ function formatNotificationText(item: NotificationItem): string {
   }
 }
 
-export function NotificationBell() {
+export function NotificationBell({
+  variant = "boxed",
+}: {
+  variant?: "boxed" | "ghost";
+} = {}) {
   const { lang, t } = useLanguage();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -132,14 +136,32 @@ export function NotificationBell() {
             ? `Notifications (${unreadCount} unread)`
             : "Notifications"
         }
-        className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-ledger-border bg-ledger-surface text-ledger-secondary transition hover:border-ledger-forest/30 hover:bg-ledger-recessed hover:text-ledger-ink active:scale-95"
+        className={
+          variant === "ghost"
+            ? "relative flex h-10 w-10 items-center justify-center rounded-full text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-95"
+            : "relative flex h-10 w-10 items-center justify-center rounded-xl border border-ledger-border bg-ledger-surface text-ledger-secondary transition hover:border-ledger-forest/30 hover:bg-ledger-recessed hover:text-ledger-ink active:scale-95"
+        }
       >
-        <Bell size={16} />
-        {unreadCount > 0 ? (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-crimson px-1 font-mono text-[10px] font-bold tabular-nums text-white shadow-sm">
-            {unreadCount > 9 ? "9+" : unreadCount}
+        {variant === "ghost" ? (
+          <span className="relative inline-flex items-center justify-center">
+            <Bell size={18} />
+            {unreadCount > 0 ? (
+              <span
+                aria-hidden="true"
+                className="absolute -right-0.5 -top-0.5 h-[7px] w-[7px] rounded-full bg-ledger-crimson ring-2 ring-ledger-canvas"
+              />
+            ) : null}
           </span>
-        ) : null}
+        ) : (
+          <>
+            <Bell size={16} />
+            {unreadCount > 0 ? (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-crimson px-1 font-mono text-[10px] font-bold tabular-nums text-white shadow-sm">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            ) : null}
+          </>
+        )}
       </button>
 
       <BottomSheet

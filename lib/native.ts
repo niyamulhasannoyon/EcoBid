@@ -24,11 +24,12 @@ export function isNativePlatform(): boolean {
   return Capacitor.isNativePlatform();
 }
 
-export async function syncNativeTheme(theme: "light" | "dark"): Promise<void> {
+export async function syncNativeStatusBar(theme: "light" | "dark"): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
 
   const isDark = theme === "dark";
   try {
+    await StatusBar.setOverlaysWebView({ overlay: false });
     await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
     await StatusBar.setBackgroundColor({
       color: isDark ? "#0E1210" : "#F6F4EE",
@@ -36,7 +37,14 @@ export async function syncNativeTheme(theme: "light" | "dark"): Promise<void> {
   } catch {
     // Ignore on unsupported platforms
   }
+}
 
+export async function syncNativeTheme(theme: "light" | "dark"): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+
+  await syncNativeStatusBar(theme);
+
+  const isDark = theme === "dark";
   try {
     await Keyboard.setStyle({
       style: isDark ? KeyboardStyle.Dark : KeyboardStyle.Light,

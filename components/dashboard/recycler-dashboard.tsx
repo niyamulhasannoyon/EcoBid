@@ -21,7 +21,6 @@ import {
   type BidTargetPost,
 } from "@/components/community/BidBottomSheet";
 import { CommunityFeed } from "@/components/community/CommunityFeed";
-import { NotificationBell } from "@/components/community/NotificationBell";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { MobileAppShell } from "@/components/mobile/app-shell";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
@@ -386,7 +385,7 @@ export function RecyclerDashboard() {
     <MobileAppShell<RecyclerTab>
       title={
         activeTab === "community"
-          ? t.nav.community
+          ? "ReValue"
           : activeTab === "bids"
             ? t.recycler.myBidsTab
             : activeTab === "pickups"
@@ -394,10 +393,6 @@ export function RecyclerDashboard() {
               : t.nav.profile
       }
       subtitle={user?.recyclerProfile?.businessName ?? user?.area}
-      roleBadge={
-        isVerified ? t.recycler.verifiedBadge : t.recycler.pendingBadge
-      }
-      headerRight={<NotificationBell />}
       onRefresh={() => {
         void loadData(true);
         if (activeTab === "community") {
@@ -747,7 +742,12 @@ export function RecyclerDashboard() {
         </div>
       ) : null}
 
-      {activeTab === "profile" ? <ProfileTab /> : null}
+      {activeTab === "profile" ? (
+        <ProfileTab
+          onRefresh={() => void loadData(true)}
+          refreshing={refreshing}
+        />
+      ) : null}
 
       <BottomSheet
         open={Boolean(completePost)}
