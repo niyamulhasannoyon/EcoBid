@@ -5,8 +5,6 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { BrandMark } from "@/components/site/brand";
-import { LanguageToggle } from "@/components/ui/language-toggle";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { triggerHaptic } from "@/lib/native";
 
 export interface MobileTabItem<T extends string> {
@@ -47,32 +45,31 @@ export function MobileAppShell<T extends string>({
   return (
     <div className="min-h-[100dvh] bg-ledger-canvas md:flex md:items-center md:justify-center md:bg-ledger-recessed md:px-4 md:py-6">
       <div className="mx-auto flex min-h-[100dvh] w-full max-md:max-w-none max-md:rounded-none max-md:border-0 md:h-[min(860px,calc(100dvh-3rem))] md:min-h-0 md:max-w-[430px] md:overflow-y-auto md:overscroll-y-contain md:rounded-3xl md:border md:border-ledger-border md:shadow-elevated flex-col bg-ledger-canvas">
-        {/* Sticky App Header (solid on mobile to avoid WebView backdrop-blur scroll jank) */}
-        <header className="sticky top-0 z-30 border-b border-ledger-border/80 bg-ledger-canvas/95 pt-[env(safe-area-inset-top,0px)] md:bg-ledger-canvas/90 md:backdrop-blur-md">
-          <div className="flex h-[58px] items-center justify-between gap-2 px-4">
-            <div className="flex min-w-0 items-center gap-2.5">
+        {/* Sticky App Header (solid opaque background prevents scrolled content bleed-through) */}
+        <header className="sticky top-0 z-40 border-b border-ledger-border bg-ledger-canvas pt-[env(safe-area-inset-top,0px)]">
+          <div className="flex h-[56px] items-center justify-between gap-3 px-4">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <BrandMark size={30} />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="truncate text-[17px] font-extrabold leading-tight tracking-[-0.03em] text-ledger-ink">
+                  <span className="truncate text-[17px] font-extrabold leading-none tracking-[-0.03em] text-ledger-ink">
                     ReValue
                   </span>
                   {roleBadge ? (
-                    <span className="shrink-0 rounded-full border border-ledger-glassBorder bg-ledger-forest/10 px-2 py-0.5 text-[10px] font-bold text-ledger-accentInk">
+                    <span className="shrink-0 rounded-full border border-ledger-glassBorder bg-ledger-forest/10 px-2 py-0.5 text-[10px] font-bold leading-none text-ledger-accentInk">
                       {roleBadge}
                     </span>
                   ) : null}
                 </div>
                 {subtitle ? (
-                  <p className="truncate text-[11px] font-medium text-ledger-muted">
+                  <p className="mt-1 truncate text-[11px] font-medium leading-none text-ledger-muted">
                     {subtitle}
                   </p>
                 ) : null}
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              {headerRight}
+            <div className="flex shrink-0 items-center gap-2">
               {onRefresh ? (
                 <button
                   type="button"
@@ -92,8 +89,7 @@ export function MobileAppShell<T extends string>({
                   />
                 </button>
               ) : null}
-              <LanguageToggle />
-              <ThemeToggle className="!h-10 !w-10" />
+              {headerRight}
             </div>
           </div>
         </header>
@@ -106,7 +102,7 @@ export function MobileAppShell<T extends string>({
         {/* Native Bottom Tab Bar */}
         <nav
           aria-label="Primary navigation"
-          className="sticky bottom-0 z-30 w-full border-t border-ledger-border/80 bg-ledger-surface pb-[env(safe-area-inset-bottom,0px)] shadow-soft md:bg-ledger-surface/95 md:backdrop-blur-md"
+          className="sticky bottom-0 z-40 w-full border-t border-ledger-border bg-ledger-surface pb-[env(safe-area-inset-bottom,0px)] shadow-soft"
         >
           <div className="grid h-[66px] grid-flow-col auto-cols-fr px-1.5">
             {visibleTabs.map(({ id, label, icon: Icon, badge }) => {

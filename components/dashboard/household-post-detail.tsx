@@ -1,15 +1,18 @@
 "use client";
 
 import {
+  AlertTriangle,
   ArrowLeft,
   BadgeCheck,
   Check,
+  CheckCircle2,
   LoaderCircle,
   MapPin,
   Package,
   Phone,
   PlusCircle,
   Star,
+  TrendingUp,
   User as UserIcon,
   Users,
 } from "lucide-react";
@@ -42,6 +45,7 @@ import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
 import { useRealtimeEvents } from "@/lib/use-realtime";
 import type { WastePostItem } from "@/types/marketplace";
+import type { BidAdviceResponse, MarketVerdict } from "@/lib/validations/ai";
 
 type HouseholdNavTab = "community" | "post" | "orders" | "profile";
 
@@ -59,6 +63,9 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
   const [ratingOpen, setRatingOpen] = useState(false);
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [bidAdvice, setBidAdvice] = useState<BidAdviceResponse | null>(null);
+  const [bidAdviceBusy, setBidAdviceBusy] = useState(false);
+  const [bidAdviceError, setBidAdviceError] = useState("");
 
   const loadPost = useCallback(
     async (isRefresh = false) => {
@@ -175,6 +182,51 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
     } finally {
       setActionBusyId(null);
     }
+  };
+
+  const handleCompareOffers = async () => {
+    if (!post || bidAdviceBusy) return;
+    setBidAdviceBusy(true);
+    setBidAdviceError("");
+    void triggerHaptic("light");
+    try {
+      const { response, result } = await apiFetch<BidAdviceResponse>(
+        "/api/ai/bid-advice",
+        {
+          method: "POST",
+          body: JSON.stringify({ postId: post.id, lang }),
+        },
+      );
+      if (!response.ok || !result.success || !result.data) {
+        setBidAdviceError(
+          result.error?.message ??
+            (lang === "bn"
+              ? "এই মুহূর্তে অফার যাচাই করা যাচ্ছে না।"
+              : "Could not compare offers right now."),
+        );
+        return;
+      }
+      setBidAdvice(result.data);
+      void triggerHaptic("success");
+    } catch {
+      setBidAdviceError(
+        lang === "bn"
+          ? "সংযোগ ত্রুটি। নিচের অফারগুলো নিজে দেখে নিন।"
+          : "Connection error. Please review the offers below.",
+      );
+    } finally {
+      setBidAdviceBusy(false);
+    }
+  };
+
+  const getVerdictLabel = (verdict: MarketVerdict) => {
+    if (verdict === "STRONG_OFFER") {
+      return lang === "bn" ? "শক্তিশালী অফার" : "Strong offer";
+    }
+    if (verdict === "FAIR_OFFER") {
+      return lang === "bn" ? "ন্যায্য অফার" : "Fair offer";
+    }
+    return lang === "bn" ? "অপেক্ষা করুন" : "Wait for more";
   };
 
   const sortedBids = [...(post?.bids ?? [])].sort((a, b) => {
@@ -356,9 +408,78 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
             ) : null}
 
             <section className="space-y-2.5">
-              <h2 className="text-sm font-semibold text-ledger-ink">
-                {t.household.bidsSectionTitle} ({sortedBids.length})
-              </h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-ledger-ink">
+                  {t.household.bidsSectionTitle} ({sortedBids.length})
+                </h2>
+
+                {post.status === "OPEN" &&
+                sortedBids.some((b) => b.status === "PENDING") ? (
+                  <button
+                    type="button"
+                    disabled={bidAdviceBusy}
+                    onClick={() => void handleCompareOffers()}
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-2.5 text-xs font-semibold text-ledger-ink transition hover:border-ledger-forest/60 hover:bg-ledger-recessed active:scale-95 disabled:opacity-60"
+                  >
+                    {bidAdviceBusy ? (
+                      <LoaderCircle
+                        size={13}
+                        className="animate-spin text-ledger-forest"
+                      />
+                    ) : (
+                      <TrendingUp size={13} className="text-ledger-forest" />
+                    )}
+                    <span>
+                      {lang === "bn"
+                        ? "সেরা অফার যাচাই করুন"
+                        : "Compare offers"}
+                    </span>
+                  </button>
+                ) : null}
+              </div>
+
+              {bidAdviceError ? (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-ledger-crimson/35 bg-ledger-surface px-3 py-2 text-xs font-medium text-ledger-crimson"
+                >
+                  {bidAdviceError}
+                </p>
+              ) : null}
+
+              {post.status === "OPEN" && bidAdvice ? (
+                <div className="space-y-2 rounded-2xl border border-ledger-border bg-ledger-surface p-3.5 shadow-ledger">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                        bidAdvice.marketVerdict === "STRONG_OFFER"
+                          ? "border-ledger-forest/40 bg-ledger-forest/10 text-ledger-accentInk"
+                          : bidAdvice.marketVerdict === "FAIR_OFFER"
+                            ? "border-ledger-border bg-ledger-recessed text-ledger-ink"
+                            : "border-ledger-ochre/40 bg-ledger-ochre/10 text-ledger-ink"
+                      }`}
+                    >
+                      <CheckCircle2 size={11} />
+                      {getVerdictLabel(bidAdvice.marketVerdict)}
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-ledger-ink">
+                    {bidAdvice.headline}
+                  </p>
+                  <p className="text-xs leading-relaxed text-ledger-secondary">
+                    {bidAdvice.summary}
+                  </p>
+                  {bidAdvice.cautionNote ? (
+                    <p className="flex items-start gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-2.5 py-2 text-[11px] font-medium text-ledger-ink">
+                      <AlertTriangle
+                        size={13}
+                        className="mt-0.5 shrink-0 text-amber-600"
+                      />
+                      <span>{bidAdvice.cautionNote}</span>
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
 
               {sortedBids.length === 0 ? (
                 <EmptyState
@@ -367,14 +488,22 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                 />
               ) : (
                 <div className="space-y-3">
-                  {sortedBids.map((bid) => (
+                  {sortedBids.map((bid) => {
+                    const isRecommended =
+                      post.status === "OPEN" &&
+                      bidAdvice?.recommendedBidId === bid.id;
+                    return (
                     <div
                       key={bid.id}
-                      className="rounded-2xl border border-ledger-border bg-ledger-surface p-4 shadow-ledger"
+                      className={`rounded-2xl border bg-ledger-surface p-4 shadow-ledger ${
+                        isRecommended
+                          ? "border-ledger-forest/60"
+                          : "border-ledger-border"
+                      }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <p className="text-sm font-bold text-ledger-ink">
                               {bid.recycler?.businessName ??
                                 bid.recycler?.fullName}
@@ -384,6 +513,12 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                                 size={14}
                                 className="text-ledger-accentInk"
                               />
+                            ) : null}
+                            {isRecommended ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-ledger-forest/40 bg-ledger-forest/10 px-2 py-0.5 text-[10px] font-semibold text-ledger-accentInk">
+                                <CheckCircle2 size={10} />
+                                {lang === "bn" ? "প্রস্তাবিত" : "Recommended"}
+                              </span>
                             ) : null}
                           </div>
                           <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ledger-secondary">
@@ -441,7 +576,8 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                         ) : null}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>

@@ -6,12 +6,15 @@ import {
   ImagePlus,
   LoaderCircle,
   LocateFixed,
+  Mic,
   Minus,
   Plus,
+  ScanLine,
+  Square,
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { Button } from "@/components/ui/button";
@@ -74,6 +77,25 @@ export function CreateWastePostForm({
   const [createBusy, setCreateBusy] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [createError, setCreateError] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiNotice, setAiNotice] = useState<{
+    kind: "success" | "warning" | "error";
+    text: string;
+    rangeText?: string;
+  } | null>(null);
+  const [voiceState, setVoiceState] = useState<"idle" | "recording" | "processing">("idle");
+  const [voiceSeconds, setVoiceSeconds] = useState(0);
+  const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
+  const [voiceNotice, setVoiceNotice] = useState<{
+    kind: "info" | "warning" | "error";
+    text: string;
+    rangeText?: string;
+  } | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<BlobPart[]>([]);
+  const voiceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const voiceAutoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (initialRates && initialRates.length > 0) {
@@ -98,6 +120,259 @@ export function CreateWastePostForm({
       setArea(user.area);
     }
   }, [user?.area, area]);
+
+  const cleanupVoiceResources = useCallback(() => {
+    if (voiceTimerRef.current) {
+      clearInterval(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    if (voiceAutoStopRef.current) {
+      clearTimeout(voiceAutoStopRef.current);
+      voiceAutoStopRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      for (const track of mediaStreamRef.current.getTracks()) {
+        track.stop();
+      }
+      mediaStreamRef.current = null;
+    }
+    mediaRecorderRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (
+        mediaRecorderRef.current &&
+        mediaRecorderRef.current.state !== "inactive"
+      ) {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore cleanup stop errors
+        }
+      }
+      cleanupVoiceResources();
+    };
+  }, [cleanupVoiceResources]);
+
+  const submitVoiceAudio = useCallback(
+    async (blob: Blob, mimeType: string) => {
+      if (blob.size <= 0) {
+        setVoiceState("idle");
+        setVoiceNotice({
+          kind: "warning",
+          text:
+            lang === "bn"
+              ? "কোনো শব্দ শোনা যায়নি। আবার চেষ্টা করুন।"
+              : "No audio captured. Please try again.",
+        });
+        return;
+      }
+
+      setVoiceState("processing");
+      setVoiceNotice(null);
+
+      try {
+        const ext = mimeType.includes("mp4")
+          ? "mp4"
+          : mimeType.includes("ogg")
+            ? "ogg"
+            : "webm";
+        const file = new File([blob], `voice-note.${ext}`, {
+          type: mimeType || "audio/webm",
+        });
+        const formData = new FormData();
+        formData.append("audio", file);
+        formData.append("lang", lang);
+
+        const { response, result } = await apiFetch<{
+          transcript: string;
+          isRelevant: boolean;
+          rejectionReason: string | null;
+          category: WasteCategory;
+          title: string;
+          description: string;
+          estimatedWeightKg: number | null;
+          pickupWindow: string | null;
+          areaHint: string | null;
+          estimatedPayoutRange: { minBdt: number; maxBdt: number } | null;
+        }>("/api/ai/voice-to-post", {
+          method: "POST",
+          body: formData,
+        });
+
+        if (!response.ok || !result.success || !result.data) {
+          setVoiceNotice({
+            kind: "error",
+            text:
+              result.error?.message ??
+              (lang === "bn"
+                ? "ভয়েস থেকে তথ্য পড়া যায়নি। অনুগ্রহ করে নিজে লিখুন।"
+                : "Could not process voice note. Please fill in the form manually."),
+          });
+          return;
+        }
+
+        const data = result.data;
+        if (data.transcript) {
+          setVoiceTranscript(data.transcript);
+        }
+
+        if (!data.isRelevant) {
+          setVoiceNotice({
+            kind: "warning",
+            text:
+              data.rejectionReason ??
+              (lang === "bn"
+                ? "ভয়েস নোটে পুনর্ব্যবহারযোগ্য জিনিসের তথ্য পাওয়া যায়নি।"
+                : "No recyclable items were detected in the voice note."),
+          });
+          return;
+        }
+
+        setCategory(data.category);
+        if (data.title) setTitle(data.title);
+        if (data.description) setDescription(data.description);
+        if (data.estimatedWeightKg !== null) {
+          setEstimatedWeightKg(String(data.estimatedWeightKg));
+        }
+        if (data.pickupWindow !== null) {
+          setPickupWindow(data.pickupWindow);
+        }
+        if (data.areaHint !== null && data.areaHint.trim().length >= 3) {
+          setArea(data.areaHint.trim());
+        }
+
+        void triggerHaptic("success");
+        setVoiceNotice({
+          kind: "info",
+          text:
+            lang === "bn"
+              ? "ভয়েস থেকে তথ্য বসানো হয়েছে · প্রয়োজন হলে পরিবর্তন করুন"
+              : "Filled from voice · Review and edit any field below",
+          rangeText: data.estimatedPayoutRange
+            ? `৳${data.estimatedPayoutRange.minBdt.toLocaleString()}–${data.estimatedPayoutRange.maxBdt.toLocaleString()}`
+            : undefined,
+        });
+      } catch {
+        setVoiceNotice({
+          kind: "error",
+          text:
+            lang === "bn"
+              ? "সংযোগ ত্রুটি। অনুগ্রহ করে নিজে তথ্য লিখুন।"
+              : "Connection error. Please fill in the details manually.",
+        });
+      } finally {
+        setVoiceState("idle");
+      }
+    },
+    [lang],
+  );
+
+  const stopVoiceRecording = useCallback(() => {
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state === "recording") {
+      try {
+        recorder.stop();
+      } catch {
+        cleanupVoiceResources();
+        setVoiceState("idle");
+      }
+    } else {
+      cleanupVoiceResources();
+      setVoiceState("idle");
+    }
+  }, [cleanupVoiceResources]);
+
+  const startVoiceRecording = async () => {
+    if (voiceState !== "idle") return;
+    setVoiceNotice(null);
+
+    if (
+      typeof window === "undefined" ||
+      typeof MediaRecorder === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
+      setVoiceNotice({
+        kind: "warning",
+        text:
+          lang === "bn"
+            ? "এই ডিভাইসে ভয়েস রেকর্ডিং সমর্থিত নয়। অনুগ্রহ করে নিজে তথ্য লিখুন।"
+            : "Voice recording is not supported on this device. Please fill in the form manually.",
+      });
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+
+      const preferredMime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/webm")
+          ? "audio/webm"
+          : MediaRecorder.isTypeSupported("audio/mp4")
+            ? "audio/mp4"
+            : "";
+
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
+
+      mediaRecorderRef.current = recorder;
+      audioChunksRef.current = [];
+      const activeMime = recorder.mimeType || preferredMime || "audio/webm";
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const chunks = audioChunksRef.current;
+        audioChunksRef.current = [];
+        cleanupVoiceResources();
+        const blob = new Blob(chunks, { type: activeMime });
+        void submitVoiceAudio(blob, activeMime);
+      };
+
+      recorder.onerror = () => {
+        cleanupVoiceResources();
+        setVoiceState("idle");
+        setVoiceNotice({
+          kind: "error",
+          text:
+            lang === "bn"
+              ? "রেকর্ডিং শুরু করা যায়নি। অনুগ্রহ করে নিজে তথ্য লিখুন।"
+              : "Recording failed. Please fill in the form manually.",
+        });
+      };
+
+      setVoiceSeconds(0);
+      setVoiceState("recording");
+      void triggerHaptic("light");
+      recorder.start();
+
+      voiceTimerRef.current = setInterval(() => {
+        setVoiceSeconds((prev) => Math.min(30, prev + 1));
+      }, 1000);
+
+      voiceAutoStopRef.current = setTimeout(() => {
+        stopVoiceRecording();
+      }, 30_000);
+    } catch {
+      cleanupVoiceResources();
+      setVoiceState("idle");
+      setVoiceNotice({
+        kind: "warning",
+        text:
+          lang === "bn"
+            ? "মাইক্রোফোনের অনুমতি পাওয়া যায়নি। সেটিংস থেকে অনুমতি দিন বা নিজে লিখুন।"
+            : "Microphone permission denied or unavailable. Please allow access or fill in manually.",
+      });
+    }
+  };
 
   const adjustWeight = (delta: number) => {
     const current = Number(estimatedWeightKg);
@@ -234,6 +509,83 @@ export function CreateWastePostForm({
     .map((s) => s.uploadedUrl)
     .filter((u): u is string => Boolean(u));
 
+  const handleAnalyzePhoto = async () => {
+    const primaryUrl = uploadedUrls[0];
+    if (!primaryUrl || aiBusy || anyUploading) return;
+
+    setAiBusy(true);
+    setAiNotice(null);
+    try {
+      const { response, result } = await apiFetch<{
+        isRecyclable: boolean;
+        rejectionReason: string | null;
+        category: WasteCategory;
+        title: string;
+        description: string;
+        estimatedWeightKg: number;
+        condition: "CLEAN_SORTED" | "MIXED" | "NEEDS_SORTING";
+        confidence: "HIGH" | "MEDIUM" | "LOW";
+        estimatedPayoutRange: { minBdt: number; maxBdt: number };
+      }>("/api/ai/analyze-waste", {
+        method: "POST",
+        body: JSON.stringify({
+          imageUrl: primaryUrl,
+          lang,
+        }),
+      });
+
+      if (!response.ok || !result.success || !result.data) {
+        setAiNotice({
+          kind: "error",
+          text:
+            result.error?.message ??
+            (lang === "bn"
+              ? "ছবি থেকে তথ্য পড়া যায়নি। অনুগ্রহ করে নিজে তথ্য লিখুন।"
+              : "Could not read photo right now. Please fill in the details manually."),
+        });
+        return;
+      }
+
+      const data = result.data;
+      if (!data.isRecyclable) {
+        setAiNotice({
+          kind: "warning",
+          text:
+            data.rejectionReason ??
+            (lang === "bn"
+              ? "এই ছবিতে পুনর্ব্যবহারযোগ্য বর্জ্য শনাক্ত করা যায়নি।"
+              : "No recyclable scrap was detected in this photo."),
+        });
+        return;
+      }
+
+      setCategory(data.category);
+      setTitle(data.title);
+      setDescription(data.description);
+      setEstimatedWeightKg(String(data.estimatedWeightKg));
+      void triggerHaptic("success");
+
+      setAiNotice({
+        kind: "success",
+        text:
+          lang === "bn"
+            ? "ছবি থেকে তথ্য বসানো হয়েছে · পোস্ট করার আগে ওজন দেখে নিন"
+            : "Auto-filled from photo · Check weight before posting",
+        rangeText: `৳${data.estimatedPayoutRange.minBdt.toLocaleString()}–${data.estimatedPayoutRange.maxBdt.toLocaleString()}`,
+      });
+    } catch {
+      setAiNotice({
+        kind: "error",
+        text:
+          lang === "bn"
+            ? "সংযোগ ত্রুটি। অনুগ্রহ করে নিজে তথ্য লিখুন।"
+            : "Connection error. Please fill in the details manually.",
+      });
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (anyUploading) {
@@ -296,8 +648,103 @@ export function CreateWastePostForm({
   const estMaxTotal = Math.round(validWeight * maxRate);
   const nativeMode = isNativePlatform();
 
+  const formattedVoiceTimer = `00:${String(voiceSeconds).padStart(2, "0")} / 00:30`;
+
   return (
     <form onSubmit={handleCreatePost} className="space-y-3">
+      {/* Voice-to-Post Bar */}
+      <section className="space-y-2 rounded-2xl border border-ledger-border bg-ledger-surface p-3 shadow-ledger">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-ledger-ink">
+              {lang === "bn" ? "ভয়েস দিয়ে ফর্ম পূরণ" : "Voice-to-Post"}
+            </p>
+            <p className="truncate text-[11px] text-ledger-muted">
+              {lang === "bn"
+                ? "বাংলা বা ইংরেজিতে বলুন—অটো-ফিল হবে"
+                : "Speak in Bangla or English to auto-fill"}
+            </p>
+          </div>
+
+          {voiceState === "recording" ? (
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="font-mono text-xs font-semibold tabular-nums text-ledger-ink">
+                {formattedVoiceTimer}
+              </span>
+              <button
+                type="button"
+                onClick={stopVoiceRecording}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-ledger-ink bg-ledger-ink px-3 text-xs font-semibold text-ledger-canvas transition active:scale-95"
+              >
+                <Square size={12} className="fill-current" />
+                <span>{lang === "bn" ? "থামুন ও পূরণ করুন" : "Stop & Fill"}</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={voiceState === "processing"}
+              onClick={() => void startVoiceRecording()}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink transition hover:border-ledger-forest/60 hover:bg-ledger-canvas active:scale-95 disabled:opacity-60"
+            >
+              {voiceState === "processing" ? (
+                <LoaderCircle size={14} className="animate-spin text-ledger-forest" />
+              ) : (
+                <Mic size={14} className="text-ledger-forest" />
+              )}
+              <span>
+                {voiceState === "processing"
+                  ? lang === "bn"
+                    ? "প্রসেস হচ্ছে..."
+                    : "Filling..."
+                  : lang === "bn"
+                    ? "মুখে বলুন"
+                    : "Speak in Bangla / EN"}
+              </span>
+            </button>
+          )}
+        </div>
+
+        {voiceTranscript ? (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-ledger-border/80 bg-ledger-recessed/70 px-2.5 py-1.5 text-[11px] text-ledger-secondary">
+            <p className="truncate">
+              <span className="font-semibold text-ledger-ink">
+                {lang === "bn" ? "শোনা হয়েছে: " : "Heard: "}
+              </span>
+              {voiceTranscript}
+            </p>
+            <button
+              type="button"
+              aria-label={lang === "bn" ? "ট্রান্সক্রিপ্ট সরান" : "Dismiss transcript"}
+              onClick={() => setVoiceTranscript(null)}
+              className="shrink-0 rounded p-0.5 text-ledger-muted hover:text-ledger-ink"
+            >
+              <X size={12} />
+            </button>
+          </div>
+        ) : null}
+
+        {voiceNotice ? (
+          <div
+            role="status"
+            className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] ${
+              voiceNotice.kind === "info"
+                ? "border-ledger-border bg-ledger-recessed/50 text-ledger-secondary"
+                : voiceNotice.kind === "warning"
+                  ? "border-ledger-ochre/40 bg-ledger-ochre/10 text-ledger-ink"
+                  : "border-ledger-crimson/35 bg-ledger-crimson/10 text-ledger-crimson"
+            }`}
+          >
+            <span>{voiceNotice.text}</span>
+            {voiceNotice.rangeText ? (
+              <span className="shrink-0 font-mono font-semibold tabular-nums text-ledger-accentInk">
+                {voiceNotice.rangeText}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+
       {/* Category Selector Card */}
       <section className="rounded-2xl border border-ledger-border bg-ledger-surface p-3 shadow-ledger">
         <div className="mb-2 flex items-center justify-between gap-2">
@@ -601,6 +1048,59 @@ export function CreateWastePostForm({
                 </button>
               </div>
             ))}
+          </div>
+        ) : null}
+
+        {uploadedUrls.length > 0 ? (
+          <div className="mb-2 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-ledger-border bg-ledger-recessed/70 px-2.5 py-1.5">
+              <span className="text-[11px] font-medium text-ledger-secondary">
+                {lang === "bn"
+                  ? "ছবি দেখে বিভাগ ও বিবরণ বসান"
+                  : "Fill category & details from photo"}
+              </span>
+              <button
+                type="button"
+                disabled={aiBusy || anyUploading}
+                onClick={() => void handleAnalyzePhoto()}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-ledger-border bg-ledger-surface px-2.5 text-xs font-semibold text-ledger-ink transition hover:border-ledger-forest/60 active:scale-95 disabled:opacity-50"
+              >
+                {aiBusy ? (
+                  <LoaderCircle size={13} className="animate-spin text-ledger-forest" />
+                ) : (
+                  <ScanLine size={13} className="text-ledger-forest" />
+                )}
+                <span>
+                  {aiBusy
+                    ? lang === "bn"
+                      ? "ছবি পড়া হচ্ছে..."
+                      : "Reading photo..."
+                    : lang === "bn"
+                      ? "ছবি থেকে তথ্য বসান"
+                      : "Auto-fill from photo"}
+                </span>
+              </button>
+            </div>
+
+            {aiNotice ? (
+              <div
+                role="status"
+                className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] ${
+                  aiNotice.kind === "success"
+                    ? "border-ledger-border bg-ledger-recessed/50 text-ledger-secondary"
+                    : aiNotice.kind === "warning"
+                      ? "border-ledger-ochre/40 bg-ledger-ochre/10 text-ledger-ink"
+                      : "border-ledger-crimson/35 bg-ledger-crimson/10 text-ledger-crimson"
+                }`}
+              >
+                <span>{aiNotice.text}</span>
+                {aiNotice.rangeText ? (
+                  <span className="shrink-0 font-mono font-semibold tabular-nums text-ledger-accentInk">
+                    {aiNotice.rangeText}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
