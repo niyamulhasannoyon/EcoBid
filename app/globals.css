@@ -224,6 +224,17 @@ dialog.eco-lightbox[open]::backdrop {
   }
 }
 
+@keyframes eco-line-expand {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
 @keyframes eco-float {
   0%,
   100% {
@@ -309,6 +320,11 @@ dialog.eco-lightbox[open]::backdrop {
 
 .eco-fade-up {
   animation: eco-fade-up 480ms var(--ease-eco) both;
+}
+
+.eco-line-expand {
+  transform-origin: center;
+  animation: eco-line-expand 520ms var(--ease-eco) both;
 }
 
 .eco-pop {

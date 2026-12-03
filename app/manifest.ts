@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "EcoBid — Local Recyclables Marketplace",
-    short_name: "EcoBid",
+    name: "ReValue — Local Recyclables Marketplace",
+    short_name: "ReValue",
     description:
       "Hyperlocal BDT/kg recyclable waste marketplace for households and verified recyclers in Bangladesh.",
     start_url: "/",

@@ -40,6 +40,7 @@ const INITIAL_STATS: AdminStats = {
   activePickups: 0,
   cancelledPosts: 0,
   completedPickups: 0,
+  hiddenPosts: 0,
   totalVolumeKg: 0,
   totalGmvBdt: 0,
   totalUsers: 0,
@@ -47,9 +48,16 @@ const INITIAL_STATS: AdminStats = {
   recyclerCount: 0,
   verifiedRecyclers: 0,
   pendingRecyclers: 0,
+  suspendedUsers: 0,
+  mutedUsers: 0,
   openDisputes: 0,
   pendingResets: 0,
   openReports: 0,
+  totalComments: 0,
+  hiddenComments: 0,
+  totalPostLikes: 0,
+  totalCommentLikes: 0,
+  totalBids: 0,
 };
 
 export function AdminDashboard() {

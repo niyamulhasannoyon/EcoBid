@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  ArrowRight,
-  Home,
-  KeyRound,
-  Recycle,
-  Scale,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, Home, Recycle } from "lucide-react";
 import Link from "next/link";
 import { Brand } from "@/components/site/brand";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -21,30 +13,6 @@ interface RateRow {
   maxPriceBdt: number;
 }
 
-const HIGHLIGHTS = [
-  {
-    id: "bids",
-    title: "Live ৳/kg Bids",
-    description: "Compare competing per-kg offers from nearby buyers.",
-    icon: Scale,
-    delay: "240ms",
-  },
-  {
-    id: "verified",
-    title: "NID-Verified Buyers",
-    description: "Every collector is identity-checked before bidding.",
-    icon: ShieldCheck,
-    delay: "310ms",
-  },
-  {
-    id: "otp",
-    title: "4-Digit OTP Handover",
-    description: "Scale-checked pickup settled in Cash, bKash, or Nagad.",
-    icon: KeyRound,
-    delay: "380ms",
-  },
-] as const;
-
 export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
   void _rates;
 
@@ -53,7 +21,7 @@ export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
       {/* Subtle Ambient Top Glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full opacity-35 blur-3xl"
+        className="eco-blob-drift pointer-events-none absolute -top-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full opacity-35 blur-3xl"
         style={{
           background:
             "radial-gradient(circle, rgba(16,185,129,0.28) 0%, transparent 70%)",
@@ -75,66 +43,42 @@ export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
         </div>
       </header>
 
-      {/* Clean, Animated Editorial Hero Content */}
-      <main className="relative z-10 flex flex-1 flex-col justify-center px-5 py-6">
-        <div className="mx-auto w-full max-w-md">
-          <div
-            style={{ animationDelay: "0ms" }}
-            className="eco-fade-up inline-flex items-center gap-1.5 rounded-full border border-ledger-glassBorder bg-ledger-surface px-3 py-1.5 text-[11px] font-semibold text-ledger-accentInk shadow-ledger"
-          >
-            <Sparkles size={12} aria-hidden="true" />
-            <span>Verified Local Scrap Exchange</span>
-          </div>
-
-          <h1
-            style={{ animationDelay: "80ms" }}
-            className="eco-fade-up mt-4 text-[32px] font-extrabold leading-[1.08] tracking-[-0.03em] text-ledger-ink"
-          >
-            Turn household scrap into{" "}
-            <span className="eco-hero-gradient-text">
-              transparent ৳/kg bids.
+      {/* Centered Animated Hero Statement */}
+      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+        <div
+          aria-hidden="true"
+          className="eco-float pointer-events-none absolute h-48 w-48 rounded-full opacity-25 blur-3xl"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(16,185,129,0.32) 0%, transparent 70%)",
+          }}
+        />
+        <div className="relative mx-auto flex w-full max-w-[340px] flex-col items-center">
+          <h1 className="text-[34px] font-extrabold leading-[1.12] tracking-[-0.035em] text-balance sm:text-[38px]">
+            <span
+              style={{ animationDelay: "60ms" }}
+              className="eco-fade-up block text-ledger-ink"
+            >
+              Fair value for
+            </span>
+            <span
+              style={{ animationDelay: "180ms" }}
+              className="eco-fade-up eco-hero-gradient-text mt-1 block"
+            >
+              every recyclable.
             </span>
           </h1>
-
-          <p
-            style={{ animationDelay: "160ms" }}
-            className="eco-fade-up mt-3.5 text-sm leading-relaxed text-ledger-secondary"
-          >
-            Post sorted plastic, paper, metal, glass, or e-waste in seconds and
-            choose the best local offer with secure pickup.
-          </p>
-
-          {/* Animated Key Highlights */}
-          <ul className="mt-6 space-y-2.5">
-            {HIGHLIGHTS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <li
-                  key={item.id}
-                  style={{ animationDelay: item.delay }}
-                  className="eco-fade-up flex items-start gap-3 rounded-2xl border border-ledger-border/80 bg-ledger-surface/90 p-3.5 shadow-ledger transition-transform duration-200 active:scale-[0.99]"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ledger-forest/10 text-ledger-accentInk">
-                    <Icon size={17} aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-bold tracking-tight text-ledger-ink">
-                      {item.title}
-                    </p>
-                    <p className="mt-0.5 text-xs leading-snug text-ledger-muted">
-                      {item.description}
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <span
+            aria-hidden="true"
+            style={{ animationDelay: "300ms" }}
+            className="eco-line-expand mt-5 h-1 w-14 rounded-full bg-gradient-to-r from-emerald-700 via-emerald-500 to-emerald-400"
+          />
         </div>
       </main>
 
       {/* Pinned Thumb-Zone Action Dock */}
       <footer
-        style={{ animationDelay: "420ms" }}
+        style={{ animationDelay: "320ms" }}
         className="eco-fade-up relative z-10 border-t border-ledger-border bg-ledger-surface/95 px-4 pt-3.5 pb-[max(1.1rem,env(safe-area-inset-bottom,0px))] backdrop-blur-md"
       >
         <div className="mx-auto max-w-md space-y-2.5">

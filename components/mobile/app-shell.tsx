@@ -52,7 +52,7 @@ export function MobileAppShell<T extends string>({
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="truncate text-[17px] font-extrabold leading-tight tracking-[-0.03em] text-ledger-ink">
-                    EcoBid
+                    ReValue
                   </span>
                   {roleBadge ? (
                     <span className="shrink-0 rounded-full border border-ledger-glassBorder bg-ledger-forest/10 px-2 py-0.5 text-[10px] font-bold text-ledger-accentInk">

@@ -13,7 +13,7 @@ export function BrandMark({ size = 34 }: { size?: number }) {
     >
       <defs>
         <linearGradient
-          id="ecobid-mark-grad"
+          id="revalue-mark-grad"
           x1="2"
           y1="2"
           x2="34"
@@ -30,7 +30,7 @@ export function BrandMark({ size = 34 }: { size?: number }) {
         width="32"
         height="32"
         rx="10"
-        fill="url(#ecobid-mark-grad)"
+        fill="url(#revalue-mark-grad)"
       />
       <rect
         x="2.6"
@@ -41,19 +41,37 @@ export function BrandMark({ size = 34 }: { size?: number }) {
         stroke="rgba(255,255,255,0.22)"
         strokeWidth="1.2"
       />
+      {/* Circular ReValue renewal loop */}
       <path
-        d="M11 14H23L19.4 10.4"
+        d="M25.5 14.5A8.5 8.5 0 0 0 10.6 12.6"
         stroke="var(--accent-primary-fg)"
-        strokeWidth="2.2"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
+      <path
+        d="M23 14.8H26.2V11.6"
+        stroke="var(--accent-primary-fg)"
+        strokeWidth="2.1"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
-        d="M25 22H13L16.6 25.6"
+        d="M10.5 21.5A8.5 8.5 0 0 0 25.4 23.4"
         stroke="var(--accent-primary-fg)"
-        strokeWidth="2.2"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
+      <path
+        d="M13 21.2H9.8V24.4"
+        stroke="var(--accent-primary-fg)"
+        strokeWidth="2.1"
         strokeLinecap="round"
         strokeLinejoin="round"
+      />
+      {/* Inner value diamond */}
+      <path
+        d="M18 14.2L21.4 18L18 21.8L14.6 18L18 14.2Z"
+        fill="var(--accent-primary-fg)"
       />
     </svg>
   );
@@ -74,7 +92,7 @@ export function Brand({
     <Link
       href={href}
       className="inline-flex min-h-[44px] items-center gap-2.5 rounded-xl transition-transform duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
-      aria-label="EcoBid"
+      aria-label="ReValue"
     >
       <BrandMark size={compact ? 30 : 34} />
       <span className="flex flex-col">
@@ -83,7 +101,7 @@ export function Brand({
             inverted ? "text-white" : "text-ledger-ink"
           }`}
         >
-          EcoBid
+          ReValue
         </span>
         {subtitle ? (
           <span

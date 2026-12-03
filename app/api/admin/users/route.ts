@@ -11,6 +11,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const roleParam = searchParams.get("role")?.trim().toUpperCase();
+    const statusParam = searchParams.get("status")?.trim().toUpperCase();
     const query = searchParams.get("q")?.trim() ?? "";
     const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
     const limit = Math.min(50, Math.max(1, Number(searchParams.get("limit") ?? "20") || 20));
@@ -23,6 +24,14 @@ export async function GET(request: NextRequest) {
       roleParam === "ADMIN"
     ) {
       where.role = roleParam as UserRole;
+    }
+
+    if (statusParam === "SUSPENDED") {
+      where.isSuspended = true;
+    } else if (statusParam === "MUTED") {
+      where.commentBannedUntil = { gt: new Date() };
+    } else if (statusParam === "ACTIVE") {
+      where.isSuspended = false;
     }
 
     if (query) {
@@ -71,6 +80,8 @@ export async function GET(request: NextRequest) {
               wastePosts: true,
               bids: true,
               disputes: true,
+              postComments: true,
+              postLikes: true,
             },
           },
         },

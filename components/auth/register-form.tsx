@@ -376,8 +376,8 @@ export function RegisterForm({
         </h1>
         <p className="mt-2 max-w-xs text-sm text-ledger-secondary">
           {role === "RECYCLER"
-            ? "Your profile is ready. EcoBid is reviewing your NID details while taking you to your dashboard."
-            : "Welcome to EcoBid. Taking you to your household dashboard now."}
+            ? "Your profile is ready. ReValue is reviewing your NID details while taking you to your dashboard."
+            : "Welcome to ReValue. Taking you to your household dashboard now."}
         </p>
       </section>
     );

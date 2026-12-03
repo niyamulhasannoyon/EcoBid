@@ -28,6 +28,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const statusParam = searchParams.get("status")?.trim().toUpperCase();
     const categoryParam = searchParams.get("category")?.trim().toUpperCase();
+    const visibilityParam = searchParams.get("visibility")?.trim().toUpperCase();
     const query = searchParams.get("q")?.trim() ?? "";
     const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
     const limit = Math.min(50, Math.max(1, Number(searchParams.get("limit") ?? "20") || 20));

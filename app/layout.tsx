@@ -31,8 +31,8 @@ const hindSiliguri = Hind_Siliguri({
 });
 
 export const metadata: Metadata = {
-  applicationName: "EcoBid",
-  title: "EcoBid — Local Recyclables Marketplace",
+  applicationName: "ReValue",
+  title: "ReValue — Local Recyclables Marketplace",
   description:
     "Hyperlocal BDT/kg recyclable waste marketplace for households and verified recyclers in Bangladesh.",
 };

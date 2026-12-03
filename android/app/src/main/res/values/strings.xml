@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">EcoBid</string>
-    <string name="title_activity_main">EcoBid</string>
+    <string name="app_name">ReValue</string>
+    <string name="title_activity_main">ReValue</string>
     <string name="package_name">bd.ecobid.app</string>
     <string name="custom_url_scheme">bd.ecobid.app</string>
     <string name="google_android_client_id">613533933761-uure2nc5n55ev1vukqpsrgt1gb45ne2f.apps.googleusercontent.com</string>

@@ -28,6 +28,14 @@ export async function GET(request: NextRequest) {
       postsByCategory,
       completedTransactionsByPost,
       openReportsCount,
+      hiddenPostsCount,
+      suspendedUsersCount,
+      mutedUsersCount,
+      totalCommentsCount,
+      hiddenCommentsCount,
+      totalPostLikesCount,
+      totalCommentLikesCount,
+      totalBidsCount,
     ] = await Promise.all([
       prisma.recyclerProfile.findMany({
         include: {
@@ -124,6 +132,22 @@ export async function GET(request: NextRequest) {
       prisma.contentReport.count({
         where: { status: "OPEN" },
       }),
+      prisma.wastePost.count({
+        where: { isHidden: true },
+      }),
+      prisma.user.count({
+        where: { isSuspended: true },
+      }),
+      prisma.user.count({
+        where: { commentBannedUntil: { gt: new Date() } },
+      }),
+      prisma.postComment.count(),
+      prisma.postComment.count({
+        where: { status: { not: "VISIBLE" } },
+      }),
+      prisma.postLike.count(),
+      prisma.commentLike.count(),
+      prisma.bid.count(),
     ]);
 
     rates.sort(
@@ -219,6 +243,7 @@ export async function GET(request: NextRequest) {
           (statusCounts.PICKUP_IN_PROGRESS ?? 0),
         cancelledPosts: statusCounts.CANCELLED ?? 0,
         completedPickups: transactionAggregate._count._all,
+        hiddenPosts: hiddenPostsCount,
         totalVolumeKg: Math.round((transactionAggregate._sum.actualWeightKg ?? 0) * 10) / 10,
         totalGmvBdt: Math.round(transactionAggregate._sum.totalAmountBdt ?? 0),
         totalUsers,
@@ -230,10 +255,17 @@ export async function GET(request: NextRequest) {
         pendingRecyclers: recyclers.filter(
           (r) => r.verificationStatus === "PENDING",
         ).length,
+        suspendedUsers: suspendedUsersCount,
+        mutedUsers: mutedUsersCount,
         openDisputes: disputes.filter((d) => d.status === "OPEN").length,
         pendingResets: passwordResets.filter((r) => r.status === "PENDING")
           .length,
         openReports: openReportsCount,
+        totalComments: totalCommentsCount,
+        hiddenComments: hiddenCommentsCount,
+        totalPostLikes: totalPostLikesCount,
+        totalCommentLikes: totalCommentLikesCount,
+        totalBids: totalBidsCount,
       },
       categoryBreakdown: Array.from(categoryStatsMap.values()),
       recentTransactions: recentTransactions.map((tx) => ({

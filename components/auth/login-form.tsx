@@ -36,7 +36,7 @@ import type { AuthResponse } from "@/types/auth";
 
 const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
   admin_unauthorized:
-    "This Google account is not authorized for EcoBid Admin access.",
+    "This Google account is not authorized for ReValue Admin access.",
   google_access_denied: "Google sign-in was cancelled.",
   google_invalid_state:
     "Google sign-in session expired. Please try again.",
@@ -51,7 +51,7 @@ const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
   google_profile_failed:
     "Unable to read your Google profile. Please try again.",
   account_suspended:
-    "This EcoBid account has been suspended. Please contact support.",
+    "This ReValue account has been suspended. Please contact support.",
 };
 
 function detectIdentifierMode(value: string): "phone" | "email" | "unknown" {
@@ -207,7 +207,7 @@ export function LoginForm({
       setResetNotice(result.data.message);
       showToast({
         title: "Reset request logged",
-        description: "EcoBid support will contact you to verify access.",
+        description: "ReValue support will contact you to verify access.",
       });
       resetForm.reset();
     } catch {
@@ -226,7 +226,7 @@ export function LoginForm({
     <div className="eco-fade-up">
       <div className="mb-6">
         <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-ledger-ink">
-          Sign in to EcoBid
+          Sign in to ReValue
         </h1>
       </div>
 
@@ -388,7 +388,7 @@ export function LoginForm({
       {/* Register hints */}
       <div className="mt-7 border-t border-ledger-border pt-5">
         <p className="text-center text-xs font-medium text-ledger-secondary">
-          New to EcoBid?{" "}
+          New to ReValue?{" "}
           <Link
             href="/register"
             className="font-bold text-ledger-accentInk hover:underline"

@@ -5,7 +5,7 @@ const serverUrl = process.env.CAPACITOR_SERVER_URL?.trim();
 
 const config: CapacitorConfig = {
   appId: "bd.ecobid.app",
-  appName: "EcoBid",
+  appName: "ReValue",
   webDir: "capacitor-dist",
   backgroundColor: "#F6F4EE",
   android: {
