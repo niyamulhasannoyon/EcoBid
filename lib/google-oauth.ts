@@ -1,15 +1,73 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { hash } from "bcryptjs";
+import { SignJWT, jwtVerify } from "jose";
 import { NextResponse, type NextRequest } from "next/server";
+import { getJwtSecret } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { toPublicUser } from "@/lib/user";
 import type { User } from "@/types/auth";
+
+export type GoogleOAuthMode = "user" | "admin" | "avatar";
+export type GoogleOAuthPlatform = "web" | "android";
 
 export const GOOGLE_OAUTH_STATE_COOKIE = "ecobid_google_oauth_state";
 export const GOOGLE_OAUTH_PLATFORM_COOKIE = "ecobid_google_oauth_platform";
 export const GOOGLE_OAUTH_MODE_COOKIE = "ecobid_google_oauth_mode";
 export const GOOGLE_OAUTH_NEXT_COOKIE = "ecobid_google_oauth_next";
 export const ANDROID_APP_CALLBACK_URL = "bd.ecobid.app://auth/callback";
+const GOOGLE_OAUTH_STATE_PURPOSE = "google_oauth_state";
+const GOOGLE_OAUTH_STATE_TTL_SECONDS = 60 * 10;
+
+export function sanitizeNextPath(rawNext: string | null | undefined): string | null {
+  if (rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")) {
+    return rawNext;
+  }
+  return null;
+}
+
+export async function createGoogleOAuthStateToken(params: {
+  platform: GoogleOAuthPlatform;
+  mode: GoogleOAuthMode;
+  next: string | null;
+}): Promise<string> {
+  return new SignJWT({
+    purpose: GOOGLE_OAUTH_STATE_PURPOSE,
+    nonce: randomUUID(),
+    platform: params.platform,
+    mode: params.mode,
+    next: sanitizeNextPath(params.next),
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(`${GOOGLE_OAUTH_STATE_TTL_SECONDS}s`)
+    .sign(getJwtSecret());
+}
+
+export async function verifyGoogleOAuthStateToken(token: string): Promise<{
+  platform: GoogleOAuthPlatform;
+  mode: GoogleOAuthMode;
+  next: string | null;
+} | null> {
+  try {
+    const { payload } = await jwtVerify(token, getJwtSecret());
+    if (payload.purpose !== GOOGLE_OAUTH_STATE_PURPOSE) {
+      return null;
+    }
+    const platform: GoogleOAuthPlatform =
+      payload.platform === "android" ? "android" : "web";
+    const mode: GoogleOAuthMode =
+      payload.mode === "admin"
+        ? "admin"
+        : payload.mode === "avatar"
+          ? "avatar"
+          : "user";
+    const next =
+      typeof payload.next === "string" ? sanitizeNextPath(payload.next) : null;
+    return { platform, mode, next };
+  } catch {
+    return null;
+  }
+}
 
 function escapeHtmlAttr(value: string): string {
   return value
@@ -215,24 +273,26 @@ export function normalizeGoogleAvatarUrl(picture?: string): string | null {
   return upgraded.length <= 1024 ? upgraded : null;
 }
 
-export function startGoogleOAuthRedirect(
+export async function startGoogleOAuthRedirect(
   request: NextRequest,
-  mode: "user" | "admin" | "avatar",
-): NextResponse {
+  mode: GoogleOAuthMode,
+): Promise<NextResponse> {
   const origin = getRequestOrigin(request);
-  const platform =
+  const platform: GoogleOAuthPlatform =
     request.nextUrl.searchParams.get("platform") === "android"
       ? "android"
       : "web";
-  const rawNext = request.nextUrl.searchParams.get("next");
-  const safeNext =
-    rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
-      ? rawNext
-      : null;
+  const safeNext = sanitizeNextPath(request.nextUrl.searchParams.get("next"));
 
   let clientId: string;
+  let state: string;
   try {
     ({ clientId } = getGoogleOAuthConfig());
+    state = await createGoogleOAuthStateToken({
+      platform,
+      mode,
+      next: safeNext,
+    });
   } catch {
     if (platform === "android") {
       return buildAndroidAppHandoffResponse(
@@ -251,7 +311,6 @@ export function startGoogleOAuthRedirect(
     return NextResponse.redirect(errorTarget);
   }
 
-  const state = `${randomUUID()}.${platform}`;
   const redirectUri = getGoogleCallbackUrl(request);
 
   const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
@@ -264,10 +323,10 @@ export function startGoogleOAuthRedirect(
 
   const cookieOptions = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: origin.startsWith("https://"),
     sameSite: "lax" as const,
     path: "/",
-    maxAge: 60 * 10,
+    maxAge: GOOGLE_OAUTH_STATE_TTL_SECONDS,
   };
 
   const response = NextResponse.redirect(authUrl);

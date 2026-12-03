@@ -340,6 +340,7 @@ export function LoginForm({
         <a
           href={googleAuthPath}
           onClick={(e) => {
+            setSubmitError("");
             setGoogleRedirecting(true);
             if (isNativePlatform() && typeof window !== "undefined") {
               e.preventDefault();

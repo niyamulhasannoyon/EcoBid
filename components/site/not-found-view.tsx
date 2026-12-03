@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
 import {
   GradientBlob,
   TabVisibilityWatcher,
@@ -20,15 +21,21 @@ import {
 import { Brand } from "@/components/site/brand";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { getDashboardPathForRole } from "@/lib/geo";
 
 export function NotFoundView() {
   const { user, loading } = useAuth();
+  const { lang, t } = useLanguage();
   const router = useRouter();
 
   const homeHref = user ? getDashboardPathForRole(user.role) : "/";
-  const homeLabel = user ? "Back to dashboard" : "Back to home";
+  const homeLabel = user
+    ? lang === "bn"
+      ? "ড্যাশবোর্ডে ফিরুন"
+      : "Back to dashboard"
+    : t.notFound.goHome;
 
   function handleGoBack() {
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -42,40 +49,58 @@ export function NotFoundView() {
     ? [
         {
           href: homeHref,
-          label: "Dashboard",
-          description: "Open your active ReValue workspace",
+          label: lang === "bn" ? "ড্যাশবোর্ড" : "Dashboard",
+          description:
+            lang === "bn"
+              ? "আপনার ReValue ওয়ার্কস্পেস খুলুন"
+              : "Open your active ReValue workspace",
           icon: LayoutDashboard,
         },
         {
           href: "/download",
-          label: "Android App",
-          description: "Get the latest verified ReValue APK",
+          label: t.nav.downloadApk,
+          description:
+            lang === "bn"
+              ? "সর্বশেষ ভেরিফায়েড ReValue APK নিন"
+              : "Get the latest verified ReValue APK",
           icon: Download,
         },
       ]
     : [
         {
           href: "/",
-          label: "Live Market Rates",
-          description: "View today's BDT/kg recyclable rates",
+          label: t.welcome.liveRatesTitle,
+          description:
+            lang === "bn"
+              ? "আজকের কেজি প্রতি বাজার দর দেখুন"
+              : "View today's BDT/kg recyclable rates",
           icon: Recycle,
         },
         {
           href: "/login",
-          label: "Sign in",
-          description: "Access your household or recycler account",
+          label: t.common.signIn,
+          description:
+            lang === "bn"
+              ? "বাসাবাড়ি বা রিসাইক্লার অ্যাকাউন্টে ঢুকুন"
+              : "Access your household or recycler account",
           icon: LogIn,
         },
         {
           href: "/register",
-          label: "Create account",
-          description: "Join ReValue as a household or recycler",
+          label: t.common.createAccount,
+          description:
+            lang === "bn"
+              ? "বাসাবাড়ি বা রিসাইক্লার হিসেবে যোগ দিন"
+              : "Join ReValue as a household or recycler",
           icon: UserPlus,
         },
         {
           href: "/download",
-          label: "Android App",
-          description: "Download the latest ReValue APK",
+          label: t.nav.downloadApk,
+          description:
+            lang === "bn"
+              ? "সর্বশেষ ReValue APK ডাউনলোড করুন"
+              : "Download the latest ReValue APK",
           icon: Download,
         },
       ];
@@ -89,6 +114,7 @@ export function NotFoundView() {
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6 lg:px-8">
           <Brand href={homeHref} />
           <div className="flex items-center gap-2">
+            <LanguageToggle />
             <ThemeToggle />
             <Link
               href={homeHref}
@@ -99,7 +125,15 @@ export function NotFoundView() {
               ) : (
                 <Home size={15} aria-hidden="true" />
               )}
-              <span>{user ? "Dashboard" : "Home"}</span>
+              <span>
+                {user
+                  ? lang === "bn"
+                    ? "ড্যাশবোর্ড"
+                    : "Dashboard"
+                  : lang === "bn"
+                    ? "হোম"
+                    : "Home"}
+              </span>
             </Link>
           </div>
         </div>
@@ -116,7 +150,7 @@ export function NotFoundView() {
                 className="inline-block h-2 w-2 rounded-full bg-ledger-ochre"
                 aria-hidden="true"
               />
-              <span>ERR 404 · PAGE NOT FOUND</span>
+              <span>ERR 404 · {t.notFound.title.toUpperCase()}</span>
             </div>
 
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-ledger-glassBorder bg-ledger-recessed text-ledger-accentInk shadow-ledger">
@@ -132,12 +166,10 @@ export function NotFoundView() {
               404
             </p>
             <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-ledger-ink sm:text-3xl">
-              This route isn&apos;t on the ledger
+              {t.notFound.title}
             </h1>
             <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-ledger-secondary sm:text-base">
-              The page or listing you requested may have been completed, moved,
-              or entered with an incorrect address. Return to your ReValue hub
-              below to keep trading recyclables.
+              {t.notFound.description}
             </p>
           </div>
 
@@ -151,7 +183,7 @@ export function NotFoundView() {
               ) : (
                 <Home size={17} aria-hidden="true" />
               )}
-              <span>{loading ? "Back to home" : homeLabel}</span>
+              <span>{loading ? t.notFound.goHome : homeLabel}</span>
             </Link>
 
             <Button
@@ -160,13 +192,13 @@ export function NotFoundView() {
               className="sm:w-auto"
             >
               <ArrowLeft size={16} aria-hidden="true" />
-              <span>Go back</span>
+              <span>{t.notFound.goBack}</span>
             </Button>
           </div>
 
           <div className="mt-8 border-t border-ledger-border pt-6">
             <p className="text-xs font-semibold uppercase tracking-wider text-ledger-muted">
-              Quick destinations
+              {lang === "bn" ? "দ্রুত লিংক" : "Quick destinations"}
             </p>
             <nav
               aria-label="Helpful ReValue links"

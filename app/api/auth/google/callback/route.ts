@@ -15,6 +15,9 @@ import {
   normalizeGoogleAvatarUrl,
   resolveAdminUserFromGoogleProfile,
   resolveUserFromGoogleProfile,
+  sanitizeNextPath,
+  verifyGoogleOAuthStateToken,
+  type GoogleOAuthMode,
 } from "@/lib/google-oauth";
 import { authenticateRequest } from "@/lib/server-auth";
 
@@ -67,17 +70,25 @@ export async function GET(request: NextRequest) {
   const origin = getRequestOrigin(request);
   const { searchParams } = request.nextUrl;
   const state = searchParams.get("state");
-  const statePlatform = state?.endsWith(".android") ? "android" : undefined;
+  const verifiedState = state ? await verifyGoogleOAuthStateToken(state) : null;
+
+  const cookiePlatform = request.cookies.get(GOOGLE_OAUTH_PLATFORM_COOKIE)?.value;
   const platform =
-    request.cookies.get(GOOGLE_OAUTH_PLATFORM_COOKIE)?.value ?? statePlatform;
-  const rawMode = request.cookies.get(GOOGLE_OAUTH_MODE_COOKIE)?.value;
-  const mode: "user" | "admin" | "avatar" =
-    rawMode === "user" ? "user" : rawMode === "avatar" ? "avatar" : "admin";
-  const rawNext = request.cookies.get(GOOGLE_OAUTH_NEXT_COOKIE)?.value;
+    verifiedState?.platform ??
+    (cookiePlatform === "android" ? "android" : undefined);
+
+  const rawCookieMode = request.cookies.get(GOOGLE_OAUTH_MODE_COOKIE)?.value;
+  const cookieMode: GoogleOAuthMode =
+    rawCookieMode === "admin"
+      ? "admin"
+      : rawCookieMode === "avatar"
+        ? "avatar"
+        : "user";
+  const mode: GoogleOAuthMode = verifiedState?.mode ?? cookieMode;
+
   const safeNext =
-    rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
-      ? rawNext
-      : null;
+    verifiedState?.next ??
+    sanitizeNextPath(request.cookies.get(GOOGLE_OAUTH_NEXT_COOKIE)?.value);
 
   const oauthError = searchParams.get("error");
   if (oauthError) {
@@ -87,7 +98,10 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const expectedState = request.cookies.get(GOOGLE_OAUTH_STATE_COOKIE)?.value;
 
-  if (!code || !state || !expectedState || state !== expectedState) {
+  const cookieMismatch = Boolean(expectedState && expectedState !== state);
+  const missingWebCookie = platform !== "android" && !expectedState;
+
+  if (!code || !state || !verifiedState || cookieMismatch || missingWebCookie) {
     return redirectWithError(origin, platform, mode, "google_invalid_state", safeNext);
   }
 
@@ -109,6 +123,8 @@ export async function GET(request: NextRequest) {
     });
 
     if (!tokenRes.ok) {
+      const errorBody = await tokenRes.text().catch(() => "");
+      console.error("Google token exchange failed:", tokenRes.status, errorBody);
       return redirectWithError(
         origin,
         platform,
@@ -220,7 +236,7 @@ export async function GET(request: NextRequest) {
     clearOAuthCookies(response);
     response.cookies.set(AUTH_COOKIE, token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: origin.startsWith("https://"),
       sameSite: "lax",
       path: "/",
       maxAge: duration,

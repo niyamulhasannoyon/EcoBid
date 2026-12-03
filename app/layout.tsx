@@ -6,6 +6,7 @@ import {
 } from "next/font/google";
 import { FirebaseAnalytics } from "@/components/analytics/firebase-analytics";
 import { AuthProvider } from "@/components/auth/auth-provider";
+import { LanguageProvider } from "@/components/i18n/language-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
@@ -26,7 +27,7 @@ const ibmPlexMono = IBM_Plex_Mono({
 const hindSiliguri = Hind_Siliguri({
   subsets: ["bengali", "latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-bengali",
+  variable: "--font-hind-siliguri",
   display: "swap",
 });
 
@@ -57,6 +58,10 @@ const themeBootScript = `
     } else {
       if (meta) meta.setAttribute('content', 'light');
     }
+    var l = localStorage.getItem('revalue_lang');
+    var lang = l === 'bn' ? 'bn' : 'en';
+    document.documentElement.lang = lang;
+    document.documentElement.dataset.lang = lang;
   } catch (e) {}
 })();
 `;
@@ -65,7 +70,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-lang="en" suppressHydrationWarning>
       <head>
         <meta name="color-scheme" content="light" />
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
@@ -74,12 +79,14 @@ export default function RootLayout({
         className={`${plusJakarta.variable} ${ibmPlexMono.variable} ${hindSiliguri.variable} min-h-[100dvh] bg-ledger-canvas text-ledger-ink`}
       >
         <ThemeProvider>
-          <ToastProvider>
-            <AuthProvider>
-              <FirebaseAnalytics />
-              {children}
-            </AuthProvider>
-          </ToastProvider>
+          <LanguageProvider>
+            <ToastProvider>
+              <AuthProvider>
+                <FirebaseAnalytics />
+                {children}
+              </AuthProvider>
+            </ToastProvider>
+          </LanguageProvider>
         </ThemeProvider>
       </body>
     </html>

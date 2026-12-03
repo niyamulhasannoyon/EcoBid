@@ -2,8 +2,10 @@
 
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 export function CopyChecksumButton({ checksum }: { checksum: string }) {
+  const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -25,12 +27,12 @@ export function CopyChecksumButton({ checksum }: { checksum: string }) {
       {copied ? (
         <>
           <Check size={14} className="text-ledger-accentInk" aria-hidden="true" />
-          <span>Copied</span>
+          <span>{t.download.checksumCopied}</span>
         </>
       ) : (
         <>
           <Copy size={14} aria-hidden="true" />
-          <span>Copy</span>
+          <span>{t.download.copyChecksum}</span>
         </>
       )}
     </button>

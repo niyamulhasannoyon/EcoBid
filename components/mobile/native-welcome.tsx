@@ -2,7 +2,9 @@
 
 import { ArrowRight, Home, Recycle } from "lucide-react";
 import Link from "next/link";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { Brand } from "@/components/site/brand";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { triggerHaptic } from "@/lib/native";
 import type { WasteCategory } from "@/types/marketplace";
@@ -15,6 +17,7 @@ interface RateRow {
 
 export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
   void _rates;
+  const { lang, t } = useLanguage();
 
   return (
     <div className="relative flex min-h-[100dvh] flex-col justify-between overflow-x-clip bg-ledger-canvas text-ledger-ink">
@@ -31,14 +34,15 @@ export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
       {/* Native Top App Bar (Menu) */}
       <header className="relative z-10 flex items-center justify-between gap-2 border-b border-ledger-border/60 bg-ledger-canvas/80 px-4 pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-3 backdrop-blur-md">
         <Brand compact />
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-ledger-glassBorder bg-ledger-surface px-2.5 py-1 text-[11px] font-semibold text-ledger-secondary shadow-ledger">
+        <div className="flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-ledger-glassBorder bg-ledger-surface px-2 py-1 text-[10px] font-semibold text-ledger-secondary shadow-ledger">
             <span className="relative flex h-2 w-2" aria-hidden="true">
               <span className="eco-pulse-paused absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
             </span>
-            Dhaka · Live
+            {lang === "bn" ? "ঢাকা · লাইভ" : "Dhaka · Live"}
           </span>
+          <LanguageToggle size="md" />
           <ThemeToggle />
         </div>
       </header>
@@ -55,18 +59,37 @@ export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
         />
         <div className="relative mx-auto flex w-full max-w-[340px] flex-col items-center">
           <h1 className="text-[34px] font-extrabold leading-[1.12] tracking-[-0.035em] text-balance sm:text-[38px]">
-            <span
-              style={{ animationDelay: "60ms" }}
-              className="eco-fade-up block text-ledger-ink"
-            >
-              Fair value for
-            </span>
-            <span
-              style={{ animationDelay: "180ms" }}
-              className="eco-fade-up eco-hero-gradient-text mt-1 block"
-            >
-              every recyclable.
-            </span>
+            {lang === "bn" ? (
+              <>
+                <span
+                  style={{ animationDelay: "60ms" }}
+                  className="eco-fade-up block text-ledger-ink"
+                >
+                  বাতিল জিনিসের
+                </span>
+                <span
+                  style={{ animationDelay: "180ms" }}
+                  className="eco-fade-up eco-hero-gradient-text mt-1 block"
+                >
+                  ন্যায্য দাম।
+                </span>
+              </>
+            ) : (
+              <>
+                <span
+                  style={{ animationDelay: "60ms" }}
+                  className="eco-fade-up block text-ledger-ink"
+                >
+                  Fair value for
+                </span>
+                <span
+                  style={{ animationDelay: "180ms" }}
+                  className="eco-fade-up eco-hero-gradient-text mt-1 block"
+                >
+                  every recyclable.
+                </span>
+              </>
+            )}
           </h1>
           <span
             aria-hidden="true"
@@ -87,7 +110,7 @@ export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
             onClick={() => void triggerHaptic("light")}
             className="eco-btn-shimmer flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-ledger-forest px-4 text-[15px] font-semibold text-ledger-forestInk shadow-soft transition active:scale-[0.98]"
           >
-            Create account
+            {t.common.createAccount}
             <ArrowRight size={17} aria-hidden="true" />
           </Link>
 
@@ -96,7 +119,7 @@ export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
             onClick={() => void triggerHaptic("light")}
             className="flex h-12 w-full items-center justify-center rounded-2xl border border-ledger-border bg-ledger-canvas px-4 text-sm font-semibold text-ledger-ink transition active:scale-[0.98]"
           >
-            Sign in
+            {t.common.signIn}
           </Link>
 
           <div className="grid grid-cols-2 gap-2 pt-0.5">
@@ -106,7 +129,7 @@ export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
               className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-ledger-recessed px-3 text-xs font-semibold text-ledger-secondary transition active:scale-[0.98]"
             >
               <Home size={13} className="text-ledger-accentInk" aria-hidden="true" />
-              Household
+              {t.roles.HOUSEHOLD}
             </Link>
             <Link
               href="/register?role=RECYCLER"
@@ -114,7 +137,7 @@ export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
               className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-ledger-recessed px-3 text-xs font-semibold text-ledger-secondary transition active:scale-[0.98]"
             >
               <Recycle size={13} className="text-ledger-accentInk" aria-hidden="true" />
-              Recycler
+              {t.roles.RECYCLER}
             </Link>
           </div>
         </div>

@@ -13,6 +13,7 @@ import { StatusBar, Style } from "@capacitor/status-bar";
 
 const TOKEN_STORAGE_KEY = "ecobid_auth_token";
 const THEME_STORAGE_KEY = "ecobid_theme";
+const LANG_STORAGE_KEY = "revalue_lang";
 
 export interface GeoCoordinates {
   lat: number;
@@ -421,6 +422,7 @@ export async function captureCompressedPhotoFiles(
 }
 
 let lastHandledDeepLink: string | null = null;
+let lastHandledDeepLinkAt = 0;
 
 export async function openExternalUrl(url: string): Promise<void> {
   if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Browser")) {
@@ -449,8 +451,16 @@ export function registerAppUrlOpenListener(
   let listenerHandle: { remove: () => Promise<void> } | null = null;
 
   const dispatch = (url: string) => {
-    if (removed || !url || url === lastHandledDeepLink) return;
+    const now = Date.now();
+    if (
+      removed ||
+      !url ||
+      (url === lastHandledDeepLink && now - lastHandledDeepLinkAt < 2000)
+    ) {
+      return;
+    }
     lastHandledDeepLink = url;
+    lastHandledDeepLinkAt = now;
     handler(url);
   };
 
@@ -480,4 +490,42 @@ export function registerAppUrlOpenListener(
       void listenerHandle.remove();
     }
   };
+}
+
+export async function saveLanguagePreference(lang: "en" | "bn"): Promise<void> {
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(LANG_STORAGE_KEY, lang);
+    }
+  } catch {
+    // Ignore storage failures
+  }
+
+  try {
+    if (Capacitor.isNativePlatform()) {
+      await Preferences.set({ key: LANG_STORAGE_KEY, value: lang });
+    }
+  } catch {
+    // Ignore Capacitor Preferences failures
+  }
+}
+
+export async function getLanguagePreference(): Promise<"en" | "bn" | null> {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      const { value } = await Preferences.get({ key: LANG_STORAGE_KEY });
+      if (value === "en" || value === "bn") {
+        return value;
+      }
+    }
+    if (typeof window !== "undefined") {
+      const value = window.localStorage.getItem(LANG_STORAGE_KEY);
+      if (value === "en" || value === "bn") {
+        return value;
+      }
+    }
+  } catch {
+    // Ignore storage failures
+  }
+  return null;
 }

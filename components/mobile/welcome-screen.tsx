@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
 import {
   GradientBlob,
   TabVisibilityWatcher,
@@ -29,6 +30,7 @@ import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph"
 import { Brand } from "@/components/site/brand";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { CountUp } from "@/components/ui/count-up";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import { Reveal } from "@/components/ui/reveal";
 import {
   HeroLedgerSkeleton,
@@ -37,6 +39,7 @@ import {
 } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
+import { getCategoryMeta, getPickupWindowLabel } from "@/lib/i18n";
 import { getDashboardPathForRole } from "@/lib/geo";
 import { isNativePlatform } from "@/lib/native";
 import type { AnonymizedTeaserItem } from "@/types/community";
@@ -92,6 +95,7 @@ export function WelcomeScreen({
   apkVersion?: string | null;
 }) {
   const { user, loading } = useAuth();
+  const { lang, t } = useLanguage();
   const router = useRouter();
   const didRedirectRef = useRef(false);
   const [infoModal, setInfoModal] = useState<InfoModalType>(null);
@@ -179,21 +183,22 @@ export function WelcomeScreen({
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-ledger-border bg-ledger-surface px-2.5 py-1 text-[11px] font-semibold text-ledger-secondary sm:hidden">
               <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-              Dhaka · ৳/kg
+              {lang === "bn" ? "ঢাকা · ৳/কেজি" : "Dhaka · ৳/kg"}
             </span>
+            <LanguageToggle />
             <ThemeToggle />
             <Link
               href="/download"
               className="hidden min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus sm:inline-flex"
             >
               <Download size={15} aria-hidden="true" />
-              <span>Android App</span>
+              <span>{t.nav.downloadApk}</span>
             </Link>
             <Link
               href="/login"
               className="inline-flex min-h-[44px] items-center justify-center rounded-xl px-3.5 text-sm font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
             >
-              Sign in
+              {t.common.signIn}
             </Link>
           </div>
         </div>
@@ -210,24 +215,33 @@ export function WelcomeScreen({
                 className="eco-fade-up inline-flex items-center gap-2 rounded-full border border-ledger-glassBorder bg-ledger-surface px-3.5 py-1.5 text-xs font-semibold text-ledger-accentInk shadow-ledger"
               >
                 <Sparkles size={13} aria-hidden="true" />
-                <span>Verified Local Scrap Exchange</span>
+                <span>{t.welcome.badge}</span>
               </div>
 
               <h1
                 style={{ animationDelay: "70ms" }}
                 className="eco-fade-up mt-5 text-[30px] font-extrabold leading-[1.08] tracking-[-0.035em] text-ledger-ink sm:text-[40px] lg:text-[48px]"
               >
-                Fair value for{" "}
-                <span className="eco-hero-gradient-text">
-                  every recyclable.
-                </span>
+                {lang === "bn" ? (
+                  <>
+                    বাতিল জিনিসের{" "}
+                    <span className="eco-hero-gradient-text">ন্যায্য দাম।</span>
+                  </>
+                ) : (
+                  <>
+                    Fair value for{" "}
+                    <span className="eco-hero-gradient-text">
+                      every recyclable.
+                    </span>
+                  </>
+                )}
               </h1>
 
               <p
                 style={{ animationDelay: "140ms" }}
                 className="eco-fade-up mt-4 max-w-xl text-sm leading-relaxed text-ledger-secondary sm:text-base"
               >
-                Post sorted plastic, cardboard, metal, glass, or e-waste in seconds. Compare real-time per-kg offers from NID-verified local buyers and complete pickup with a 4-digit OTP.
+                {t.welcome.heroSubtitle}
               </p>
 
               <div
@@ -238,7 +252,7 @@ export function WelcomeScreen({
                   href="/register"
                   className="eco-btn-shimmer group inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-ledger-forest px-6 text-[15px] font-semibold text-ledger-forestInk shadow-soft transition-[transform,background-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:bg-ledger-forestHover hover:shadow-glow active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
                 >
-                  Create account
+                  {t.common.createAccount}
                   <ArrowRight
                     size={17}
                     aria-hidden="true"
@@ -249,14 +263,14 @@ export function WelcomeScreen({
                   href="/login"
                   className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-ledger-border bg-ledger-surface px-6 text-[15px] font-semibold text-ledger-ink shadow-ledger transition-[transform,background-color,border-color] duration-150 hover:border-ledger-forest/35 hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
                 >
-                  Sign in
+                  {t.common.signIn}
                 </Link>
                 <Link
                   href="/download"
                   className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-ledger-glassBorder bg-ledger-recessed/70 px-5 text-[15px] font-semibold text-ledger-accentInk transition hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
                 >
                   <Download size={16} aria-hidden="true" />
-                  <span>Get Android APK</span>
+                  <span>{t.welcome.downloadApk}</span>
                   {apkVersion ? (
                     <span className="rounded-lg bg-ledger-forest/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-ledger-accentInk">
                       {apkVersion}
@@ -276,7 +290,9 @@ export function WelcomeScreen({
                     className="text-ledger-accentInk"
                     aria-hidden="true"
                   />
-                  <span>NID-verified buyers</span>
+                  <span>
+                    {lang === "bn" ? "এনআইডি-ভেরিফায়েড ক্রেতা" : "NID-verified buyers"}
+                  </span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <KeyRound
@@ -284,7 +300,9 @@ export function WelcomeScreen({
                     className="text-ledger-accentInk"
                     aria-hidden="true"
                   />
-                  <span>OTP-secured pickup</span>
+                  <span>
+                    {lang === "bn" ? "ওটিপি-সুরক্ষিত পিকআপ" : "OTP-secured pickup"}
+                  </span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <Scale
@@ -292,7 +310,7 @@ export function WelcomeScreen({
                     className="text-ledger-accentInk"
                     aria-hidden="true"
                   />
-                  <span>Real-time ৳/kg</span>
+                  <span>{lang === "bn" ? "লাইভ ৳/কেজি দর" : "Real-time ৳/kg"}</span>
                 </li>
               </ul>
             </div>
