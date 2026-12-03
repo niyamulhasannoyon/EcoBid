@@ -172,9 +172,9 @@ export function WelcomeScreen({
                 style={{ animationDelay: "70ms" }}
                 className="eco-fade-up mt-5 text-[30px] font-extrabold leading-[1.08] tracking-[-0.035em] text-ledger-ink sm:text-[40px] lg:text-[48px]"
               >
-                Turn household scrap into{" "}
+                Fair value for{" "}
                 <span className="eco-hero-gradient-text">
-                  transparent BDT/kg bids.
+                  every recyclable.
                 </span>
               </h1>
 
@@ -452,7 +452,7 @@ export function WelcomeScreen({
                 id="how-heading"
                 className="mt-1 text-2xl font-extrabold tracking-tight text-ledger-ink sm:text-3xl"
               >
-                How EcoBid works
+                How ReValue works
               </h2>
               <p className="mt-2 text-sm text-ledger-secondary">
                 From doorstep sorting to verified payout in four clear steps.
@@ -687,7 +687,7 @@ export function WelcomeScreen({
         onClose={() => setInfoModal(null)}
         title={
           infoModal === "support"
-            ? "EcoBid Support"
+            ? "ReValue Support"
             : infoModal === "terms"
               ? "Terms of Use"
               : "Privacy Notice"
@@ -697,7 +697,7 @@ export function WelcomeScreen({
           {infoModal === "support" ? (
             <>
               <p>
-                Need help with a pickup, dispute, or NID verification? Reach EcoBid Dhaka Support at{" "}
+                Need help with a pickup, dispute, or NID verification? Reach ReValue Dhaka Support at{" "}
                 <span className="font-mono font-semibold text-ledger-ink">
                   support@ecobid.bd
                 </span>
@@ -709,7 +709,7 @@ export function WelcomeScreen({
             </>
           ) : infoModal === "terms" ? (
             <p>
-              EcoBid connects households with NID-verified recyclers in Bangladesh. All bids are priced in BDT/kg and confirmed at pickup using your 4-digit handover OTP after physical weighing.
+              ReValue connects households with NID-verified recyclers in Bangladesh. All bids are priced in BDT/kg and confirmed at pickup using your 4-digit handover OTP after physical weighing.
             </p>
           ) : (
             <p>

@@ -380,7 +380,7 @@ export function CommunityFeed({
 
     const shareData = {
       title: `${post.title} (${post.estimatedWeightKg} kg)`,
-      text: `${WASTE_CATEGORY_META[post.category].shortLabel} in ${post.area} on EcoBid`,
+      text: `${WASTE_CATEGORY_META[post.category].shortLabel} in ${post.area} on ReValue`,
       url: shareUrl,
     };
 

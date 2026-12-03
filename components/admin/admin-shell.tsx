@@ -2,11 +2,13 @@
 
 import {
   AlertTriangle,
+  FileClock,
   Flag,
   KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Moon,
   Package,
   RefreshCw,
@@ -35,11 +37,13 @@ const SECTION_TITLES: Record<AdminSection, string> = {
   overview: "Overview",
   recyclers: "Recyclers",
   posts: "Posts",
+  community: "Comments & Likes",
   reports: "Content reports",
   disputes: "Disputes",
   resets: "Password resets",
   users: "Users",
   rates: "Market rates",
+  audit: "Audit logs",
 };
 
 export function AdminShell({
@@ -85,6 +89,12 @@ export function AdminShell({
       group: "operations",
     },
     {
+      id: "community",
+      label: "Comments & Likes",
+      icon: MessageSquare,
+      group: "moderation",
+    },
+    {
       id: "reports",
       label: "Reports",
       icon: Flag,
@@ -115,6 +125,12 @@ export function AdminShell({
       id: "rates",
       label: "Rates",
       icon: Scale,
+      group: "config",
+    },
+    {
+      id: "audit",
+      label: "Audit Logs",
+      icon: FileClock,
       group: "config",
     },
   ];

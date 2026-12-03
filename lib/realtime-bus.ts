@@ -106,7 +106,9 @@ export type RealtimeEvent =
           | "recyclers"
           | "users"
           | "disputes"
-          | "rates";
+          | "rates"
+          | "comments"
+          | "likes";
       };
     };
 

@@ -20,9 +20,9 @@ import { getLatestAppRelease } from "@/lib/app-release";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Download EcoBid Android App — Latest APK Release",
+  title: "Download ReValue Android App — Latest APK Release",
   description:
-    "Download the latest official EcoBid Android APK for households and NID-verified recyclers in Bangladesh.",
+    "Download the latest official ReValue Android APK for households and NID-verified recyclers in Bangladesh.",
 };
 
 function formatBytes(bytes: number | null): string {
@@ -54,7 +54,7 @@ export default async function DownloadPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              aria-label="Back to EcoBid home"
+              aria-label="Back to ReValue home"
               className="rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
             >
               <Brand compact />
@@ -104,7 +104,7 @@ export default async function DownloadPage() {
               </div>
 
               <h1 className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-ledger-ink sm:text-4xl">
-                EcoBid for Android
+                ReValue for Android
               </h1>
 
               <p className="mt-3 text-sm leading-relaxed text-ledger-secondary sm:text-base">
@@ -288,7 +288,7 @@ export default async function DownloadPage() {
               Sign in &amp; trade
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-ledger-secondary">
-              Launch EcoBid to post scrap lots, compare BDT/kg bids, capture
+              Launch ReValue to post scrap lots, compare BDT/kg bids, capture
               photos, and use GPS pickup navigation right from your phone.
             </p>
           </div>
@@ -305,7 +305,7 @@ export default async function DownloadPage() {
                 Using iPhone or desktop?
               </h2>
               <p className="mt-0.5 text-xs text-ledger-secondary">
-                EcoBid works in any modern browser with live market rates, photo
+                ReValue works in any modern browser with live market rates, photo
                 uploads, and OTP handovers.
               </p>
             </div>

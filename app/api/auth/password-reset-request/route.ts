@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
     return successResponse({
       submitted: true,
       message:
-        "If an account matches those details, EcoBid support will reach out via registered phone or email to verify and reset access.",
+        "If an account matches those details, ReValue support will reach out via registered phone or email to verify and reset access.",
     });
   } catch (error) {
     console.error("Password reset persistence failed:", getErrorMessage(error));

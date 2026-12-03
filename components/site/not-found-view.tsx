@@ -43,13 +43,13 @@ export function NotFoundView() {
         {
           href: homeHref,
           label: "Dashboard",
-          description: "Open your active EcoBid workspace",
+          description: "Open your active ReValue workspace",
           icon: LayoutDashboard,
         },
         {
           href: "/download",
           label: "Android App",
-          description: "Get the latest verified EcoBid APK",
+          description: "Get the latest verified ReValue APK",
           icon: Download,
         },
       ]
@@ -69,13 +69,13 @@ export function NotFoundView() {
         {
           href: "/register",
           label: "Create account",
-          description: "Join EcoBid as a household or recycler",
+          description: "Join ReValue as a household or recycler",
           icon: UserPlus,
         },
         {
           href: "/download",
           label: "Android App",
-          description: "Download the latest EcoBid APK",
+          description: "Download the latest ReValue APK",
           icon: Download,
         },
       ];
@@ -136,7 +136,7 @@ export function NotFoundView() {
             </h1>
             <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-ledger-secondary sm:text-base">
               The page or listing you requested may have been completed, moved,
-              or entered with an incorrect address. Return to your EcoBid hub
+              or entered with an incorrect address. Return to your ReValue hub
               below to keep trading recyclables.
             </p>
           </div>
@@ -169,7 +169,7 @@ export function NotFoundView() {
               Quick destinations
             </p>
             <nav
-              aria-label="Helpful EcoBid links"
+              aria-label="Helpful ReValue links"
               className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"
             >
               {quickLinks.map((item) => {

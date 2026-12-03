@@ -98,7 +98,7 @@ export function ReportSheet({
 
         <TextareaField
           label="Additional details (optional)"
-          placeholder="Add context for EcoBid moderators..."
+          placeholder="Add context for ReValue moderators..."
           maxLength={500}
           value={note}
           onChange={(e) => setNote(e.target.value)}

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AuditLogsSection } from "@/components/admin/audit-logs-section";
+import { CommunitySection } from "@/components/admin/community-section";
 import type {
   AdminOverviewResponse,
   AdminRecyclerRecord,
@@ -306,6 +308,13 @@ export function AdminDashboard() {
         />
       ) : null}
 
+      {activeSection === "community" ? (
+        <CommunitySection
+          refreshKey={refreshKey}
+          onMutated={() => void loadData()}
+        />
+      ) : null}
+
       {activeSection === "reports" ? (
         <ReportsSection
           refreshKey={refreshKey}
@@ -334,7 +343,10 @@ export function AdminDashboard() {
       ) : null}
 
       {activeSection === "users" ? (
-        <UsersSection refreshKey={refreshKey} />
+        <UsersSection
+          refreshKey={refreshKey}
+          onUserMutated={() => void loadData()}
+        />
       ) : null}
 
       {activeSection === "rates" ? (
@@ -355,6 +367,10 @@ export function AdminDashboard() {
           }
           onSaveRate={(category) => void handleSaveRate(category)}
         />
+      ) : null}
+
+      {activeSection === "audit" ? (
+        <AuditLogsSection refreshKey={refreshKey} />
       ) : null}
 
       <ImageLightbox

@@ -43,6 +43,12 @@ export async function GET(request: NextRequest) {
       where.category = categoryParam as WasteCategory;
     }
 
+    if (visibilityParam === "HIDDEN") {
+      where.isHidden = true;
+    } else if (visibilityParam === "VISIBLE") {
+      where.isHidden = false;
+    }
+
     if (query) {
       where.OR = [
         { title: { contains: query, mode: "insensitive" } },
@@ -88,7 +94,7 @@ export async function GET(request: NextRequest) {
             },
           },
           _count: {
-            select: { bids: true, disputes: true },
+            select: { bids: true, disputes: true, saves: true },
           },
         },
       }),
@@ -105,6 +111,10 @@ export async function GET(request: NextRequest) {
         address: p.address,
         pickupWindow: p.pickupWindow,
         status: p.status,
+        isHidden: p.isHidden,
+        likeCount: p.likeCount,
+        commentCount: p.commentCount,
+        saveCount: p._count.saves,
         photos: p.photos,
         createdAt: p.createdAt.toISOString(),
         seller: p.seller,

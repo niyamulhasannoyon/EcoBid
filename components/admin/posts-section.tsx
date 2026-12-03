@@ -5,8 +5,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  EyeOff,
+  Heart,
+  MessageSquare,
   RotateCcw,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,7 +21,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import {
-  PAYMENT_METHOD_LABELS,
   WASTE_CATEGORIES,
   WASTE_CATEGORY_META,
 } from "@/lib/constants";
@@ -25,6 +28,58 @@ import type {
   AdminPostRecord,
   PaginationMeta,
 } from "@/components/admin/admin-types";
+import type { WasteCategory } from "@/types/marketplace";
+
+interface PostDetailData {
+  id: string;
+  title: string;
+  description: string;
+  category: WasteCategory;
+  estimatedWeightKg: number;
+  area: string;
+  address: string;
+  pickupWindow: string;
+  status: string;
+  isHidden: boolean;
+  likeCount: number;
+  commentCount: number;
+  photos: string[];
+  createdAt: string;
+  seller: { id: string; fullName: string; phone: string; area: string };
+  bids: Array<{
+    id: string;
+    pricePerKg: number;
+    estimatedTotalBdt: number;
+    status: string;
+    createdAt: string;
+    recycler: {
+      id: string;
+      fullName: string;
+      phone: string;
+      recycler: { businessName: string } | null;
+    };
+  }>;
+  comments: Array<{
+    id: string;
+    body: string;
+    status: "VISIBLE" | "HIDDEN" | "DELETED";
+    likeCount: number;
+    createdAt: string;
+    author: { id: string; fullName: string; phone: string; role: string };
+  }>;
+  likes: Array<{
+    id: string;
+    createdAt: string;
+    user: { id: string; fullName: string; phone: string; role: string };
+  }>;
+  saves: Array<{
+    id: string;
+    createdAt: string;
+    user: { id: string; fullName: string; phone: string; role: string };
+  }>;
+}
+
+type PostDetailTab = "overview" | "comments" | "engagement" | "bids";
 
 export function PostsSection({
   refreshKey,
@@ -43,13 +98,34 @@ export function PostsSection({
   });
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [visibilityFilter, setVisibilityFilter] = useState<string>("ALL");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+
   const [selectedPost, setSelectedPost] = useState<AdminPostRecord | null>(
     null,
   );
+  const [postDetail, setPostDetail] = useState<PostDetailData | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailTab, setDetailTab] = useState<PostDetailTab>("overview");
+  const [editForm, setEditForm] = useState<{
+    title: string;
+    description: string;
+    category: WasteCategory;
+    estimatedWeightKg: string;
+    area: string;
+    pickupWindow: string;
+  }>({
+    title: "",
+    description: "",
+    category: "PLASTIC",
+    estimatedWeightKg: "1",
+    area: "",
+    pickupWindow: "",
+  });
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
 
   const loadPosts = useCallback(async () => {
@@ -61,6 +137,7 @@ export function PostsSection({
       });
       if (statusFilter !== "ALL") params.set("status", statusFilter);
       if (categoryFilter !== "ALL") params.set("category", categoryFilter);
+      if (visibilityFilter !== "ALL") params.set("visibility", visibilityFilter);
       if (query.trim()) params.set("q", query.trim());
 
       const { response, result } = await apiFetch<{
@@ -75,21 +152,48 @@ export function PostsSection({
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter, categoryFilter, query]);
+  }, [page, statusFilter, categoryFilter, visibilityFilter, query]);
 
   useEffect(() => {
     void loadPosts();
   }, [loadPosts, refreshKey]);
+
+  const loadPostDetail = useCallback(async (postId: string) => {
+    setDetailLoading(true);
+    try {
+      const { response, result } = await apiFetch<{ post: PostDetailData }>(
+        `/api/admin/posts/${postId}`,
+      );
+      if (response.ok && result.success && result.data) {
+        const p = result.data.post;
+        setPostDetail(p);
+        setEditForm({
+          title: p.title,
+          description: p.description,
+          category: p.category,
+          estimatedWeightKg: String(p.estimatedWeightKg),
+          area: p.area,
+          pickupWindow: p.pickupWindow,
+        });
+      }
+    } finally {
+      setDetailLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (selectedPost && !dialog.open) {
       dialog.showModal();
+      void loadPostDetail(selectedPost.id);
     } else if (!selectedPost && dialog.open) {
       dialog.close();
+      setPostDetail(null);
+      setConfirmDelete(false);
+      setDetailTab("overview");
     }
-  }, [selectedPost]);
+  }, [selectedPost, loadPostDetail]);
 
   const handleStatusChange = async (
     postId: string,
@@ -108,12 +212,123 @@ export function PostsSection({
           tone: status === "CANCELLED" ? "ochre" : "success",
         });
         await loadPosts();
+        if (selectedPost?.id === postId) await loadPostDetail(postId);
         onPostMutated();
       } else if (!result.success) {
         showToast({
           title: result.error?.message ?? "Unable to update listing.",
           tone: "danger",
         });
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleToggleHidden = async (postId: string, nextHidden: boolean) => {
+    setBusyId(postId);
+    try {
+      const { response, result } = await apiFetch(`/api/admin/posts/${postId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isHidden: nextHidden }),
+      });
+      if (response.ok && result.success) {
+        showToast({
+          title: nextHidden
+            ? "Post hidden from feed"
+            : "Post restored to feed",
+          tone: nextHidden ? "ochre" : "success",
+        });
+        await loadPosts();
+        if (selectedPost?.id === postId) await loadPostDetail(postId);
+        onPostMutated();
+      } else {
+        showToast({
+          title: result.error?.message ?? "Unable to update visibility.",
+          tone: "danger",
+        });
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSavePostEdit = async () => {
+    if (!postDetail) return;
+    setBusyId(postDetail.id);
+    try {
+      const { response, result } = await apiFetch(
+        `/api/admin/posts/${postDetail.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            title: editForm.title,
+            description: editForm.description,
+            category: editForm.category,
+            estimatedWeightKg: Number(editForm.estimatedWeightKg),
+            area: editForm.area,
+            pickupWindow: editForm.pickupWindow,
+          }),
+        },
+      );
+      if (response.ok && result.success) {
+        showToast({ title: "Post updated", tone: "success" });
+        await loadPosts();
+        await loadPostDetail(postDetail.id);
+        onPostMutated();
+      } else {
+        showToast({
+          title: result.error?.message ?? "Unable to save post changes.",
+          tone: "danger",
+        });
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeletePost = async () => {
+    if (!postDetail) return;
+    setBusyId(postDetail.id);
+    try {
+      const { response, result } = await apiFetch(
+        `/api/admin/posts/${postDetail.id}`,
+        { method: "DELETE" },
+      );
+      if (response.ok && result.success) {
+        showToast({ title: "Post permanently deleted", tone: "ochre" });
+        setSelectedPost(null);
+        await loadPosts();
+        onPostMutated();
+      } else {
+        showToast({
+          title: result.error?.message ?? "Unable to delete post.",
+          tone: "danger",
+        });
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleModerateComment = async (
+    commentId: string,
+    status: "VISIBLE" | "HIDDEN" | "DELETED",
+  ) => {
+    setBusyId(commentId);
+    try {
+      const { response, result } = await apiFetch(
+        `/api/admin/comments/${commentId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ status }),
+        },
+      );
+      if (response.ok && result.success && postDetail) {
+        showToast({ title: `Comment ${status.toLowerCase()}` });
+        await loadPostDetail(postDetail.id);
+        await loadPosts();
+        onPostMutated();
       }
     } finally {
       setBusyId(null);
@@ -156,6 +371,20 @@ export function PostsSection({
                 {WASTE_CATEGORY_META[cat].label}
               </option>
             ))}
+          </select>
+
+          <select
+            aria-label="Filter by feed visibility"
+            value={visibilityFilter}
+            onChange={(e) => {
+              setVisibilityFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-9 rounded-xl border border-ledger-border bg-ledger-canvas px-3 text-xs font-medium text-ledger-ink focus:border-ledger-forest focus:outline-none"
+          >
+            <option value="ALL">All Visibility</option>
+            <option value="VISIBLE">Visible on Feed</option>
+            <option value="HIDDEN">Hidden</option>
           </select>
         </div>
 
@@ -201,13 +430,13 @@ export function PostsSection({
                     Weight
                   </th>
                   <th scope="col" className="px-4 py-3 font-medium">
-                    Bids
+                    Engagement
                   </th>
                   <th scope="col" className="px-4 py-3 font-medium">
                     Status
                   </th>
                   <th scope="col" className="px-4 py-3 text-right font-medium">
-                    Actions
+                    Control
                   </th>
                 </tr>
               </thead>
@@ -220,7 +449,16 @@ export function PostsSection({
                       className="transition hover:bg-ledger-recessed/50"
                     >
                       <td className="px-4 py-3.5">
-                        <p className="font-semibold text-ledger-ink">{post.title}</p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-semibold text-ledger-ink">
+                            {post.title}
+                          </p>
+                          {post.isHidden ? (
+                            <span className="rounded bg-ledger-ochre/15 px-1.5 py-0.5 text-[10px] font-bold text-ledger-ochre">
+                              HIDDEN
+                            </span>
+                          ) : null}
+                        </div>
                         <p className="mt-0.5 text-[11px] text-ledger-muted">
                           {meta.shortLabel} ·{" "}
                           {new Date(post.createdAt).toLocaleDateString("en-BD")}
@@ -252,22 +490,24 @@ export function PostsSection({
                           </p>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3.5">
-                        <p className="font-mono text-[11px] tabular-nums text-ledger-ink">
-                          {post.bidCount} {post.bidCount === 1 ? "bid" : "bids"}
-                        </p>
-                        {post.acceptedBid ? (
-                          <p className="mt-0.5 truncate text-[11px] text-ledger-secondary">
-                            {post.acceptedBid.recycler.recycler?.businessName ??
-                              post.acceptedBid.recycler.fullName}
-                          </p>
-                        ) : null}
+                      <td className="px-4 py-3.5 font-mono text-[11px] tabular-nums text-ledger-secondary">
+                        <div className="flex items-center gap-2.5">
+                          <span className="inline-flex items-center gap-1">
+                            <Heart size={11} />
+                            {post.likeCount ?? 0}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <MessageSquare size={11} />
+                            {post.commentCount ?? 0}
+                          </span>
+                          <span>{post.bidCount} bids</span>
+                        </div>
                       </td>
                       <td className="px-4 py-3.5">
                         <StatusBadge status={post.status} />
                       </td>
-                      <td className="px-4 py-3.5">
-                        <div className="flex justify-end gap-1.5">
+                      <td className="px-4 py-3.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
                           <Button
                             size="small"
                             variant="secondary"
@@ -275,33 +515,29 @@ export function PostsSection({
                             onClick={() => setSelectedPost(post)}
                           >
                             <Eye size={13} />
-                            Details
+                            Manage
                           </Button>
-                          {post.status === "OPEN" ? (
-                            <Button
-                              size="small"
-                              variant="danger"
-                              className="min-h-[34px] px-2.5 text-xs"
-                              disabled={busyId === post.id}
-                              onClick={() =>
-                                handleStatusChange(post.id, "CANCELLED")
-                              }
-                            >
-                              <Ban size={13} />
-                              Cancel
-                            </Button>
-                          ) : post.status === "CANCELLED" ? (
-                            <Button
-                              size="small"
-                              variant="secondary"
-                              className="min-h-[34px] px-2.5 text-xs"
-                              disabled={busyId === post.id}
-                              onClick={() => handleStatusChange(post.id, "OPEN")}
-                            >
-                              <RotateCcw size={13} />
-                              Reopen
-                            </Button>
-                          ) : null}
+                          <Button
+                            size="small"
+                            variant="secondary"
+                            className="min-h-[34px] px-2.5 text-xs"
+                            disabled={busyId === post.id}
+                            onClick={() =>
+                              void handleToggleHidden(post.id, !post.isHidden)
+                            }
+                          >
+                            {post.isHidden ? (
+                              <>
+                                <Eye size={13} />
+                                Unhide
+                              </>
+                            ) : (
+                              <>
+                                <EyeOff size={13} />
+                                Hide
+                              </>
+                            )}
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -311,156 +547,464 @@ export function PostsSection({
             </table>
           </div>
 
-          {/* Pagination */}
-          <div className="flex items-center justify-between border-t border-ledger-border px-4 py-3 text-xs text-ledger-secondary">
-            <span className="font-mono tabular-nums">
-              Page {pagination.page} of {pagination.totalPages} ({pagination.total}{" "}
-              total)
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={pagination.page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ledger-border bg-ledger-surface text-ledger-ink hover:bg-ledger-recessed disabled:opacity-40"
-                aria-label="Previous page"
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <button
-                type="button"
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() =>
-                  setPage((p) => Math.min(pagination.totalPages, p + 1))
-                }
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ledger-border bg-ledger-surface text-ledger-ink hover:bg-ledger-recessed disabled:opacity-40"
-                aria-label="Next page"
-              >
-                <ChevronRight size={14} />
-              </button>
+          {pagination.totalPages > 1 ? (
+            <div className="flex items-center justify-between border-t border-ledger-border px-4 py-3 text-xs text-ledger-muted">
+              <span className="font-mono tabular-nums">
+                Page {pagination.page} of {pagination.totalPages} ({pagination.total} posts)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="small"
+                  variant="secondary"
+                  className="min-h-[36px] px-2.5 text-xs"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft size={14} />
+                  Prev
+                </Button>
+                <Button
+                  size="small"
+                  variant="secondary"
+                  className="min-h-[36px] px-2.5 text-xs"
+                  disabled={page >= pagination.totalPages}
+                  onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                >
+                  Next
+                  <ChevronRight size={14} />
+                </Button>
+              </div>
             </div>
-          </div>
+          ) : null}
         </Card>
       )}
 
-      {/* Post Inspection Modal */}
       <dialog
         ref={dialogRef}
         onClose={() => setSelectedPost(null)}
-        onClick={(e) => {
-          if (e.target === dialogRef.current) setSelectedPost(null);
-        }}
-        className="w-full max-w-xl rounded-2xl border border-ledger-border bg-ledger-surface p-0 text-ledger-ink shadow-2xl backdrop:bg-black/50"
+        className="w-[min(780px,calc(100%-24px))] rounded-2xl border border-ledger-border bg-ledger-surface p-0 text-ledger-ink shadow-xl backdrop:bg-black/55"
       >
-        {selectedPost ? (
-          <div className="max-h-[85dvh] overflow-y-auto p-6">
-            <div className="flex items-start justify-between gap-3 border-b border-ledger-border pb-4">
+        {detailLoading || !postDetail ? (
+          <div className="flex h-64 items-center justify-center p-6 text-xs text-ledger-muted">
+            Loading post details...
+          </div>
+        ) : (
+          <div className="flex max-h-[85vh] flex-col">
+            <div className="flex items-start justify-between gap-4 border-b border-ledger-border px-5 py-4">
               <div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={selectedPost.status} />
-                  <span className="font-mono text-[11px] text-ledger-muted">
-                    {WASTE_CATEGORY_META[selectedPost.category].label}
-                  </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge status={postDetail.status} />
+                  {postDetail.isHidden ? (
+                    <span className="rounded-full bg-ledger-ochre/15 px-2 py-0.5 text-[10px] font-bold text-ledger-ochre">
+                      HIDDEN FROM FEED
+                    </span>
+                  ) : null}
                 </div>
-                <h2 className="mt-2 text-base font-bold text-ledger-ink">
-                  {selectedPost.title}
-                </h2>
+                <h3 className="mt-1.5 text-base font-bold text-ledger-ink">
+                  {postDetail.title}
+                </h3>
+                <p className="mt-0.5 text-xs text-ledger-muted">
+                  Seller: {postDetail.seller.fullName} ({postDetail.seller.phone})
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedPost(null)}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ledger-muted hover:bg-ledger-recessed hover:text-ledger-ink"
-                aria-label="Close modal"
+                aria-label="Close post details"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <div className="mt-4 space-y-4 text-xs">
-              <p className="leading-relaxed text-ledger-secondary">
-                {selectedPost.description}
-              </p>
+            <div className="flex gap-1 border-b border-ledger-border bg-ledger-recessed/50 px-5 py-2">
+              {(
+                [
+                  { id: "overview", label: "Edit & Controls" },
+                  {
+                    id: "comments",
+                    label: `Comments (${postDetail.comments.length})`,
+                  },
+                  {
+                    id: "engagement",
+                    label: `Likes & Saves (${postDetail.likes.length + postDetail.saves.length})`,
+                  },
+                  { id: "bids", label: `Bids (${postDetail.bids.length})` },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setDetailTab(t.id)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    detailTab === t.id
+                      ? "bg-ledger-forest text-ledger-forestInk"
+                      : "text-ledger-secondary hover:bg-ledger-recessed hover:text-ledger-ink"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
 
-              {selectedPost.photos.length > 0 ? (
-                <div className="grid grid-cols-3 gap-2">
-                  {selectedPost.photos.map((src, idx) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      key={idx}
-                      src={src}
-                      alt={`${selectedPost.title} photo ${idx + 1}`}
-                      className="h-24 w-full rounded-xl border border-ledger-border object-cover"
+            <div className="overflow-y-auto p-5 text-xs">
+              {detailTab === "overview" ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-ledger-secondary">
+                        Title
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.title}
+                        onChange={(e) =>
+                          setEditForm((f) => ({ ...f, title: e.target.value }))
+                        }
+                        className="h-9 w-full rounded-xl border border-ledger-border bg-ledger-canvas px-3 text-xs text-ledger-ink focus:border-ledger-forest focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-ledger-secondary">
+                        Category
+                      </label>
+                      <select
+                        value={editForm.category}
+                        onChange={(e) =>
+                          setEditForm((f) => ({
+                            ...f,
+                            category: e.target.value as WasteCategory,
+                          }))
+                        }
+                        className="h-9 w-full rounded-xl border border-ledger-border bg-ledger-canvas px-3 text-xs text-ledger-ink focus:border-ledger-forest focus:outline-none"
+                      >
+                        {WASTE_CATEGORIES.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {WASTE_CATEGORY_META[cat].label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-ledger-secondary">
+                        Estimated Weight (kg)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={editForm.estimatedWeightKg}
+                        onChange={(e) =>
+                          setEditForm((f) => ({
+                            ...f,
+                            estimatedWeightKg: e.target.value,
+                          }))
+                        }
+                        className="h-9 w-full rounded-xl border border-ledger-border bg-ledger-canvas px-3 font-mono text-xs text-ledger-ink focus:border-ledger-forest focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-ledger-secondary">
+                        Area
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.area}
+                        onChange={(e) =>
+                          setEditForm((f) => ({ ...f, area: e.target.value }))
+                        }
+                        className="h-9 w-full rounded-xl border border-ledger-border bg-ledger-canvas px-3 text-xs text-ledger-ink focus:border-ledger-forest focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-ledger-secondary">
+                      Description
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={editForm.description}
+                      onChange={(e) =>
+                        setEditForm((f) => ({
+                          ...f,
+                          description: e.target.value,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-ledger-border bg-ledger-canvas p-3 text-xs text-ledger-ink focus:border-ledger-forest focus:outline-none"
                     />
-                  ))}
-                </div>
-              ) : null}
+                  </div>
 
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-ledger-border bg-ledger-recessed/60 p-3.5">
-                <div>
-                  <p className="font-mono text-[10px] uppercase text-ledger-muted">
-                    Seller
-                  </p>
-                  <p className="mt-0.5 font-semibold text-ledger-ink">
-                    {selectedPost.seller.fullName}
-                  </p>
-                  <p className="font-mono text-[11px] text-ledger-secondary">
-                    {selectedPost.seller.phone}
-                  </p>
-                </div>
-                <div>
-                  <p className="font-mono text-[10px] uppercase text-ledger-muted">
-                    Pickup Window
-                  </p>
-                  <p className="mt-0.5 font-semibold text-ledger-ink">
-                    {selectedPost.pickupWindow}
-                  </p>
-                  <p className="text-[11px] text-ledger-secondary">
-                    {selectedPost.address}, {selectedPost.area}
-                  </p>
-                </div>
-              </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ledger-border pt-3">
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="small"
+                        variant="secondary"
+                        disabled={busyId === postDetail.id}
+                        onClick={() =>
+                          void handleToggleHidden(
+                            postDetail.id,
+                            !postDetail.isHidden,
+                          )
+                        }
+                      >
+                        {postDetail.isHidden ? (
+                          <>
+                            <Eye size={13} />
+                            Unhide Post
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff size={13} />
+                            Hide Post
+                          </>
+                        )}
+                      </Button>
+                      {postDetail.status !== "COMPLETED" &&
+                      postDetail.status !== "CANCELLED" ? (
+                        <Button
+                          size="small"
+                          variant="danger"
+                          disabled={busyId === postDetail.id}
+                          onClick={() =>
+                            void handleStatusChange(postDetail.id, "CANCELLED")
+                          }
+                        >
+                          <Ban size={13} />
+                          Cancel Listing
+                        </Button>
+                      ) : postDetail.status === "CANCELLED" ? (
+                        <Button
+                          size="small"
+                          variant="secondary"
+                          disabled={busyId === postDetail.id}
+                          onClick={() =>
+                            void handleStatusChange(postDetail.id, "OPEN")
+                          }
+                        >
+                          <RotateCcw size={13} />
+                          Reopen
+                        </Button>
+                      ) : null}
+                    </div>
+                    <Button
+                      size="small"
+                      disabled={busyId === postDetail.id}
+                      onClick={() => void handleSavePostEdit()}
+                    >
+                      Save Post Changes
+                    </Button>
+                  </div>
 
-              {selectedPost.transaction ? (
-                <div className="rounded-xl border border-ledger-forest/30 bg-ledger-forest/5 p-3.5">
-                  <p className="font-mono text-[10px] font-semibold uppercase text-ledger-forest">
-                    Completed Transaction
-                  </p>
-                  <div className="mt-2 grid grid-cols-3 gap-2 font-mono">
+                  <div className="flex items-center justify-between rounded-xl border border-ledger-crimson/30 bg-ledger-crimson/5 p-3.5">
                     <div>
-                      <span className="block text-[10px] text-ledger-muted">
-                        Actual Weight
-                      </span>
-                      <span className="font-bold text-ledger-ink">
-                        {selectedPost.transaction.actualWeightKg} kg
-                      </span>
+                      <p className="font-semibold text-ledger-crimson">
+                        Delete Post Permanently
+                      </p>
+                      <p className="text-[11px] text-ledger-secondary">
+                        Removes post, bids, comments, likes, and saves.
+                      </p>
                     </div>
-                    <div>
-                      <span className="block text-[10px] text-ledger-muted">
-                        Total Paid
-                      </span>
-                      <span className="font-bold text-ledger-forest">
-                        ৳
-                        {Math.round(
-                          selectedPost.transaction.totalAmountBdt,
-                        ).toLocaleString("en-BD")}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="block text-[10px] text-ledger-muted">
-                        Method
-                      </span>
-                      <span className="font-bold text-ledger-ink">
-                        {PAYMENT_METHOD_LABELS[
-                          selectedPost.transaction.paymentMethod
-                        ] ?? selectedPost.transaction.paymentMethod}
-                      </span>
-                    </div>
+                    {!confirmDelete ? (
+                      <Button
+                        size="small"
+                        variant="danger"
+                        onClick={() => setConfirmDelete(true)}
+                      >
+                        <Trash2 size={13} />
+                        Delete
+                      </Button>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="small"
+                          variant="secondary"
+                          onClick={() => setConfirmDelete(false)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          size="small"
+                          variant="danger"
+                          disabled={busyId === postDetail.id}
+                          onClick={() => void handleDeletePost()}
+                        >
+                          Confirm Delete
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : null}
+
+              {detailTab === "comments" ? (
+                postDetail.comments.length === 0 ? (
+                  <EmptyState
+                    title="No comments"
+                    description="No comments on this post yet."
+                  />
+                ) : (
+                  <div className="space-y-2.5">
+                    {postDetail.comments.map((c) => (
+                      <div
+                        key={c.id}
+                        className="rounded-xl border border-ledger-border p-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-semibold text-ledger-ink">
+                              {c.author.fullName} ({c.author.role})
+                            </p>
+                            <p className="mt-1 text-ledger-secondary">
+                              {c.body}
+                            </p>
+                            <p className="mt-1 text-[11px] text-ledger-muted">
+                              {c.likeCount} likes ·{" "}
+                              {new Date(c.createdAt).toLocaleString("en-BD")}
+                            </p>
+                          </div>
+                          <span className="rounded bg-ledger-recessed px-2 py-0.5 font-mono text-[10px] font-bold">
+                            {c.status}
+                          </span>
+                        </div>
+                        <div className="mt-2 flex gap-2">
+                          {c.status !== "VISIBLE" ? (
+                            <Button
+                              size="small"
+                              variant="secondary"
+                              disabled={busyId === c.id}
+                              onClick={() =>
+                                void handleModerateComment(c.id, "VISIBLE")
+                              }
+                            >
+                              Restore
+                            </Button>
+                          ) : (
+                            <Button
+                              size="small"
+                              variant="secondary"
+                              disabled={busyId === c.id}
+                              onClick={() =>
+                                void handleModerateComment(c.id, "HIDDEN")
+                              }
+                            >
+                              Hide
+                            </Button>
+                          )}
+                          {c.status !== "DELETED" ? (
+                            <Button
+                              size="small"
+                              variant="danger"
+                              disabled={busyId === c.id}
+                              onClick={() =>
+                                void handleModerateComment(c.id, "DELETED")
+                              }
+                            >
+                              Delete
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : null}
+
+              {detailTab === "engagement" ? (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <h4 className="mb-2 font-semibold text-ledger-ink">
+                      Likes ({postDetail.likes.length})
+                    </h4>
+                    {postDetail.likes.length === 0 ? (
+                      <p className="text-ledger-muted">No likes yet.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {postDetail.likes.map((l) => (
+                          <div
+                            key={l.id}
+                            className="flex items-center justify-between rounded-xl border border-ledger-border p-2.5"
+                          >
+                            <div>
+                              <p className="font-medium text-ledger-ink">
+                                {l.user.fullName}
+                              </p>
+                              <p className="text-[11px] text-ledger-muted">
+                                {l.user.phone} · {l.user.role}
+                              </p>
+                            </div>
+                            <span className="font-mono text-[10px] text-ledger-muted">
+                              {new Date(l.createdAt).toLocaleDateString("en-BD")}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <h4 className="mb-2 font-semibold text-ledger-ink">
+                      Saved By ({postDetail.saves.length})
+                    </h4>
+                    {postDetail.saves.length === 0 ? (
+                      <p className="text-ledger-muted">No saves yet.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {postDetail.saves.map((s) => (
+                          <div
+                            key={s.id}
+                            className="flex items-center justify-between rounded-xl border border-ledger-border p-2.5"
+                          >
+                            <div>
+                              <p className="font-medium text-ledger-ink">
+                                {s.user.fullName}
+                              </p>
+                              <p className="text-[11px] text-ledger-muted">
+                                {s.user.phone} · {s.user.role}
+                              </p>
+                            </div>
+                            <span className="font-mono text-[10px] text-ledger-muted">
+                              {new Date(s.createdAt).toLocaleDateString("en-BD")}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+
+              {detailTab === "bids" ? (
+                postDetail.bids.length === 0 ? (
+                  <EmptyState
+                    title="No bids"
+                    description="No recyclers have bid on this post yet."
+                  />
+                ) : (
+                  <div className="space-y-2.5">
+                    {postDetail.bids.map((b) => (
+                      <div
+                        key={b.id}
+                        className="flex items-center justify-between rounded-xl border border-ledger-border p-3"
+                      >
+                        <div>
+                          <p className="font-semibold text-ledger-ink">
+                            {b.recycler.recycler?.businessName ??
+                              b.recycler.fullName}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-ledger-muted">
+                            {b.recycler.phone} · ৳{b.pricePerKg}/kg · Est. ৳
+                            {Math.round(b.estimatedTotalBdt)}
+                          </p>
+                        </div>
+                        <StatusBadge status={b.status} />
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : null}
             </div>
           </div>
-        ) : null}
+        )}
       </dialog>
     </div>
   );

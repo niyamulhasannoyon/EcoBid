@@ -31,7 +31,7 @@ function formatNotificationText(item: NotificationItem): string {
     case "POST_SOLD":
       return `Pickup completed & settled for ${postTitle}`;
     case "MODERATION_WARNING":
-      return "EcoBid moderation notice: please review community guidelines.";
+      return "ReValue moderation notice: please review community guidelines.";
     default:
       return "New community update";
   }

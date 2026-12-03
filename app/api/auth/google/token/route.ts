@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
       return errorResponse(
         resolved.errorCode.toUpperCase(),
         resolved.errorCode === "admin_unauthorized"
-          ? "This Google account is not authorized for EcoBid Admin access."
+          ? "This Google account is not authorized for ReValue Admin access."
           : "Your Google account email must be verified.",
         403,
       );

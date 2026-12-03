@@ -159,7 +159,7 @@ export function HouseholdDashboard() {
     return true;
   });
 
-  const firstName = user?.fullName?.split(" ")[0] ?? "EcoBid";
+  const firstName = user?.fullName?.split(" ")[0] ?? "ReValue";
 
   return (
     <MobileAppShell<HouseholdTab>

@@ -31,6 +31,11 @@ export function OverviewSection({
 
   const attentionItems = [
     {
+      count: stats.openReports,
+      label: "Open content reports",
+      section: "reports" as AdminSection,
+    },
+    {
       count: stats.pendingRecyclers,
       label: "Pending NID reviews",
       section: "recyclers" as AdminSection,
@@ -104,6 +109,64 @@ export function OverviewSection({
             {stats.recyclerCount} buyers
           </p>
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => onNavigate("community")}
+          className="rounded-xl border border-ledger-border bg-ledger-surface p-4 text-left transition hover:bg-ledger-recessed"
+        >
+          <p className="text-xs text-ledger-secondary">Community comments</p>
+          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-ledger-ink">
+            {stats.totalComments}
+          </p>
+          <p className="mt-1 font-mono text-[11px] tabular-nums text-ledger-muted">
+            {stats.hiddenComments} hidden/deleted
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate("community")}
+          className="rounded-xl border border-ledger-border bg-ledger-surface p-4 text-left transition hover:bg-ledger-recessed"
+        >
+          <p className="text-xs text-ledger-secondary">Total likes</p>
+          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-ledger-ink">
+            {stats.totalPostLikes + stats.totalCommentLikes}
+          </p>
+          <p className="mt-1 font-mono text-[11px] tabular-nums text-ledger-muted">
+            {stats.totalPostLikes} post · {stats.totalCommentLikes} comment
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate("posts")}
+          className="rounded-xl border border-ledger-border bg-ledger-surface p-4 text-left transition hover:bg-ledger-recessed"
+        >
+          <p className="text-xs text-ledger-secondary">Marketplace bids</p>
+          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-ledger-ink">
+            {stats.totalBids}
+          </p>
+          <p className="mt-1 font-mono text-[11px] tabular-nums text-ledger-muted">
+            {stats.hiddenPosts} hidden posts
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate("users")}
+          className="rounded-xl border border-ledger-border bg-ledger-surface p-4 text-left transition hover:bg-ledger-recessed"
+        >
+          <p className="text-xs text-ledger-secondary">User restrictions</p>
+          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-ledger-ink">
+            {stats.suspendedUsers + stats.mutedUsers}
+          </p>
+          <p className="mt-1 font-mono text-[11px] tabular-nums text-ledger-muted">
+            {stats.suspendedUsers} suspended · {stats.mutedUsers} muted
+          </p>
+        </button>
       </div>
 
       {attentionItems.length > 0 ? (

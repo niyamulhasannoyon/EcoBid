@@ -46,7 +46,7 @@ export function AuthSplitLayout({
 
       {/* Right Desktop Brand Panel (hidden on mobile/tablet) */}
       <aside
-        aria-label="EcoBid trust highlights"
+        aria-label="ReValue trust highlights"
         className="relative hidden overflow-hidden bg-hero-gradient p-10 text-white lg:col-span-6 lg:flex lg:flex-col lg:justify-between xl:p-14"
       >
         {/* Subtle radial glow mesh */}
