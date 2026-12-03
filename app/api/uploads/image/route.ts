@@ -66,7 +66,12 @@ export async function POST(request: NextRequest) {
   }
 
   const purposeRaw = formData.get("purpose");
-  const folder = purposeRaw === "nid" ? "nid" : "posts";
+  const folder =
+    purposeRaw === "nid"
+      ? "nid"
+      : purposeRaw === "avatar"
+        ? "avatars"
+        : "posts";
 
   let thumbBytes: Uint8Array | null = null;
   let thumbMimeType: ReturnType<typeof detectImageMimeType> = null;

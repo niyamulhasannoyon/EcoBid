@@ -39,28 +39,6 @@ export function StepProgress({
           className="h-full w-full origin-left rounded-full bg-hero-gradient transition-transform duration-300"
         />
       </div>
-
-      <div className="mt-2 flex items-center justify-between gap-1.5">
-        {stepLabels.map((label, idx) => {
-          const stepNumber = idx + 1;
-          const active = stepNumber === safeStep;
-          const completed = stepNumber < safeStep;
-          return (
-            <span
-              key={label}
-              className={`truncate text-[11px] font-medium transition-colors duration-150 ${
-                active
-                  ? "font-semibold text-ledger-ink"
-                  : completed
-                    ? "text-ledger-accentInk"
-                    : "text-ledger-muted"
-              }`}
-            >
-              {label}
-            </span>
-          );
-        })}
-      </div>
     </div>
   );
 }

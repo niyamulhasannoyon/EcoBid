@@ -1,0 +1,296 @@
+"use client";
+
+import { LoaderCircle, Minus, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { Button } from "@/components/ui/button";
+import { TextareaField } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
+import { apiFetch } from "@/lib/api-client";
+import { WASTE_CATEGORY_META } from "@/lib/constants";
+import { triggerHaptic } from "@/lib/native";
+import type { MarketRateItem, WasteCategory } from "@/types/marketplace";
+
+const ETA_PRESETS = ["1 hr", "2 hrs", "Today", "Tomorrow"] as const;
+
+export interface BidTargetPost {
+  id: string;
+  title: string;
+  category: WasteCategory;
+  estimatedWeightKg: number;
+  topPricePerKg?: number | null;
+  myBid?: {
+    pricePerKg: number;
+    pickupEta: string | null;
+    note: string | null;
+  } | null;
+}
+
+interface BidBottomSheetProps {
+  open: boolean;
+  post: BidTargetPost | null;
+  marketRate?: MarketRateItem;
+  onClose: () => void;
+  onSuccess?: () => Promise<void> | void;
+}
+
+export function BidBottomSheet({
+  open,
+  post,
+  marketRate,
+  onClose,
+  onSuccess,
+}: BidBottomSheetProps) {
+  const { showToast } = useToast();
+  const [pricePerKg, setPricePerKg] = useState("");
+  const [pickupEta, setPickupEta] = useState("2 hrs");
+  const [bidNote, setBidNote] = useState("");
+  const [showNote, setShowNote] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const meta = post ? WASTE_CATEGORY_META[post.category] : null;
+  const refMin = marketRate?.minPriceBdt ?? meta?.defaultMin ?? 10;
+  const refMax = marketRate?.maxPriceBdt ?? meta?.defaultMax ?? 30;
+
+  useEffect(() => {
+    if (!open || !post) return;
+    const defaultPrice = post.myBid
+      ? post.myBid.pricePerKg
+      : post.topPricePerKg
+        ? post.topPricePerKg + 1
+        : refMin;
+    setPricePerKg(String(defaultPrice));
+    setPickupEta(post.myBid?.pickupEta || "2 hrs");
+    setBidNote(post.myBid?.note ?? "");
+    setShowNote(Boolean(post.myBid?.note));
+    setError("");
+  }, [open, post, refMin]);
+
+  const quickPrices = useMemo(() => {
+    if (!post) return [];
+    const mid = Math.round((refMin + refMax) / 2);
+    const candidates = [refMin, mid, refMax];
+    if (typeof post.topPricePerKg === "number" && post.topPricePerKg > 0) {
+      candidates.push(post.topPricePerKg + 1, post.topPricePerKg + 2);
+    }
+    return Array.from(new Set(candidates.filter((v) => v >= 1)))
+      .sort((a, b) => a - b)
+      .slice(0, 4);
+  }, [post, refMin, refMax]);
+
+  const parsedPrice = Number(pricePerKg);
+  const validPrice = Number.isFinite(parsedPrice) && parsedPrice > 0 ? parsedPrice : 0;
+  const estimatedTotal = post ? Math.round(validPrice * post.estimatedWeightKg) : 0;
+
+  const adjustPrice = (delta: number) => {
+    void triggerHaptic("light");
+    const next = Math.max(1, Math.round((validPrice + delta) * 2) / 2);
+    setPricePerKg(String(next));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!post) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { response, result } = await apiFetch(`/api/posts/${post.id}/bids`, {
+        method: "POST",
+        body: JSON.stringify({
+          pricePerKg: Number(pricePerKg),
+          pickupEta,
+          note: bidNote,
+        }),
+      });
+      if (!response.ok || !result.success) {
+        setError(result.error?.message ?? "Unable to submit offer.");
+        void triggerHaptic("error");
+        return;
+      }
+      void triggerHaptic("success");
+      showToast({
+        title: post.myBid ? "Offer updated" : "Offer sent",
+        description: `৳${pricePerKg}/kg · Est. ৳${estimatedTotal}`,
+      });
+      onClose();
+      if (onSuccess) await onSuccess();
+    } catch {
+      setError("Connection error. Try again.");
+      void triggerHaptic("error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <BottomSheet
+      open={open && Boolean(post)}
+      onClose={onClose}
+      title={post?.title ?? "Offer"}
+      subtitle={
+        post && meta ? `${meta.shortLabel} · ${post.estimatedWeightKg} kg` : undefined
+      }
+    >
+      {post ? (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Guide & Current Top Bid */}
+          <div className="flex items-center justify-between rounded-xl border border-ledger-border bg-ledger-recessed px-3.5 py-2 text-xs">
+            <span className="font-mono font-semibold tabular-nums text-ledger-secondary">
+              Guide ৳{refMin}–{refMax}/kg
+            </span>
+            {typeof post.topPricePerKg === "number" ? (
+              <span className="font-mono font-bold tabular-nums text-ledger-accentInk">
+                Top ৳{post.topPricePerKg}/kg
+              </span>
+            ) : (
+              <span className="font-semibold text-ledger-muted">No bids yet</span>
+            )}
+          </div>
+
+          {/* Price Stepper + Input */}
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label
+                htmlFor="bid-price-input"
+                className="text-xs font-semibold text-ledger-secondary"
+              >
+                Offer (৳/kg)
+              </label>
+              <span className="font-mono text-xs font-bold tabular-nums text-ledger-forest">
+                Total ≈ ৳{estimatedTotal}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Decrease price"
+                onClick={() => adjustPrice(-1)}
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-ledger-border bg-ledger-recessed text-ledger-ink transition active:scale-95"
+              >
+                <Minus size={16} />
+              </button>
+              <input
+                id="bid-price-input"
+                type="number"
+                step="0.5"
+                min="1"
+                required
+                inputMode="decimal"
+                value={pricePerKg}
+                onChange={(e) => setPricePerKg(e.target.value)}
+                className="h-12 min-w-0 flex-1 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-center font-mono text-lg font-extrabold tabular-nums text-ledger-ink outline-none focus:border-ledger-forest focus:ring-4 focus:ring-ledger-ringFocus"
+              />
+              <button
+                type="button"
+                aria-label="Increase price"
+                onClick={() => adjustPrice(1)}
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-ledger-border bg-ledger-recessed text-ledger-ink transition active:scale-95"
+              >
+                <Plus size={16} />
+              </button>
+            </div>
+
+            {/* 1-tap Quick Price Chips */}
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {quickPrices.map((val) => {
+                const selected = validPrice === val;
+                const isBeatTop =
+                  typeof post.topPricePerKg === "number" &&
+                  val > post.topPricePerKg;
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => {
+                      void triggerHaptic("light");
+                      setPricePerKg(String(val));
+                    }}
+                    className={`h-8 rounded-lg border px-2.5 font-mono text-xs font-bold tabular-nums transition active:scale-95 ${
+                      selected
+                        ? "border-ledger-forest bg-ledger-forest text-ledger-forestInk"
+                        : isBeatTop
+                          ? "border-ledger-forest/40 bg-ledger-forest/10 text-ledger-accentInk"
+                          : "border-ledger-border bg-ledger-recessed/70 text-ledger-secondary"
+                    }`}
+                  >
+                    ৳{val}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 1-tap Pickup ETA */}
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-ledger-secondary">
+              Pickup ETA
+            </p>
+            <div className="grid grid-cols-4 gap-1.5">
+              {ETA_PRESETS.map((eta) => {
+                const active = pickupEta === eta;
+                return (
+                  <button
+                    key={eta}
+                    type="button"
+                    onClick={() => {
+                      void triggerHaptic("light");
+                      setPickupEta(eta);
+                    }}
+                    className={`h-10 rounded-xl border text-xs font-bold transition active:scale-95 ${
+                      active
+                        ? "border-ledger-forest bg-ledger-forest text-ledger-forestInk"
+                        : "border-ledger-border bg-ledger-recessed/60 text-ledger-secondary"
+                    }`}
+                  >
+                    {eta}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Optional Note Toggle */}
+          {showNote ? (
+            <TextareaField
+              label="Note (optional)"
+              placeholder="Short note..."
+              value={bidNote}
+              onChange={(e) => setBidNote(e.target.value)}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowNote(true)}
+              className="text-xs font-semibold text-ledger-accentInk hover:underline"
+            >
+              + Add note
+            </button>
+          )}
+
+          {error ? (
+            <p
+              role="alert"
+              className="rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3 py-2 text-xs font-medium text-ledger-crimson"
+            >
+              {error}
+            </p>
+          ) : null}
+
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy ? (
+              <>
+                <LoaderCircle size={16} className="animate-spin" /> Sending...
+              </>
+            ) : post.myBid ? (
+              `Update · ৳${estimatedTotal}`
+            ) : (
+              `Send Offer · ৳${estimatedTotal}`
+            )}
+          </Button>
+        </form>
+      ) : null}
+    </BottomSheet>
+  );
+}

@@ -74,12 +74,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const parsed = new URL(rawUrl);
         const token = parsed.searchParams.get("token");
+        const avatarUrl = parsed.searchParams.get("avatarUrl");
         const error = parsed.searchParams.get("error");
-        if (token) {
+        const rawRedirect = parsed.searchParams.get("redirect");
+        const safeRedirect =
+          rawRedirect &&
+          rawRedirect.startsWith("/") &&
+          !rawRedirect.startsWith("//")
+            ? rawRedirect
+            : "/dashboard/household";
+        if (avatarUrl) {
+          void apiFetch<{ user: User }>("/api/profile", {
+            method: "PATCH",
+            body: JSON.stringify({ avatarUrl }),
+          }).then(({ response, result }) => {
+            if (response.ok && result.success && result.data) {
+              setUser(result.data.user);
+            }
+          });
+        } else if (token) {
           void saveSessionToken(token).then(() =>
             refresh().then(() => {
               if (typeof window !== "undefined") {
-                window.location.replace("/admin");
+                window.location.replace(safeRedirect);
               }
             }),
           );

@@ -26,6 +26,8 @@ import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
 import { triggerHaptic } from "@/lib/native";
+import { useForegroundPolling } from "@/lib/use-polling";
+import { useRealtimeEvents } from "@/lib/use-realtime";
 import type {
   DisputeItem,
   MarketRateItem,
@@ -116,6 +118,29 @@ export function AdminDashboard() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const sseConnected = useRealtimeEvents((event) => {
+    if (
+      event.type === "admin:updated" ||
+      event.type === "community:post_created" ||
+      event.type === "community:post_updated" ||
+      event.type === "community:post_deleted" ||
+      event.type === "marketplace:bid_created" ||
+      event.type === "marketplace:bid_accepted" ||
+      event.type === "marketplace:pickup_updated"
+    ) {
+      void loadData(false);
+      setRefreshKey((k) => k + 1);
+    }
+  }, true);
+
+  useForegroundPolling(
+    () => {
+      void loadData(false);
+    },
+    sseConnected ? 20_000 : 6_000,
+    true,
+  );
 
   const handleRefresh = () => {
     setRefreshKey((k) => k + 1);

@@ -1,4 +1,4 @@
-import { Check, Circle } from "lucide-react";
+import { Check } from "lucide-react";
 
 interface PasswordStrengthProps {
   password: string;
@@ -8,15 +8,17 @@ export function PasswordStrength({ password }: PasswordStrengthProps) {
   if (!password) return null;
 
   const rules = [
-    { label: "8+ characters", met: password.length >= 8 },
-    { label: "Lowercase (a–z)", met: /[a-z]/.test(password) },
-    { label: "Uppercase (A–Z)", met: /[A-Z]/.test(password) },
-    { label: "Number (0–9)", met: /\d/.test(password) },
-    { label: "Symbol (@, #, $)", met: /[^A-Za-z0-9]/.test(password) },
+    { label: "8+ chars", met: password.length >= 8 },
+    { label: "a–z", met: /[a-z]/.test(password) },
+    { label: "A–Z", met: /[A-Z]/.test(password) },
+    { label: "0–9", met: /\d/.test(password) },
+    { label: "Symbol", met: /[^A-Za-z0-9]/.test(password) },
     { label: "No spaces", met: !/\s/.test(password) },
   ];
 
-  const metCount = rules.filter((r) => r.met).length;
+  const unmetRules = rules.filter((r) => !r.met);
+  const metCount = rules.length - unmetRules.length;
+  const allMet = unmetRules.length === 0;
   const score =
     metCount <= 2 ? 1 : metCount <= 4 ? 2 : metCount === 5 ? 3 : 4;
 
@@ -30,7 +32,7 @@ export function PasswordStrength({ password }: PasswordStrengthProps) {
           : { label: "Strong", barClass: "bg-ledger-forest", textClass: "text-ledger-accentInk" };
 
   return (
-    <div className="mt-2.5 space-y-2.5" aria-live="polite">
+    <div className="mt-2 space-y-1.5" aria-live="polite">
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-1 gap-1.5" aria-hidden="true">
           {[0, 1, 2, 3].map((segment) => {
@@ -51,28 +53,24 @@ export function PasswordStrength({ password }: PasswordStrengthProps) {
             );
           })}
         </div>
-        <span className={`text-[11px] font-bold ${meta.textClass}`}>
+        <span className={`inline-flex items-center gap-1 text-[11px] font-bold ${meta.textClass}`}>
+          {allMet ? <Check size={12} strokeWidth={2.5} aria-hidden="true" /> : null}
           {meta.label}
         </span>
       </div>
 
-      <ul className="grid grid-cols-2 gap-x-3 gap-y-1">
-        {rules.map((rule) => (
-          <li
-            key={rule.label}
-            className={`flex items-center gap-1.5 text-[11px] transition-colors duration-150 ${
-              rule.met ? "font-medium text-ledger-accentInk" : "text-ledger-muted"
-            }`}
-          >
-            {rule.met ? (
-              <Check size={12} strokeWidth={2.5} aria-hidden="true" />
-            ) : (
-              <Circle size={10} aria-hidden="true" className="opacity-60" />
-            )}
-            <span>{rule.label}</span>
-          </li>
-        ))}
-      </ul>
+      {!allMet ? (
+        <ul className="flex flex-wrap items-center gap-1" aria-label="Missing password requirements">
+          {unmetRules.map((rule) => (
+            <li
+              key={rule.label}
+              className="rounded-full border border-ledger-border bg-ledger-recessed/70 px-2 py-0.5 text-[11px] font-medium text-ledger-muted"
+            >
+              {rule.label}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

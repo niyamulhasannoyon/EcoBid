@@ -195,6 +195,7 @@ export const feedCommentSelect = {
     select: {
       id: true,
       fullName: true,
+      avatarUrl: true,
       role: true,
       recycler: {
         select: {
@@ -232,6 +233,7 @@ export function buildFeedPostSelect(viewerId: string) {
       select: {
         id: true,
         fullName: true,
+        avatarUrl: true,
         area: true,
         ratingAvg: true,
         ratingCount: true,
@@ -323,6 +325,7 @@ export function serializeFeedComment(
         ? (comment.author.recycler?.businessName ?? null)
         : null,
       initials: getAvatarInitials(displayName),
+      avatarUrl: comment.author.avatarUrl ?? null,
       avatarColor: getAvatarTone(comment.author.id),
     },
     canEdit: isVisible && isAuthor && withinEditWindow,
@@ -375,6 +378,7 @@ export function serializeFeedPost(
       ratingAvg: post.seller.ratingAvg,
       ratingCount: post.seller.ratingCount,
       initials: getAvatarInitials(sellerDisplayName),
+      avatarUrl: post.seller.avatarUrl ?? null,
       avatarColor: getAvatarTone(post.seller.id),
     },
     bidSummary: {

@@ -75,6 +75,7 @@ export function CommentItem({
         <Avatar
           initials={comment.author.initials}
           color={comment.author.avatarColor}
+          src={comment.author.avatarUrl}
           size="sm"
           label={comment.author.displayName}
         />

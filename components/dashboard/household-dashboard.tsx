@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { CommunityFeed } from "@/components/community/CommunityFeed";
 import { NotificationBell } from "@/components/community/NotificationBell";
+import { MarketRatesStrip } from "@/components/dashboard/market-rates-strip";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
 import { MobileAppShell } from "@/components/mobile/app-shell";
 import {
@@ -23,6 +24,7 @@ import {
   ProfileTab,
   RatingBottomSheet,
   StatusBadge,
+  useProfileTabReturnEffect,
 } from "@/components/mobile/shared-ui";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -37,6 +39,7 @@ import {
 } from "@/lib/constants";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
+import { useRealtimeEvents } from "@/lib/use-realtime";
 import type { MarketRateItem, WastePostItem } from "@/types/marketplace";
 
 type HouseholdTab = "community" | "post" | "orders" | "profile";
@@ -52,6 +55,8 @@ export function HouseholdDashboard() {
   const { user } = useAuth();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<HouseholdTab>("community");
+  const openProfileTab = useCallback(() => setActiveTab("profile"), []);
+  useProfileTabReturnEffect(openProfileTab);
   const [communityRefreshKey, setCommunityRefreshKey] = useState(0);
   const [posts, setPosts] = useState<WastePostItem[]>([]);
   const [stats, setStats] = useState<HouseholdStats>({
@@ -110,7 +115,27 @@ export function HouseholdDashboard() {
     void loadData();
   }, [loadData]);
 
-  useForegroundPolling(() => loadData(false), 15_000, activeTab !== "profile");
+  const sseConnected = useRealtimeEvents(
+    (event) => {
+      if (
+        event.type === "community:post_created" ||
+        event.type === "community:post_updated" ||
+        event.type === "community:post_deleted" ||
+        event.type === "marketplace:bid_created" ||
+        event.type === "marketplace:bid_accepted" ||
+        event.type === "marketplace:pickup_updated"
+      ) {
+        void loadData(false);
+      }
+    },
+    activeTab !== "profile",
+  );
+
+  useForegroundPolling(
+    () => loadData(false),
+    sseConnected ? 20_000 : 5_000,
+    activeTab !== "profile",
+  );
 
   const handleTabChange = (tab: HouseholdTab) => {
     if (tab === "post") {
@@ -179,7 +204,7 @@ export function HouseholdDashboard() {
       ) : null}
 
       {activeTab === "community" ? (
-        <div className="space-y-5">
+        <div className="space-y-3">
           {loading ? (
             <HeroLedgerSkeleton />
           ) : (
@@ -249,46 +274,7 @@ export function HouseholdDashboard() {
             </div>
           ) : null}
 
-          <section>
-            <div className="mb-2 flex items-center justify-between px-0.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-ledger-secondary">
-                Today&apos;s rates
-              </h2>
-              <span className="font-mono text-[11px] font-semibold text-ledger-muted">
-                BDT / kg
-              </span>
-            </div>
-            <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1">
-              {rates.map((rate) => {
-                const meta = WASTE_CATEGORY_META[rate.category];
-                return (
-                  <div
-                    key={rate.category}
-                    className="flex w-[122px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-ledger-border bg-ledger-surface p-2.5 shadow-ledger"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span
-                        className="flex h-7 w-7 items-center justify-center rounded-xl"
-                        style={{ backgroundColor: `${meta.swatchColor}16` }}
-                      >
-                        <WasteCategoryGlyph category={rate.category} size={14} />
-                      </span>
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: meta.swatchColor }}
-                      />
-                    </div>
-                    <p className="mt-1.5 text-[11px] font-bold text-ledger-ink">
-                      {meta.shortLabel}
-                    </p>
-                    <p className="font-mono text-[11px] font-bold tabular-nums text-ledger-accentInk">
-                      ৳{rate.minPriceBdt}–{rate.maxPriceBdt}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+          <MarketRatesStrip rates={rates} />
 
           <section aria-label="Community marketplace feed">
             <CommunityFeed

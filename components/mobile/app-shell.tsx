@@ -3,7 +3,7 @@
 import { RefreshCw } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Brand, BrandMark } from "@/components/site/brand";
+import { BrandMark } from "@/components/site/brand";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { triggerHaptic } from "@/lib/native";
 
@@ -48,30 +48,24 @@ export function MobileAppShell<T extends string>({
         <header className="sticky top-0 z-30 border-b border-ledger-border/80 bg-ledger-canvas/90 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md">
           <div className="flex h-[58px] items-center justify-between gap-2 px-4">
             <div className="flex min-w-0 items-center gap-2.5">
-              {title ? (
-                <>
-                  <BrandMark size={30} />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h1 className="truncate text-[17px] font-extrabold leading-tight tracking-[-0.025em] text-ledger-ink">
-                        {title}
-                      </h1>
-                      {roleBadge ? (
-                        <span className="shrink-0 rounded-full border border-ledger-glassBorder bg-ledger-forest/10 px-2 py-0.5 text-[10px] font-bold text-ledger-accentInk">
-                          {roleBadge}
-                        </span>
-                      ) : null}
-                    </div>
-                    {subtitle ? (
-                      <p className="truncate text-[11px] font-medium text-ledger-muted">
-                        {subtitle}
-                      </p>
-                    ) : null}
-                  </div>
-                </>
-              ) : (
-                <Brand compact href="#" />
-              )}
+              <BrandMark size={30} />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-[17px] font-extrabold leading-tight tracking-[-0.03em] text-ledger-ink">
+                    EcoBid
+                  </span>
+                  {roleBadge ? (
+                    <span className="shrink-0 rounded-full border border-ledger-glassBorder bg-ledger-forest/10 px-2 py-0.5 text-[10px] font-bold text-ledger-accentInk">
+                      {roleBadge}
+                    </span>
+                  ) : null}
+                </div>
+                {subtitle ? (
+                  <p className="truncate text-[11px] font-medium text-ledger-muted">
+                    {subtitle}
+                  </p>
+                ) : null}
+              </div>
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
@@ -101,7 +95,7 @@ export function MobileAppShell<T extends string>({
         </header>
 
         {/* Scrollable App Content */}
-        <main className="flex-1 px-4 pt-4 pb-6">
+        <main className="flex-1 px-4 pt-3.5 pb-6" aria-label={title || undefined}>
           <div key={activeTab} className="eco-fade-in">
             {children}
           </div>

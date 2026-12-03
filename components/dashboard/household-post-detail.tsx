@@ -37,6 +37,7 @@ import {
 } from "@/lib/constants";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
+import { useRealtimeEvents } from "@/lib/use-realtime";
 import type { WastePostItem } from "@/types/marketplace";
 
 type HouseholdNavTab = "community" | "post" | "orders" | "profile";
@@ -82,7 +83,26 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
     void loadPost();
   }, [loadPost]);
 
-  useForegroundPolling(() => loadPost(false), 15_000, Boolean(postId));
+  const sseConnected = useRealtimeEvents(
+    (event) => {
+      if (
+        (event.type === "community:post_updated" ||
+          event.type === "marketplace:bid_created" ||
+          event.type === "marketplace:bid_accepted" ||
+          event.type === "marketplace:pickup_updated") &&
+        event.payload.postId === postId
+      ) {
+        void loadPost(false);
+      }
+    },
+    Boolean(postId),
+  );
+
+  useForegroundPolling(
+    () => loadPost(false),
+    sseConnected ? 20_000 : 4_000,
+    Boolean(postId),
+  );
 
   const handleTabChange = (tab: HouseholdNavTab) => {
     if (tab === "post") {

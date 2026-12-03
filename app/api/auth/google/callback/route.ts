@@ -1,14 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { assertAuthConfigured, AUTH_COOKIE, createAuthToken } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { getDashboardPathForRole } from "@/lib/geo";
 import {
   ANDROID_APP_CALLBACK_URL,
   getGoogleCallbackUrl,
   getGoogleOAuthConfig,
   getRequestOrigin,
+  GOOGLE_OAUTH_MODE_COOKIE,
+  GOOGLE_OAUTH_NEXT_COOKIE,
   GOOGLE_OAUTH_PLATFORM_COOKIE,
   GOOGLE_OAUTH_STATE_COOKIE,
+  normalizeGoogleAvatarUrl,
   resolveAdminUserFromGoogleProfile,
+  resolveUserFromGoogleProfile,
 } from "@/lib/google-oauth";
+import { authenticateRequest } from "@/lib/server-auth";
 
 interface GoogleTokenResponse {
   access_token?: string;
@@ -20,21 +27,37 @@ interface GoogleUserInfo {
   email?: string;
   email_verified?: boolean;
   name?: string;
+  picture?: string;
+}
+
+function clearOAuthCookies(response: NextResponse) {
+  response.cookies.delete(GOOGLE_OAUTH_STATE_COOKIE);
+  response.cookies.delete(GOOGLE_OAUTH_PLATFORM_COOKIE);
+  response.cookies.delete(GOOGLE_OAUTH_MODE_COOKIE);
+  response.cookies.delete(GOOGLE_OAUTH_NEXT_COOKIE);
 }
 
 function redirectWithError(
   origin: string,
   platform: string | undefined,
+  mode: "user" | "admin" | "avatar",
   code: string,
+  safeNext?: string | null,
 ) {
+  const loginPath =
+    mode === "admin"
+      ? `/login?admin=1&error=${encodeURIComponent(code)}`
+      : mode === "avatar"
+        ? `${safeNext ?? "/dashboard"}?tab=profile&error=${encodeURIComponent(code)}`
+        : `/login?error=${encodeURIComponent(code)}`;
+
   const target =
     platform === "android"
       ? `${ANDROID_APP_CALLBACK_URL}?error=${encodeURIComponent(code)}`
-      : new URL(`/login?admin=1&error=${encodeURIComponent(code)}`, origin);
+      : new URL(loginPath, origin);
 
   const response = NextResponse.redirect(target);
-  response.cookies.delete(GOOGLE_OAUTH_STATE_COOKIE);
-  response.cookies.delete(GOOGLE_OAUTH_PLATFORM_COOKIE);
+  clearOAuthCookies(response);
   return response;
 }
 
@@ -42,10 +65,18 @@ export async function GET(request: NextRequest) {
   const origin = getRequestOrigin(request);
   const { searchParams } = request.nextUrl;
   const platform = request.cookies.get(GOOGLE_OAUTH_PLATFORM_COOKIE)?.value;
+  const rawMode = request.cookies.get(GOOGLE_OAUTH_MODE_COOKIE)?.value;
+  const mode: "user" | "admin" | "avatar" =
+    rawMode === "user" ? "user" : rawMode === "avatar" ? "avatar" : "admin";
+  const rawNext = request.cookies.get(GOOGLE_OAUTH_NEXT_COOKIE)?.value;
+  const safeNext =
+    rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
+      ? rawNext
+      : null;
 
   const oauthError = searchParams.get("error");
   if (oauthError) {
-    return redirectWithError(origin, platform, "google_access_denied");
+    return redirectWithError(origin, platform, mode, "google_access_denied", safeNext);
   }
 
   const code = searchParams.get("code");
@@ -53,7 +84,7 @@ export async function GET(request: NextRequest) {
   const expectedState = request.cookies.get(GOOGLE_OAUTH_STATE_COOKIE)?.value;
 
   if (!code || !state || !expectedState || state !== expectedState) {
-    return redirectWithError(origin, platform, "google_invalid_state");
+    return redirectWithError(origin, platform, mode, "google_invalid_state", safeNext);
   }
 
   try {
@@ -74,12 +105,22 @@ export async function GET(request: NextRequest) {
     });
 
     if (!tokenRes.ok) {
-      return redirectWithError(origin, platform, "google_token_exchange_failed");
+      return redirectWithError(
+        origin,
+        platform,
+        mode,
+        "google_token_exchange_failed",
+      );
     }
 
     const tokenData = (await tokenRes.json()) as GoogleTokenResponse;
     if (!tokenData.access_token) {
-      return redirectWithError(origin, platform, "google_token_exchange_failed");
+      return redirectWithError(
+        origin,
+        platform,
+        mode,
+        "google_token_exchange_failed",
+      );
     }
 
     const userInfoRes = await fetch(
@@ -92,30 +133,84 @@ export async function GET(request: NextRequest) {
     );
 
     if (!userInfoRes.ok) {
-      return redirectWithError(origin, platform, "google_profile_failed");
+      return redirectWithError(origin, platform, mode, "google_profile_failed");
     }
 
     const profile = (await userInfoRes.json()) as GoogleUserInfo;
-    const resolved = await resolveAdminUserFromGoogleProfile({
-      email: profile.email,
-      emailVerified: profile.email_verified,
-      name: profile.name,
-    });
+
+    if (mode === "avatar") {
+      const avatarUrl = normalizeGoogleAvatarUrl(profile.picture);
+      if (!avatarUrl) {
+        return redirectWithError(
+          origin,
+          platform,
+          mode,
+          "google_no_picture",
+          safeNext,
+        );
+      }
+
+      if (platform === "android") {
+        const response = NextResponse.redirect(
+          `${ANDROID_APP_CALLBACK_URL}?avatarUrl=${encodeURIComponent(avatarUrl)}`,
+        );
+        clearOAuthCookies(response);
+        return response;
+      }
+
+      const auth = await authenticateRequest(request);
+      if (auth.error) {
+        return redirectWithError(
+          origin,
+          platform,
+          mode,
+          "google_auth_required",
+          safeNext,
+        );
+      }
+
+      await prisma.user.update({
+        where: { id: auth.user.id },
+        data: { avatarUrl },
+      });
+
+      const destination = safeNext ?? getDashboardPathForRole(auth.user.role);
+      const response = NextResponse.redirect(
+        new URL(`${destination}?tab=profile&avatar_synced=1`, origin),
+      );
+      clearOAuthCookies(response);
+      return response;
+    }
+
+    const resolved =
+      mode === "admin"
+        ? await resolveAdminUserFromGoogleProfile({
+            email: profile.email,
+            emailVerified: profile.email_verified,
+            name: profile.name,
+          })
+        : await resolveUserFromGoogleProfile({
+            email: profile.email,
+            emailVerified: profile.email_verified,
+            name: profile.name,
+            picture: profile.picture,
+          });
 
     if (!resolved.user) {
-      return redirectWithError(origin, platform, resolved.errorCode);
+      return redirectWithError(origin, platform, mode, resolved.errorCode);
     }
 
     const { token, duration } = await createAuthToken(resolved.user, true);
+    const destination =
+      safeNext ?? getDashboardPathForRole(resolved.user.role);
 
     const target =
       platform === "android"
-        ? `${ANDROID_APP_CALLBACK_URL}?token=${encodeURIComponent(token)}`
-        : new URL("/admin", origin);
+        ? `${ANDROID_APP_CALLBACK_URL}?token=${encodeURIComponent(token)}&redirect=${encodeURIComponent(destination)}`
+        : new URL(destination, origin);
 
     const response = NextResponse.redirect(target);
-    response.cookies.delete(GOOGLE_OAUTH_STATE_COOKIE);
-    response.cookies.delete(GOOGLE_OAUTH_PLATFORM_COOKIE);
+    clearOAuthCookies(response);
     response.cookies.set(AUTH_COOKIE, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -126,7 +221,7 @@ export async function GET(request: NextRequest) {
 
     return response;
   } catch (error) {
-    console.error("Google admin OAuth callback failed:", error);
-    return redirectWithError(origin, platform, "google_oauth_failed");
+    console.error("Google OAuth callback failed:", error);
+    return redirectWithError(origin, platform, mode, "google_oauth_failed");
   }
 }

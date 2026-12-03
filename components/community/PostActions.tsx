@@ -10,7 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { triggerHaptic } from "@/lib/native";
 import type { UserRole } from "@/types/auth";
@@ -24,6 +24,7 @@ interface PostActionsProps {
   onToggleLike: (post: CommunityPostItem) => void;
   onToggleSave: (post: CommunityPostItem) => void;
   onOpenComments: (post: CommunityPostItem) => void;
+  onOpenLikes?: (post: CommunityPostItem) => void;
   onShare: (post: CommunityPostItem) => void;
   onOpenBid?: (post: CommunityPostItem) => void;
   onCancelPost?: (post: CommunityPostItem) => void;
@@ -38,127 +39,45 @@ export function PostActions({
   onToggleLike,
   onToggleSave,
   onOpenComments,
+  onOpenLikes,
   onShare,
   onOpenBid,
   onCancelPost,
   cancelBusy = false,
 }: PostActionsProps) {
   const [heartPopKey, setHeartPopKey] = useState(0);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressedRef = useRef(false);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearLongPress, []);
+
+  const handleLikePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!onOpenLikes) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    clearLongPress();
+    longPressedRef.current = false;
+    longPressTimerRef.current = setTimeout(() => {
+      longPressedRef.current = true;
+      longPressTimerRef.current = null;
+      void triggerHaptic("medium");
+      onOpenLikes(post);
+    }, 600);
+  };
+
   const isOpen = post.status === "OPEN";
   const showBidButton =
     viewerRole === "RECYCLER" && isOpen && Boolean(onOpenBid);
   const showOwnerManage = post.isOwner;
 
   return (
-    <div className="space-y-2.5">
-      {/* Counts Summary Row */}
-      <div className="flex items-center justify-between text-[11px] text-ledger-muted">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-            <Heart
-              size={11}
-              className={
-                post.viewerHasLiked
-                  ? "fill-ledger-crimson text-ledger-crimson"
-                  : "text-ledger-muted"
-              }
-              aria-hidden="true"
-            />
-            {post.likeCount}
-            {post.viewerHasLiked ? " (you)" : ""}
-          </span>
-          <span aria-hidden="true">·</span>
-          <button
-            type="button"
-            onClick={() => onOpenComments(post)}
-            className="font-mono tabular-nums hover:text-ledger-ink"
-          >
-            {post.commentCount}{" "}
-            {post.commentCount === 1 ? "comment" : "comments"}
-          </button>
-        </div>
-
-        <span className="font-mono tabular-nums">
-          {post.bidSummary.count}{" "}
-          {post.bidSummary.count === 1 ? "bid" : "bids"}
-        </span>
-      </div>
-
-      {/* Social Action Bar */}
-      <div className="grid grid-cols-4 gap-1 border-t border-ledger-border/70 pt-1.5">
-        <button
-          type="button"
-          disabled={isSuspended}
-          onClick={() => {
-            void triggerHaptic(post.viewerHasLiked ? "light" : "success");
-            setHeartPopKey((k) => k + 1);
-            onToggleLike(post);
-          }}
-          aria-pressed={post.viewerHasLiked}
-          className={`flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition active:scale-95 disabled:opacity-50 ${
-            post.viewerHasLiked
-              ? "text-ledger-crimson"
-              : "text-ledger-secondary hover:bg-ledger-recessed hover:text-ledger-ink"
-          }`}
-        >
-          <Heart
-            key={heartPopKey}
-            size={16}
-            className={`${
-              post.viewerHasLiked ? "fill-ledger-crimson" : ""
-            } ${heartPopKey > 0 ? "eco-heart-pop" : ""}`}
-            aria-hidden="true"
-          />
-          <span>Like</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            void triggerHaptic("light");
-            onOpenComments(post);
-          }}
-          className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-95"
-        >
-          <MessageCircle size={16} aria-hidden="true" />
-          <span>Comment</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            void triggerHaptic("light");
-            onShare(post);
-          }}
-          className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-95"
-        >
-          <Share2 size={16} aria-hidden="true" />
-          <span>Share</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={isSuspended}
-          onClick={() => {
-            void triggerHaptic("light");
-            onToggleSave(post);
-          }}
-          aria-pressed={post.viewerHasSaved}
-          className={`flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition active:scale-95 disabled:opacity-50 ${
-            post.viewerHasSaved
-              ? "text-ledger-accentInk"
-              : "text-ledger-secondary hover:bg-ledger-recessed hover:text-ledger-ink"
-          }`}
-        >
-          <Bookmark
-            size={16}
-            className={post.viewerHasSaved ? "fill-current" : ""}
-            aria-hidden="true"
-          />
-          <span>{post.viewerHasSaved ? "Saved" : "Save"}</span>
-        </button>
-      </div>
-
+    <div className="space-y-2">
       {/* Primary Conversion / Owner Controls */}
       {showBidButton ? (
         <Button
@@ -172,10 +91,10 @@ export function PostActions({
         >
           <Gavel size={16} aria-hidden="true" />
           {!isVerifiedRecycler
-            ? "Verify NID to bid"
+            ? "NID pending"
             : post.myBid
-              ? `Update bid (৳${post.myBid.pricePerKg}/kg)`
-              : "Place bid"}
+              ? `Update · ৳${post.myBid.pricePerKg}/kg`
+              : "Place Bid"}
         </Button>
       ) : null}
 
@@ -202,6 +121,96 @@ export function PostActions({
           ) : null}
         </div>
       ) : null}
+
+      {/* Compact Social Action Bar */}
+      <div className="grid grid-cols-4 gap-1 border-t border-ledger-border/70 pt-1">
+        <button
+          type="button"
+          disabled={isSuspended}
+          onPointerDown={handleLikePointerDown}
+          onPointerUp={clearLongPress}
+          onPointerCancel={clearLongPress}
+          onPointerLeave={clearLongPress}
+          onContextMenu={(e) => {
+            if (onOpenLikes) e.preventDefault();
+          }}
+          onClick={() => {
+            if (longPressedRef.current) {
+              longPressedRef.current = false;
+              return;
+            }
+            void triggerHaptic(post.viewerHasLiked ? "light" : "success");
+            setHeartPopKey((k) => k + 1);
+            onToggleLike(post);
+          }}
+          aria-pressed={post.viewerHasLiked}
+          aria-label="Like (hold to see who liked)"
+          className={`flex min-h-[42px] select-none items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition active:scale-95 disabled:opacity-50 ${
+            post.viewerHasLiked
+              ? "text-ledger-crimson"
+              : "text-ledger-secondary hover:bg-ledger-recessed hover:text-ledger-ink"
+          }`}
+        >
+          <Heart
+            key={heartPopKey}
+            size={15}
+            className={`${
+              post.viewerHasLiked ? "fill-ledger-crimson" : ""
+            } ${heartPopKey > 0 ? "eco-heart-pop" : ""}`}
+            aria-hidden="true"
+          />
+          {post.likeCount > 0 ? (
+            <span className="font-mono text-[11px] tabular-nums">{post.likeCount}</span>
+          ) : null}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            void triggerHaptic("light");
+            onOpenComments(post);
+          }}
+          aria-label={`Comments (${post.commentCount})`}
+          className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-95"
+        >
+          <MessageCircle size={15} aria-hidden="true" />
+          <span className="font-mono text-[11px] tabular-nums">{post.commentCount}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            void triggerHaptic("light");
+            onShare(post);
+          }}
+          aria-label="Share"
+          className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-95"
+        >
+          <Share2 size={15} aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          disabled={isSuspended}
+          onClick={() => {
+            void triggerHaptic("light");
+            onToggleSave(post);
+          }}
+          aria-pressed={post.viewerHasSaved}
+          aria-label={post.viewerHasSaved ? "Saved" : "Save"}
+          className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition active:scale-95 disabled:opacity-50 ${
+            post.viewerHasSaved
+              ? "text-ledger-accentInk"
+              : "text-ledger-secondary hover:bg-ledger-recessed hover:text-ledger-ink"
+          }`}
+        >
+          <Bookmark
+            size={15}
+            className={post.viewerHasSaved ? "fill-current" : ""}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
     </div>
   );
 }

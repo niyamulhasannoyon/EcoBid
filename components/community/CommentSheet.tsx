@@ -10,6 +10,8 @@ import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { COMMENT_MAX_LENGTH } from "@/lib/community-config";
 import { triggerHaptic } from "@/lib/native";
+import { useForegroundPolling } from "@/lib/use-polling";
+import { useRealtimeEvents } from "@/lib/use-realtime";
 import type {
   CommentSort,
   CommunityCommentItem,
@@ -53,10 +55,10 @@ export function CommentSheet({
   );
 
   const loadComments = useCallback(
-    async (cursor?: string) => {
+    async (cursor?: string, silent = false) => {
       if (!post) return;
       if (cursor) setLoadingMore(true);
-      else setLoading(true);
+      else if (!silent) setLoading(true);
 
       try {
         const params = new URLSearchParams({ sort, limit: "15" });
@@ -69,19 +71,32 @@ export function CommentSheet({
 
         if (response.ok && result.success && result.data) {
           const incoming = result.data.comments;
-          setComments((prev) =>
-            cursor
-              ? [...prev, ...incoming.filter((c) => !prev.some((p) => p.id === c.id))]
-              : incoming,
-          );
-          setNextCursor(result.data.nextCursor);
+          setComments((prev) => {
+            if (cursor) {
+              return [
+                ...prev,
+                ...incoming.filter((c) => !prev.some((p) => p.id === c.id)),
+              ];
+            }
+            if (silent && prev.length > incoming.length) {
+              const incomingIds = new Set(incoming.map((c) => c.id));
+              const olderLoaded = prev.filter((c) => !incomingIds.has(c.id));
+              return sort === "newest"
+                ? [...incoming, ...olderLoaded]
+                : [...olderLoaded, ...incoming];
+            }
+            return incoming;
+          });
+          if (!silent || !nextCursor) {
+            setNextCursor(result.data.nextCursor);
+          }
         }
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
         setLoadingMore(false);
       }
     },
-    [post, sort],
+    [post, sort, nextCursor],
   );
 
   useEffect(() => {
@@ -90,7 +105,133 @@ export function CommentSheet({
       setReplyTo(null);
       void loadComments();
     }
-  }, [open, post, sort, loadComments]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, post?.id, sort]);
+
+  const sseConnected = useRealtimeEvents(
+    (event) => {
+      if (!post) return;
+      if (
+        event.type === "community:post_commented" &&
+        event.payload.postId === post.id
+      ) {
+        const { comment, parentId, commentCount, actorId } = event.payload;
+        const normalized: CommunityCommentItem = {
+          ...comment,
+          viewerHasLiked:
+            actorId === viewerId ? comment.viewerHasLiked : false,
+        };
+        if (parentId) {
+          setComments((prev) =>
+            prev.map((c) => {
+              if (c.id !== parentId) return c;
+              const existingReplies = c.replies ?? [];
+              if (existingReplies.some((r) => r.id === normalized.id)) {
+                return c;
+              }
+              return {
+                ...c,
+                replyCount: c.replyCount + 1,
+                replies: [...existingReplies, normalized],
+              };
+            }),
+          );
+        } else {
+          setComments((prev) => {
+            if (prev.some((c) => c.id === normalized.id)) return prev;
+            return sort === "newest"
+              ? [normalized, ...prev]
+              : [...prev, normalized];
+          });
+        }
+        onCommentCountChange(post.id, commentCount);
+      } else if (
+        event.type === "community:comment_updated" &&
+        event.payload.postId === post.id
+      ) {
+        const updated = event.payload.comment;
+        setComments((prev) =>
+          prev.map((c) => {
+            if (c.id === updated.id) {
+              return {
+                ...updated,
+                viewerHasLiked: c.viewerHasLiked,
+                replies: c.replies,
+              };
+            }
+            if (c.replies) {
+              return {
+                ...c,
+                replies: c.replies.map((r) =>
+                  r.id === updated.id
+                    ? {
+                        ...updated,
+                        viewerHasLiked: r.viewerHasLiked,
+                      }
+                    : r,
+                ),
+              };
+            }
+            return c;
+          }),
+        );
+      } else if (
+        event.type === "community:comment_deleted" &&
+        event.payload.postId === post.id
+      ) {
+        const { commentId, commentCount } = event.payload;
+        setComments((prev) =>
+          prev
+            .filter((c) => c.id !== commentId)
+            .map((c) => ({
+              ...c,
+              replies: c.replies?.filter((r) => r.id !== commentId),
+            })),
+        );
+        onCommentCountChange(post.id, commentCount);
+      } else if (
+        event.type === "community:comment_liked" &&
+        event.payload.postId === post.id
+      ) {
+        const { commentId, likeCount, actorId, liked } = event.payload;
+        setComments((prev) =>
+          prev.map((c) => {
+            if (c.id === commentId) {
+              return {
+                ...c,
+                likeCount,
+                viewerHasLiked:
+                  actorId === viewerId ? liked : c.viewerHasLiked,
+              };
+            }
+            if (c.replies) {
+              return {
+                ...c,
+                replies: c.replies.map((r) =>
+                  r.id === commentId
+                    ? {
+                        ...r,
+                        likeCount,
+                        viewerHasLiked:
+                          actorId === viewerId ? liked : r.viewerHasLiked,
+                      }
+                    : r,
+                ),
+              };
+            }
+            return c;
+          }),
+        );
+      }
+    },
+    open && Boolean(post),
+  );
+
+  useForegroundPolling(
+    () => loadComments(undefined, true),
+    sseConnected ? 15_000 : 2_500,
+    open && Boolean(post),
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

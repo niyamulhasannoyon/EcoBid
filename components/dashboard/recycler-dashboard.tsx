@@ -5,15 +5,21 @@ import {
   Banknote,
   Gavel,
   LoaderCircle,
+  Minus,
   Navigation,
   Phone,
+  Plus,
   Star,
   Truck,
   User as UserIcon,
   Users,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import {
+  BidBottomSheet,
+  type BidTargetPost,
+} from "@/components/community/BidBottomSheet";
 import { CommunityFeed } from "@/components/community/CommunityFeed";
 import { NotificationBell } from "@/components/community/NotificationBell";
 import { MobileAppShell } from "@/components/mobile/app-shell";
@@ -23,11 +29,11 @@ import {
   ProfileTab,
   RatingBottomSheet,
   StatusBadge,
+  useProfileTabReturnEffect,
 } from "@/components/mobile/shared-ui";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field } from "@/components/ui/field";
 import { ListingCardSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
@@ -37,6 +43,7 @@ import {
 } from "@/lib/constants";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
+import { useRealtimeEvents } from "@/lib/use-realtime";
 import type {
   BidStatus,
   MarketRateItem,
@@ -153,6 +160,8 @@ export function RecyclerDashboard() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<RecyclerTab>("community");
+  const openProfileTab = useCallback(() => setActiveTab("profile"), []);
+  useProfileTabReturnEffect(openProfileTab);
   const [communityRefreshKey, setCommunityRefreshKey] = useState(0);
   const [pickups, setPickups] = useState<WastePostItem[]>([]);
   const [myBids, setMyBids] = useState<RecyclerBidRecord[]>([]);
@@ -172,6 +181,7 @@ export function RecyclerDashboard() {
 
   // Action busy for withdraw/start
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
+  const [editBidTarget, setEditBidTarget] = useState<BidTargetPost | null>(null);
 
   // Rating & Dispute
   const [ratingTarget, setRatingTarget] = useState<{
@@ -225,7 +235,27 @@ export function RecyclerDashboard() {
     void loadData();
   }, [loadData]);
 
-  useForegroundPolling(() => loadData(false), 15_000, activeTab !== "profile");
+  const sseConnected = useRealtimeEvents(
+    (event) => {
+      if (
+        event.type === "community:post_created" ||
+        event.type === "community:post_updated" ||
+        event.type === "community:post_deleted" ||
+        event.type === "marketplace:bid_created" ||
+        event.type === "marketplace:bid_accepted" ||
+        event.type === "marketplace:pickup_updated"
+      ) {
+        void loadData(false);
+      }
+    },
+    activeTab !== "profile",
+  );
+
+  useForegroundPolling(
+    () => loadData(false),
+    sseConnected ? 20_000 : 5_000,
+    activeTab !== "profile",
+  );
 
   const handleWithdrawBid = async (bidId: string) => {
     setActionBusyId(bidId);
@@ -319,6 +349,18 @@ export function RecyclerDashboard() {
     }
   };
 
+  const rateByCategory = useMemo(() => {
+    const map = new Map<WasteCategory, MarketRateItem>();
+    for (const r of rates) map.set(r.category, r);
+    return map;
+  }, [rates]);
+
+  const sortedPickups = useMemo(() => {
+    const rank = (status: string) =>
+      status === "PICKUP_IN_PROGRESS" ? 0 : status === "BID_ACCEPTED" ? 1 : 2;
+    return [...pickups].sort((a, b) => rank(a.status) - rank(b.status));
+  }, [pickups]);
+
   const activePickupsCount = pickups.filter(
     (p) => p.status === "BID_ACCEPTED" || p.status === "PICKUP_IN_PROGRESS",
   ).length;
@@ -367,35 +409,25 @@ export function RecyclerDashboard() {
       ]}
     >
       {user?.isSuspended ? (
-        <div className="mb-4 rounded-2xl border border-ledger-crimson/35 bg-ledger-crimson/10 p-3.5 text-xs text-ledger-crimson">
-          <p className="font-bold">Account suspended (read-only)</p>
-          <p className="mt-0.5">
-            Bidding, liking, and commenting are disabled while your account is under review.
-          </p>
+        <div className="mb-3 rounded-2xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3.5 py-2.5 text-xs font-semibold text-ledger-crimson">
+          Account suspended · Read-only
         </div>
       ) : null}
 
       {!isVerified ? (
         <div
-          className={`mb-4 rounded-2xl border p-3.5 ${
+          className={`mb-3 flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 ${
             verificationStatus === "REJECTED"
               ? "border-ledger-crimson/30 bg-ledger-crimson/10"
               : "border-ledger-ochre/30 bg-ledger-ochre/10"
           }`}
         >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xs font-bold text-ledger-ink">
-              {verificationStatus === "REJECTED"
-                ? "NID verification rejected"
-                : "NID verification pending"}
-            </h2>
-            <StatusBadge status={verificationStatus} />
-          </div>
-          <p className="mt-1 text-xs leading-relaxed text-ledger-secondary">
+          <p className="text-xs font-bold text-ledger-ink">
             {verificationStatus === "REJECTED"
-              ? "Your NID could not be approved. Contact support."
-              : "An admin is reviewing your NID. You can browse, like, and comment; bidding unlocks once approved."}
+              ? "NID rejected · Contact support"
+              : "NID pending · Bidding locked"}
           </p>
+          <StatusBadge status={verificationStatus} />
         </div>
       ) : null}
 
@@ -417,7 +449,12 @@ export function RecyclerDashboard() {
           ) : myBids.length === 0 ? (
             <EmptyState
               title="No bids yet"
-              description="Browse Nearby to send per-kg offers."
+              description="Browse open listings to send offers."
+              action={
+                <Button size="small" onClick={() => setActiveTab("community")}>
+                  Browse Open
+                </Button>
+              }
             />
           ) : (
             <div className="space-y-3">
@@ -464,17 +501,38 @@ export function RecyclerDashboard() {
                         </p>
                       </div>
                       {bid.status === "PENDING" ? (
-                        <Button
-                          size="small"
-                          variant="danger"
-                          disabled={actionBusyId === bid.id}
-                          onClick={() => handleWithdrawBid(bid.id)}
-                        >
-                          {actionBusyId === bid.id ? (
-                            <LoaderCircle size={14} className="animate-spin" />
-                          ) : null}
-                          Withdraw
-                        </Button>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="small"
+                            variant="secondary"
+                            onClick={() =>
+                              setEditBidTarget({
+                                id: bid.post.id,
+                                title: bid.post.title,
+                                category: bid.post.category,
+                                estimatedWeightKg: bid.post.estimatedWeightKg,
+                                myBid: {
+                                  pricePerKg: bid.pricePerKg,
+                                  pickupEta: bid.pickupEta,
+                                  note: bid.note,
+                                },
+                              })
+                            }
+                          >
+                            Update
+                          </Button>
+                          <Button
+                            size="small"
+                            variant="danger"
+                            disabled={actionBusyId === bid.id}
+                            onClick={() => handleWithdrawBid(bid.id)}
+                          >
+                            {actionBusyId === bid.id ? (
+                              <LoaderCircle size={14} className="animate-spin" />
+                            ) : null}
+                            Withdraw
+                          </Button>
+                        </div>
                       ) : bid.status === "ACCEPTED" ? (
                         <Button
                           size="small"
@@ -508,11 +566,11 @@ export function RecyclerDashboard() {
           ) : pickups.length === 0 ? (
             <EmptyState
               title="No pickups yet"
-              description="Accepted offers appear here with the seller's address and phone."
+              description="Accepted offers appear here."
             />
           ) : (
             <div className="space-y-3">
-              {pickups.map((post) => {
+              {sortedPickups.map((post) => {
                 const meta = WASTE_CATEGORY_META[post.category];
                 return (
                   <article
@@ -680,40 +738,66 @@ export function RecyclerDashboard() {
       >
         {completePost ? (
           <form onSubmit={handleCompletePickup} className="space-y-4">
-            <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-ledger-recessed p-3">
-              <div>
-                <p className="text-xs text-ledger-muted">Estimated</p>
-                <p className="mt-1 font-mono text-lg font-bold tabular-nums text-ledger-secondary">
-                  {completePost.estimatedWeightKg} kg
-                </p>
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label
+                  htmlFor="actual-weight-input"
+                  className="text-xs font-semibold text-ledger-secondary"
+                >
+                  Actual weight (kg)
+                </label>
+                <span className="font-mono text-xs tabular-nums text-ledger-muted">
+                  Est. {completePost.estimatedWeightKg} kg
+                </span>
               </div>
-              <div className="border-l border-ledger-border pl-3">
-                <p className="text-xs text-ledger-secondary">On scale</p>
-                <p className="mt-1 font-mono text-lg font-bold tabular-nums text-ledger-ink">
-                  {Number.isFinite(parsedActualWeight) && parsedActualWeight > 0
-                    ? `${parsedActualWeight} kg`
-                    : "0 kg"}
-                </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Decrease weight"
+                  onClick={() => {
+                    void triggerHaptic("light");
+                    const curr = Number(actualWeightKg) || 0;
+                    setActualWeightKg(
+                      String(Math.max(0.5, Math.round((curr - 0.5) * 10) / 10)),
+                    );
+                  }}
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-ledger-border bg-ledger-recessed text-ledger-ink transition active:scale-95"
+                >
+                  <Minus size={16} />
+                </button>
+                <input
+                  id="actual-weight-input"
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  required
+                  inputMode="decimal"
+                  value={actualWeightKg}
+                  onChange={(e) => setActualWeightKg(e.target.value)}
+                  className="h-12 min-w-0 flex-1 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-center font-mono text-lg font-extrabold tabular-nums text-ledger-ink outline-none focus:border-ledger-forest focus:ring-4 focus:ring-ledger-ringFocus"
+                />
+                <button
+                  type="button"
+                  aria-label="Increase weight"
+                  onClick={() => {
+                    void triggerHaptic("light");
+                    const curr = Number(actualWeightKg) || 0;
+                    setActualWeightKg(
+                      String(Math.round((curr + 0.5) * 10) / 10),
+                    );
+                  }}
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-ledger-border bg-ledger-recessed text-ledger-ink transition active:scale-95"
+                >
+                  <Plus size={16} />
+                </button>
               </div>
             </div>
-
-            <Field
-              label="Measured weight (kg)"
-              type="number"
-              step="0.1"
-              min="0.1"
-              required
-              inputMode="decimal"
-              inputClassName="font-mono font-bold tabular-nums"
-              value={actualWeightKg}
-              onChange={(e) => setActualWeightKg(e.target.value)}
-            />
 
             <div className="rounded-xl bg-ledger-recessed px-4 py-3">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs font-medium text-ledger-secondary">
-                    Total payout
+                    Payable
                   </p>
                   <p className="mt-0.5 font-mono text-xs tabular-nums text-ledger-muted">
                     {Number.isFinite(parsedActualWeight) &&
@@ -774,11 +858,10 @@ export function RecyclerDashboard() {
             <Button type="submit" disabled={completeBusy} className="w-full">
               {completeBusy ? (
                 <>
-                  <LoaderCircle size={16} className="animate-spin" /> Verifying
-                  OTP...
+                  <LoaderCircle size={16} className="animate-spin" /> Verifying...
                 </>
               ) : (
-                "Confirm Payment & Complete"
+                `Confirm & Pay ৳${finalPayoutBdt}`
               )}
             </Button>
           </form>
@@ -799,6 +882,16 @@ export function RecyclerDashboard() {
         postTitle={disputeTarget?.title ?? ""}
         onClose={() => setDisputeTarget(null)}
         onSubmitted={() => loadData()}
+      />
+
+      <BidBottomSheet
+        open={Boolean(editBidTarget)}
+        post={editBidTarget}
+        marketRate={
+          editBidTarget ? rateByCategory.get(editBidTarget.category) : undefined
+        }
+        onClose={() => setEditBidTarget(null)}
+        onSuccess={() => loadData(false)}
       />
     </MobileAppShell>
   );

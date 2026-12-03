@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-response";
 import { createNotificationRecord } from "@/lib/community-service";
 import { prisma } from "@/lib/db";
+import { publishRealtimeEvent } from "@/lib/realtime-bus";
 import { authenticateRequest } from "@/lib/server-auth";
 import { placeBidSchema } from "@/lib/validations/marketplace";
 
@@ -55,7 +56,7 @@ export async function POST(
 
   const { id: postId } = await context.params;
   try {
-    const { bid, existed } = await prisma.$transaction(async (tx) => {
+    const { bid, existed, sellerId } = await prisma.$transaction(async (tx) => {
       const post = await tx.wastePost.findUnique({ where: { id: postId } });
       if (!post || post.isHidden) {
         throw new BidError("NOT_FOUND", "Listing not found.", 404);
@@ -114,7 +115,22 @@ export async function POST(
         actorId: auth.user.id,
       });
 
-      return { bid: savedBid, existed: Boolean(existingBid) };
+      return { bid: savedBid, existed: Boolean(existingBid), sellerId: post.sellerId };
+    });
+
+    publishRealtimeEvent({
+      type: "marketplace:bid_created",
+      payload: { postId, actorId: auth.user.id },
+    });
+    if (sellerId && sellerId !== auth.user.id) {
+      publishRealtimeEvent({
+        type: "notifications:new",
+        payload: { userId: sellerId },
+      });
+    }
+    publishRealtimeEvent({
+      type: "admin:updated",
+      payload: { scope: "overview" },
     });
 
     return successResponse({ bid }, existed ? 200 : 201);

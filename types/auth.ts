@@ -15,6 +15,7 @@ export interface User {
   fullName: string;
   phone: string;
   email: string;
+  avatarUrl?: string | null;
   area: string;
   lat: number | null;
   lng: number | null;

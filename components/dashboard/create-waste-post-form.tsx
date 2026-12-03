@@ -14,7 +14,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ChangeEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
-import { Field, TextareaField } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import {
@@ -283,19 +282,35 @@ export function CreateWastePostForm({
   };
 
   const selectedCategoryRate = rates.find((r) => r.category === category);
+  const selectedMeta = WASTE_CATEGORY_META[category];
+  const minRate = selectedCategoryRate?.minPriceBdt ?? selectedMeta.defaultMin;
+  const maxRate = selectedCategoryRate?.maxPriceBdt ?? selectedMeta.defaultMax;
+  const parsedWeight = Number(estimatedWeightKg);
+  const validWeight = Number.isFinite(parsedWeight) && parsedWeight > 0 ? parsedWeight : 0;
+  const estMinTotal = Math.round(validWeight * minRate);
+  const estMaxTotal = Math.round(validWeight * maxRate);
   const nativeMode = isNativePlatform();
 
   return (
-    <form onSubmit={handleCreatePost} className="space-y-6">
-      <div>
-        <p className="mb-2.5 text-xs font-semibold text-ledger-secondary">
-          Category
-        </p>
-        <div className="grid grid-cols-2 gap-2">
+    <form onSubmit={handleCreatePost} className="space-y-3">
+      {/* Category Selector Card */}
+      <section className="rounded-2xl border border-ledger-border bg-ledger-surface p-3 shadow-ledger">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-ledger-secondary">
+            Category
+          </span>
+          <span className="rounded-full bg-ledger-forest/10 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-ledger-accentInk">
+            ৳{minRate}–{maxRate}/kg
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
           {WASTE_CATEGORIES.map((cat) => {
             const selected = category === cat;
             const meta = WASTE_CATEGORY_META[cat];
             const rate = rates.find((r) => r.category === cat);
+            const cMin = rate?.minPriceBdt ?? meta.defaultMin;
+            const cMax = rate?.maxPriceBdt ?? meta.defaultMax;
             return (
               <button
                 key={cat}
@@ -304,103 +319,146 @@ export function CreateWastePostForm({
                   setCategory(cat);
                   void triggerHaptic("light");
                 }}
-                className={`flex min-h-[54px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-[transform,border-color,background-color] duration-150 active:scale-95 ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left transition-[transform,border-color,background-color] duration-150 active:scale-95 ${
                   selected
-                    ? "border-ledger-ink bg-ledger-ink text-ledger-canvas"
-                    : "border-ledger-border bg-ledger-recessed text-ledger-ink hover:bg-ledger-surface"
+                    ? "border-ledger-ink bg-ledger-ink text-ledger-canvas shadow-sm"
+                    : "border-ledger-border bg-ledger-recessed text-ledger-ink hover:bg-ledger-canvas"
                 }`}
               >
-                <span className="text-xs font-semibold">
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: meta.swatchColor }}
+                />
+                <span className="text-xs font-semibold leading-none">
                   {meta.shortLabel}
                 </span>
                 <span
-                  className={`mt-0.5 font-mono text-[11px] tabular-nums ${
-                    selected ? "text-ledger-canvas/80" : "text-ledger-secondary"
+                  className={`font-mono text-[10px] tabular-nums leading-none ${
+                    selected ? "text-ledger-canvas/75" : "text-ledger-muted"
                   }`}
                 >
-                  ৳{rate?.minPriceBdt ?? meta.defaultMin}–
-                  {rate?.maxPriceBdt ?? meta.defaultMax}/kg
+                  ৳{cMin}–{cMax}
                 </span>
               </button>
             );
           })}
         </div>
-        <p className="mt-2 text-[11px] text-ledger-muted">
-          {WASTE_CATEGORY_META[category].examples}
-          {selectedCategoryRate
-            ? ` · ৳${selectedCategoryRate.minPriceBdt}–${selectedCategoryRate.maxPriceBdt}/kg`
-            : ""}
+
+        <p className="mt-2 truncate text-[11px] text-ledger-muted">
+          {selectedMeta.examples}
         </p>
-      </div>
+      </section>
 
-      <div className="space-y-4 border-t border-ledger-border pt-6">
-        <Field
-          label="Title"
-          name="title"
-          required
-          placeholder="e.g. Clean sorted PET bottles"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-
-        <TextareaField
-          label="Notes"
-          name="description"
-          required
-          placeholder="Dry, sorted, tied in 2 sacks..."
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-
-        <div className="space-y-2">
-          <Field
-            label="Estimated weight (kg)"
-            name="estimatedWeightKg"
-            type="number"
-            step="0.5"
-            min="0.5"
+      {/* Item Details & Weight Card */}
+      <section className="space-y-2.5 rounded-2xl border border-ledger-border bg-ledger-surface p-3 shadow-ledger">
+        <div className="space-y-1">
+          <label
+            htmlFor="post-title"
+            className="block text-xs font-semibold text-ledger-secondary"
+          >
+            Title
+          </label>
+          <input
+            id="post-title"
+            name="title"
             required
-            inputMode="decimal"
-            inputClassName="font-mono font-semibold tabular-nums"
-            value={estimatedWeightKg}
-            onChange={(e) => setEstimatedWeightKg(e.target.value)}
+            placeholder="e.g. Clean sorted PET bottles"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="h-10 w-full rounded-xl border border-ledger-border bg-ledger-recessed/70 px-3 text-sm text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
           />
-          <div className="grid grid-cols-3 gap-2">
-            <Button
-              size="small"
-              variant="secondary"
-              onClick={() => adjustWeight(-1)}
-              aria-label="Decrease weight by 1 kg"
-            >
-              <Minus size={14} /> 1 kg
-            </Button>
-            <Button
-              size="small"
-              variant="secondary"
-              onClick={() => adjustWeight(1)}
-              aria-label="Increase weight by 1 kg"
-            >
-              <Plus size={14} /> 1 kg
-            </Button>
-            <Button
-              size="small"
-              variant="secondary"
-              onClick={() => adjustWeight(5)}
-              aria-label="Increase weight by 5 kg"
-            >
-              <Plus size={14} /> 5 kg
-            </Button>
-          </div>
         </div>
 
+        <div className="space-y-1">
+          <label
+            htmlFor="post-description"
+            className="block text-xs font-semibold text-ledger-secondary"
+          >
+            Notes
+          </label>
+          <textarea
+            id="post-description"
+            name="description"
+            required
+            rows={2}
+            placeholder="Dry, sorted, tied in 2 sacks..."
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="min-h-[60px] w-full resize-none rounded-xl border border-ledger-border bg-ledger-recessed/70 px-3 py-2 text-sm text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
+          />
+        </div>
+
+        <div className="space-y-1.5 pt-0.5">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="post-weight"
+              className="text-xs font-semibold text-ledger-secondary"
+            >
+              Estimated weight
+            </label>
+            {validWeight > 0 ? (
+              <span className="font-mono text-[11px] font-semibold tabular-nums text-ledger-accentInk">
+                Est. ৳{estMinTotal.toLocaleString()}–{estMaxTotal.toLocaleString()}
+              </span>
+            ) : null}
+          </div>
+          <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => adjustWeight(-1)}
+              aria-label="Decrease weight by 1 kg"
+              className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-ledger-border bg-ledger-recessed px-2.5 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-canvas active:scale-95"
+            >
+              <Minus size={13} /> 1
+            </button>
+            <div className="relative flex items-center">
+              <input
+                id="post-weight"
+                name="estimatedWeightKg"
+                type="number"
+                step="0.5"
+                min="0.5"
+                required
+                inputMode="decimal"
+                value={estimatedWeightKg}
+                onChange={(e) => setEstimatedWeightKg(e.target.value)}
+                className="h-10 w-full rounded-xl border border-ledger-border bg-ledger-recessed/70 pl-3 pr-8 font-mono text-sm font-bold tabular-nums text-ledger-ink outline-none transition focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
+              />
+              <span className="pointer-events-none absolute right-2.5 text-xs font-medium text-ledger-muted">
+                kg
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => adjustWeight(1)}
+              aria-label="Increase weight by 1 kg"
+              className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-ledger-border bg-ledger-recessed px-2.5 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-canvas active:scale-95"
+            >
+              <Plus size={13} /> 1
+            </button>
+            <button
+              type="button"
+              onClick={() => adjustWeight(5)}
+              aria-label="Increase weight by 5 kg"
+              className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-ledger-border bg-ledger-recessed px-2.5 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-canvas active:scale-95"
+            >
+              <Plus size={13} /> 5
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Pickup & Location Card */}
+      <section className="space-y-2.5 rounded-2xl border border-ledger-border bg-ledger-surface p-3 shadow-ledger">
         <div>
-          <p className="mb-2 text-xs font-semibold text-ledger-secondary">
+          <p className="mb-1.5 text-xs font-semibold text-ledger-secondary">
             Pickup time
           </p>
           <div
             role="radiogroup"
             aria-label="Pickup time window"
-            className="grid grid-cols-2 gap-2"
+            className="grid grid-cols-2 gap-1.5"
           >
             {PICKUP_WINDOWS.map((win) => {
               const selected = pickupWindow === win;
@@ -414,163 +472,190 @@ export function CreateWastePostForm({
                     setPickupWindow(win);
                     void triggerHaptic("light");
                   }}
-                  className={`flex min-h-[48px] items-center justify-between gap-1.5 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-[transform,border-color,background-color] duration-150 active:scale-95 ${
+                  className={`flex min-h-[36px] items-center justify-between gap-1 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-semibold transition-[transform,border-color,background-color] duration-150 active:scale-95 ${
                     selected
                       ? "border-ledger-ink bg-ledger-ink text-ledger-canvas"
-                      : "border-ledger-border bg-ledger-recessed text-ledger-ink hover:bg-ledger-surface"
+                      : "border-ledger-border bg-ledger-recessed text-ledger-ink hover:bg-ledger-canvas"
                   }`}
                 >
-                  <span className="leading-snug">{win}</span>
-                  {selected ? <Check size={14} className="shrink-0" /> : null}
+                  <span className="truncate">{win}</span>
+                  {selected ? <Check size={12} className="shrink-0" /> : null}
                 </button>
               );
             })}
           </div>
         </div>
-      </div>
 
-      <div className="space-y-4 border-t border-ledger-border pt-6">
-        <Field
-          label="Pickup address"
-          name="address"
-          required
-          autoComplete="street-address"
-          placeholder="House 14, Road 6/A"
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-        />
-
-        <Field
-          label="Area"
-          name="area"
-          required
-          placeholder="Dhanmondi, Dhaka"
-          value={area}
-          onChange={(e) => setArea(e.target.value)}
-        />
-
-        <Button
-          variant="secondary"
-          size="small"
-          onClick={handleGpsForPost}
-          disabled={gpsBusy}
-          className="w-full"
-        >
-          {gpsBusy ? (
-            <LoaderCircle size={15} className="animate-spin text-ledger-forest" />
-          ) : (
-            <LocateFixed size={15} className="text-ledger-secondary" />
-          )}
-          {coords
-            ? `GPS (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
-            : "Use GPS"}
-        </Button>
-
-        <div>
-          <p className="mb-2 text-xs font-semibold text-ledger-secondary">
-            Photos ({photoSlots.length}/3)
-          </p>
-          {photoSlots.length > 0 ? (
-            <div className="mb-2.5 grid grid-cols-3 gap-2">
-              {photoSlots.map((slot, idx) => (
-                <div
-                  key={slot.id}
-                  className="eco-pop relative overflow-hidden rounded-xl border border-ledger-border bg-ledger-recessed"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={slot.previewUrl}
-                    alt={`Waste preview ${idx + 1}`}
-                    className={`h-24 w-full object-cover ${
-                      slot.uploading ? "opacity-60" : ""
-                    }`}
-                  />
-                  {slot.uploading ? (
-                    <div className="absolute inset-x-1 bottom-1 rounded-md bg-ledger-ink/80 px-1.5 py-1 text-center">
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-white/25">
-                        <div
-                          className="h-full bg-[#FAF9F6] transition-all"
-                          style={{ width: `${slot.progress}%` }}
-                        />
-                      </div>
-                      <span className="mt-0.5 block font-mono text-[9px] text-[#FAF9F6]">
-                        Uploading...
-                      </span>
-                    </div>
-                  ) : null}
-                  <button
-                    type="button"
-                    aria-label="Remove photo"
-                    onClick={() => removeSlot(slot.id)}
-                    className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-lg border border-ledger-border bg-ledger-surface/95 text-ledger-ink shadow"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : null}
-
-          {photoSlots.length < 3 ? (
-            nativeMode ? (
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  variant="secondary"
-                  size="small"
-                  disabled={anyUploading}
-                  onClick={() => void handleNativePhoto("camera")}
-                >
-                  {anyUploading ? (
-                    <LoaderCircle size={15} className="animate-spin text-ledger-forest" />
-                  ) : (
-                    <Camera size={15} className="text-ledger-forest" />
-                  )}
-                  Camera
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="small"
-                  disabled={anyUploading}
-                  onClick={() => void handleNativePhoto("gallery")}
-                >
-                  <ImagePlus size={15} className="text-ledger-forest" />
-                  Gallery
-                </Button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                <label className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-secondary transition active:scale-[0.98] hover:border-ledger-forest/60 hover:text-ledger-ink">
-                  <Camera size={16} className="text-ledger-forest" />
-                  Camera
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/*"
-                    capture="environment"
-                    onChange={handleFileInputAdd}
-                    className="sr-only"
-                  />
-                </label>
-                <label className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-secondary transition active:scale-[0.98] hover:border-ledger-forest/60 hover:text-ledger-ink">
-                  <ImagePlus size={16} className="text-ledger-forest" />
-                  Gallery
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/*"
-                    multiple
-                    onChange={handleFileInputAdd}
-                    className="sr-only"
-                  />
-                </label>
-              </div>
-            )
-          ) : null}
+        <div className="space-y-1">
+          <label
+            htmlFor="post-address"
+            className="block text-xs font-semibold text-ledger-secondary"
+          >
+            Pickup address
+          </label>
+          <input
+            id="post-address"
+            name="address"
+            required
+            autoComplete="street-address"
+            placeholder="House 14, Road 6/A"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            className="h-10 w-full rounded-xl border border-ledger-border bg-ledger-recessed/70 px-3 text-sm text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
+          />
         </div>
-      </div>
+
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="post-area"
+              className="text-xs font-semibold text-ledger-secondary"
+            >
+              Area &amp; GPS
+            </label>
+            {coords ? (
+              <span className="font-mono text-[10px] text-ledger-accentInk">
+                {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}
+              </span>
+            ) : null}
+          </div>
+          <div className="grid grid-cols-[1fr_auto] items-center gap-1.5">
+            <input
+              id="post-area"
+              name="area"
+              required
+              placeholder="Dhanmondi, Dhaka"
+              value={area}
+              onChange={(e) => setArea(e.target.value)}
+              className="h-10 w-full rounded-xl border border-ledger-border bg-ledger-recessed/70 px-3 text-sm text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
+            />
+            <button
+              type="button"
+              onClick={handleGpsForPost}
+              disabled={gpsBusy}
+              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition active:scale-95 disabled:opacity-50 ${
+                coords
+                  ? "border-ledger-forest/40 bg-ledger-forest/10 text-ledger-accentInk"
+                  : "border-ledger-border bg-ledger-recessed text-ledger-ink hover:bg-ledger-canvas"
+              }`}
+            >
+              {gpsBusy ? (
+                <LoaderCircle size={14} className="animate-spin text-ledger-forest" />
+              ) : (
+                <LocateFixed size={14} />
+              )}
+              <span>{coords ? "GPS ✓" : "GPS"}</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Photos Card */}
+      <section className="rounded-2xl border border-ledger-border bg-ledger-surface p-3 shadow-ledger">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-xs font-semibold text-ledger-secondary">
+            Photos ({photoSlots.length}/3)
+          </span>
+          <span className="text-[11px] text-ledger-muted">Optional</span>
+        </div>
+
+        {photoSlots.length > 0 ? (
+          <div className="mb-2 grid grid-cols-3 gap-2">
+            {photoSlots.map((slot, idx) => (
+              <div
+                key={slot.id}
+                className="eco-pop relative overflow-hidden rounded-xl border border-ledger-border bg-ledger-recessed"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={slot.previewUrl}
+                  alt={`Waste preview ${idx + 1}`}
+                  className={`h-16 w-full object-cover ${
+                    slot.uploading ? "opacity-60" : ""
+                  }`}
+                />
+                {slot.uploading ? (
+                  <div className="absolute inset-x-1 bottom-1 rounded bg-ledger-ink/80 px-1 py-0.5 text-center">
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-white/25">
+                      <div
+                        className="h-full bg-[#FAF9F6] transition-all"
+                        style={{ width: `${slot.progress}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+                <button
+                  type="button"
+                  aria-label="Remove photo"
+                  onClick={() => removeSlot(slot.id)}
+                  className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-md border border-ledger-border bg-ledger-surface/95 text-ledger-ink shadow"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {photoSlots.length < 3 ? (
+          nativeMode ? (
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                disabled={anyUploading}
+                onClick={() => void handleNativePhoto("camera")}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-canvas active:scale-95 disabled:opacity-50"
+              >
+                {anyUploading ? (
+                  <LoaderCircle size={14} className="animate-spin text-ledger-forest" />
+                ) : (
+                  <Camera size={14} className="text-ledger-forest" />
+                )}
+                Camera
+              </button>
+              <button
+                type="button"
+                disabled={anyUploading}
+                onClick={() => void handleNativePhoto("gallery")}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-canvas active:scale-95 disabled:opacity-50"
+              >
+                <ImagePlus size={14} className="text-ledger-forest" />
+                Gallery
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-1.5">
+              <label className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-secondary transition active:scale-[0.98] hover:border-ledger-forest/60 hover:text-ledger-ink">
+                <Camera size={14} className="text-ledger-forest" />
+                Camera
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/*"
+                  capture="environment"
+                  onChange={handleFileInputAdd}
+                  className="sr-only"
+                />
+              </label>
+              <label className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-secondary transition active:scale-[0.98] hover:border-ledger-forest/60 hover:text-ledger-ink">
+                <ImagePlus size={14} className="text-ledger-forest" />
+                Gallery
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/*"
+                  multiple
+                  onChange={handleFileInputAdd}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          )
+        ) : null}
+      </section>
 
       {createError ? (
         <p
           role="alert"
-          className="rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3 py-2.5 text-xs font-medium text-ledger-crimson"
+          className="rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3 py-2 text-xs font-medium text-ledger-crimson"
         >
           {createError}
         </p>
@@ -589,6 +674,8 @@ export function CreateWastePostForm({
           <>
             <LoaderCircle size={17} className="animate-spin" /> Uploading photos...
           </>
+        ) : validWeight > 0 ? (
+          `Publish post · Est. ৳${estMinTotal.toLocaleString()}–${estMaxTotal.toLocaleString()}`
         ) : (
           "Publish post"
         )}

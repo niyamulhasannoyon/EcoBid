@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-response";
 import { prisma } from "@/lib/db";
 import { fullPostInclude, serializeWastePost } from "@/lib/post-serializer";
+import { publishRealtimeEvent } from "@/lib/realtime-bus";
 import { authenticateRequest } from "@/lib/server-auth";
 import {
   createWastePostSchema,
@@ -237,6 +238,19 @@ export async function POST(request: NextRequest) {
         status: "OPEN",
       },
       include: fullPostInclude,
+    });
+
+    publishRealtimeEvent({
+      type: "community:post_created",
+      payload: {
+        postId: created.id,
+        area: created.area,
+        category: created.category,
+      },
+    });
+    publishRealtimeEvent({
+      type: "admin:updated",
+      payload: { scope: "posts" },
     });
 
     return successResponse(

@@ -22,6 +22,7 @@ export function CreatePostScreen() {
   return (
     <MobileAppShell<HouseholdNavTab>
       title="New post"
+      subtitle="New listing"
       activeTab="post"
       onTabChange={handleTabChange}
       tabs={[

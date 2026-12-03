@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  BadgeCheck,
   Clock,
   Flag,
   MapPin,
@@ -29,6 +28,7 @@ interface FeedPostCardProps {
   onToggleLike: (post: CommunityPostItem) => void;
   onToggleSave: (post: CommunityPostItem) => void;
   onOpenComments: (post: CommunityPostItem) => void;
+  onOpenLikes?: (post: CommunityPostItem) => void;
   onShare: (post: CommunityPostItem) => void;
   onReportPost: (post: CommunityPostItem) => void;
   onInspectPhotos: (images: string[], index: number, title: string) => void;
@@ -46,6 +46,7 @@ export function FeedPostCard({
   onToggleLike,
   onToggleSave,
   onOpenComments,
+  onOpenLikes,
   onShare,
   onReportPost,
   onInspectPhotos,
@@ -69,6 +70,7 @@ export function FeedPostCard({
           <Avatar
             initials={post.seller.initials}
             color={post.seller.avatarColor}
+            src={post.seller.avatarUrl}
             size="md"
             label={post.seller.displayName}
           />
@@ -130,7 +132,22 @@ export function FeedPostCard({
           </span>
           {typeof post.distanceKm === "number" ? (
             <span className="font-mono text-[11px] font-semibold tabular-nums text-ledger-muted">
-              {post.distanceKm} km away
+              {post.distanceKm} km
+            </span>
+          ) : null}
+          {viewerRole === "RECYCLER" && !isSold && post.myBid ? (
+            <span
+              className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                post.bidSummary.topPricePerKg === null ||
+                post.myBid.pricePerKg >= post.bidSummary.topPricePerKg
+                  ? "bg-ledger-forest/12 text-ledger-accentInk"
+                  : "bg-ledger-ochre/15 text-ledger-ochre"
+              }`}
+            >
+              {post.bidSummary.topPricePerKg === null ||
+              post.myBid.pricePerKg >= post.bidSummary.topPricePerKg
+                ? "Leading"
+                : "Outbid"}
             </span>
           ) : null}
         </div>
@@ -211,64 +228,17 @@ export function FeedPostCard({
           <p className="text-[10px] font-semibold text-ledger-muted">
             {post.bidSummary.topPricePerKg !== null
               ? isSold
-                ? "Final offer"
-                : "Best offer"
-              : "Guide rate"}
+                ? "Final"
+                : `Top (${post.bidSummary.count})`
+              : "Guide"}
           </p>
           <p className="font-mono text-sm font-extrabold tabular-nums text-ledger-accentInk">
             {post.bidSummary.topPricePerKg !== null
               ? `৳${post.bidSummary.topPricePerKg}/kg`
               : `৳${refMin}–${refMax}/kg`}
           </p>
-          {post.bidSummary.topPricePerKg !== null ? (
-            <p className="font-mono text-[10px] tabular-nums text-ledger-muted">
-              Guide ৳{refMin}–{refMax}
-            </p>
-          ) : null}
         </div>
       </div>
-
-      {/* Inline Preview of Latest 2 Comments */}
-      {post.recentComments.length > 0 ? (
-        <div className="mt-3 space-y-1.5 rounded-2xl border border-ledger-border/60 bg-ledger-canvas/60 px-3 py-2.5">
-          {post.recentComments.slice(0, 2).map((comment) => (
-            <button
-              key={comment.id}
-              type="button"
-              onClick={() => onOpenComments(post)}
-              className="flex w-full items-start gap-2 text-left text-xs transition hover:opacity-80"
-            >
-              <Avatar
-                initials={comment.author.initials}
-                color={comment.author.avatarColor}
-                size="sm"
-              />
-              <p className="min-w-0 flex-1 break-words leading-snug text-ledger-secondary">
-                <span className="inline-flex items-center gap-1 font-bold text-ledger-ink">
-                  {comment.author.displayName}
-                  {comment.author.isVerifiedRecycler ? (
-                    <BadgeCheck
-                      size={11}
-                      className="text-ledger-accentInk"
-                      aria-label="Verified Recycler"
-                    />
-                  ) : null}
-                </span>{" "}
-                <span className="text-ledger-secondary">{comment.body}</span>
-              </p>
-            </button>
-          ))}
-          {post.commentCount > post.recentComments.length ? (
-            <button
-              type="button"
-              onClick={() => onOpenComments(post)}
-              className="pt-0.5 text-[11px] font-bold text-ledger-accentInk hover:underline"
-            >
-              View all {post.commentCount} comments
-            </button>
-          ) : null}
-        </div>
-      ) : null}
 
       {/* Footer Actions */}
       <div className="mt-3">
@@ -280,6 +250,7 @@ export function FeedPostCard({
           onToggleLike={onToggleLike}
           onToggleSave={onToggleSave}
           onOpenComments={onOpenComments}
+          onOpenLikes={onOpenLikes}
           onShare={onShare}
           onOpenBid={onOpenBid}
           onCancelPost={onCancelPost}

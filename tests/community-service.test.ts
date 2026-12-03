@@ -357,6 +357,7 @@ describe("privacy-safe feed serializer", () => {
         seller: {
           id: "seller-1",
           fullName: "Farhana Rahman",
+          avatarUrl: null,
           area: "Dhanmondi, Dhaka",
           ratingAvg: 4.8,
           ratingCount: 12,

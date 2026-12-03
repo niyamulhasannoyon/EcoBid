@@ -2,20 +2,16 @@
 
 import {
   ArrowRight,
-  Check,
   Home,
   KeyRound,
-  MapPin,
   Recycle,
   Scale,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
-import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
 import { Brand } from "@/components/site/brand";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { WASTE_CATEGORY_META } from "@/lib/constants";
 import { triggerHaptic } from "@/lib/native";
 import type { WasteCategory } from "@/types/marketplace";
 
@@ -25,42 +21,47 @@ interface RateRow {
   maxPriceBdt: number;
 }
 
-const SLIDES = [
+const HIGHLIGHTS = [
   {
     id: "bids",
-    pill: "Live ৳/kg",
-    title: "Compare real bids from nearby buyers",
-    subtitle:
-      "Post sorted plastic, cartons, metal, glass, or e-waste and get competing per-kg offers.",
+    title: "Live ৳/kg Bids",
+    description: "Compare competing per-kg offers from nearby buyers.",
     icon: Scale,
+    delay: "240ms",
   },
   {
     id: "verified",
-    pill: "NID Checked",
-    title: "Every collector is NID-verified",
-    subtitle:
-      "Recyclers submit their National ID and service radius before placing any bid.",
+    title: "NID-Verified Buyers",
+    description: "Every collector is identity-checked before bidding.",
     icon: ShieldCheck,
+    delay: "310ms",
   },
   {
     id: "otp",
-    pill: "4-Digit OTP",
-    title: "Scale-checked & OTP-secured",
-    subtitle:
-      "Confirm the digital weight at pickup and settle in Cash, bKash, or Nagad with your OTP.",
+    title: "4-Digit OTP Handover",
+    description: "Scale-checked pickup settled in Cash, bKash, or Nagad.",
     icon: KeyRound,
+    delay: "380ms",
   },
 ] as const;
 
-export function NativeWelcome({ rates }: { rates: RateRow[] }) {
-  const [slideIdx, setSlideIdx] = useState(0);
-  const current = SLIDES[slideIdx];
-  const SlideIcon = current.icon;
+export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
+  void _rates;
 
   return (
-    <div className="flex min-h-[100dvh] flex-col justify-between bg-ledger-canvas text-ledger-ink">
-      {/* Native Top App Bar */}
-      <header className="flex items-center justify-between gap-2 px-4 pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-2">
+    <div className="relative flex min-h-[100dvh] flex-col justify-between overflow-x-clip bg-ledger-canvas text-ledger-ink">
+      {/* Subtle Ambient Top Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full opacity-35 blur-3xl"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(16,185,129,0.28) 0%, transparent 70%)",
+        }}
+      />
+
+      {/* Native Top App Bar (Menu) */}
+      <header className="relative z-10 flex items-center justify-between gap-2 border-b border-ledger-border/60 bg-ledger-canvas/80 px-4 pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-3 backdrop-blur-md">
         <Brand compact />
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-ledger-glassBorder bg-ledger-surface px-2.5 py-1 text-[11px] font-semibold text-ledger-secondary shadow-ledger">
@@ -74,141 +75,69 @@ export function NativeWelcome({ rates }: { rates: RateRow[] }) {
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex flex-1 flex-col justify-center gap-5 px-4 py-3">
-        {/* Compact App Showcase Card */}
-        <section className="relative overflow-hidden rounded-3xl bg-hero-gradient p-5 text-white shadow-elevated">
+      {/* Clean, Animated Editorial Hero Content */}
+      <main className="relative z-10 flex flex-1 flex-col justify-center px-5 py-6">
+        <div className="mx-auto w-full max-w-md">
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full"
-            style={{
-              background:
-                "radial-gradient(circle, rgba(255,255,255,0.18) 0%, transparent 70%)",
-            }}
-          />
+            style={{ animationDelay: "0ms" }}
+            className="eco-fade-up inline-flex items-center gap-1.5 rounded-full border border-ledger-glassBorder bg-ledger-surface px-3 py-1.5 text-[11px] font-semibold text-ledger-accentInk shadow-ledger"
+          >
+            <Sparkles size={12} aria-hidden="true" />
+            <span>Verified Local Scrap Exchange</span>
+          </div>
 
-          <div className="relative z-10 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1 text-[11px] font-semibold">
-              <SlideIcon size={13} aria-hidden="true" />
-              {current.pill}
+          <h1
+            style={{ animationDelay: "80ms" }}
+            className="eco-fade-up mt-4 text-[32px] font-extrabold leading-[1.08] tracking-[-0.03em] text-ledger-ink"
+          >
+            Turn household scrap into{" "}
+            <span className="eco-hero-gradient-text">
+              transparent ৳/kg bids.
             </span>
-            <div className="flex items-center gap-1.5" role="tablist" aria-label="Highlights">
-              {SLIDES.map((s, idx) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={idx === slideIdx}
-                  aria-label={s.pill}
-                  onClick={() => {
-                    void triggerHaptic("light");
-                    setSlideIdx(idx);
-                  }}
-                  className={`h-2 rounded-full transition-all duration-200 ${
-                    idx === slideIdx ? "w-6 bg-white" : "w-2 bg-white/40"
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
+          </h1>
 
-          <div key={current.id} className="eco-fade-in relative z-10 mt-4">
-            <h1 className="text-[24px] font-extrabold leading-[1.15] tracking-tight">
-              {current.title}
-            </h1>
-            <p className="mt-2 text-xs leading-relaxed text-white/85">
-              {current.subtitle}
-            </p>
-          </div>
+          <p
+            style={{ animationDelay: "160ms" }}
+            className="eco-fade-up mt-3.5 text-sm leading-relaxed text-ledger-secondary"
+          >
+            Post sorted plastic, paper, metal, glass, or e-waste in seconds and
+            choose the best local offer with secure pickup.
+          </p>
 
-          {/* Mini live offer ticket inside hero card */}
-          <div className="relative z-10 mt-4 flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-black/20 px-3.5 py-2.5 backdrop-blur-sm">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="truncate text-xs font-bold text-white">
-                  Rahim Traders
-                </span>
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">
-                  <Check size={10} strokeWidth={2.8} aria-hidden="true" />
-                  NID
-                </span>
-              </div>
-              <p className="mt-0.5 flex items-center gap-1 text-[11px] text-white/75">
-                <MapPin size={11} aria-hidden="true" /> 2.1 km · OTP 4829
-              </p>
-            </div>
-            <span className="shrink-0 font-mono text-base font-bold tabular-nums text-emerald-200">
-              ৳38/kg
-            </span>
-          </div>
-
-          <div className="relative z-10 mt-3 grid grid-cols-3 gap-1.5">
-            {SLIDES.map((s, idx) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => {
-                  void triggerHaptic("light");
-                  setSlideIdx(idx);
-                }}
-                className={`min-h-[34px] rounded-xl px-2 text-[11px] font-semibold transition ${
-                  idx === slideIdx
-                    ? "bg-white text-emerald-950"
-                    : "bg-white/10 text-white/85 hover:bg-white/20"
-                }`}
-              >
-                {s.pill}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* Compact Horizontal Rates Strip */}
-        <section aria-label="Today's rates">
-          <div className="mb-2 flex items-center justify-between px-0.5">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-ledger-secondary">
-              Today&apos;s Dhaka rates
-            </h2>
-            <span className="font-mono text-[11px] font-semibold text-ledger-muted">
-              BDT / kg
-            </span>
-          </div>
-          <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1">
-            {rates.map((rate) => {
-              const meta = WASTE_CATEGORY_META[rate.category];
+          {/* Animated Key Highlights */}
+          <ul className="mt-6 space-y-2.5">
+            {HIGHLIGHTS.map((item) => {
+              const Icon = item.icon;
               return (
-                <div
-                  key={rate.category}
-                  className="flex w-[134px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-ledger-border bg-ledger-surface p-3 shadow-ledger"
+                <li
+                  key={item.id}
+                  style={{ animationDelay: item.delay }}
+                  className="eco-fade-up flex items-start gap-3 rounded-2xl border border-ledger-border/80 bg-ledger-surface/90 p-3.5 shadow-ledger transition-transform duration-200 active:scale-[0.99]"
                 >
-                  <div className="flex items-center justify-between">
-                    <span
-                      className="flex h-8 w-8 items-center justify-center rounded-xl"
-                      style={{ backgroundColor: `${meta.swatchColor}16` }}
-                    >
-                      <WasteCategoryGlyph category={rate.category} size={17} />
-                    </span>
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: meta.swatchColor }}
-                    />
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ledger-forest/10 text-ledger-accentInk">
+                    <Icon size={17} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-bold tracking-tight text-ledger-ink">
+                      {item.title}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-snug text-ledger-muted">
+                      {item.description}
+                    </p>
                   </div>
-                  <p className="mt-2.5 text-xs font-bold text-ledger-ink">
-                    {meta.shortLabel}
-                  </p>
-                  <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-ledger-accentInk">
-                    ৳{rate.minPriceBdt}–{rate.maxPriceBdt}
-                  </p>
-                </div>
+                </li>
               );
             })}
-          </div>
-        </section>
+          </ul>
+        </div>
       </main>
 
       {/* Pinned Thumb-Zone Action Dock */}
-      <footer className="border-t border-ledger-border bg-ledger-surface/95 px-4 pt-3.5 pb-[max(1.1rem,env(safe-area-inset-bottom,0px))] backdrop-blur-md">
-        <div className="space-y-2.5">
+      <footer
+        style={{ animationDelay: "420ms" }}
+        className="eco-fade-up relative z-10 border-t border-ledger-border bg-ledger-surface/95 px-4 pt-3.5 pb-[max(1.1rem,env(safe-area-inset-bottom,0px))] backdrop-blur-md"
+      >
+        <div className="mx-auto max-w-md space-y-2.5">
           <Link
             href="/register"
             onClick={() => void triggerHaptic("light")}
@@ -230,7 +159,7 @@ export function NativeWelcome({ rates }: { rates: RateRow[] }) {
             <Link
               href="/register?role=HOUSEHOLD"
               onClick={() => void triggerHaptic("light")}
-              className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-ledger-recessed px-3 text-xs font-semibold text-ledger-secondary active:scale-[0.98]"
+              className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-ledger-recessed px-3 text-xs font-semibold text-ledger-secondary transition active:scale-[0.98]"
             >
               <Home size={13} className="text-ledger-accentInk" aria-hidden="true" />
               Household
@@ -238,7 +167,7 @@ export function NativeWelcome({ rates }: { rates: RateRow[] }) {
             <Link
               href="/register?role=RECYCLER"
               onClick={() => void triggerHaptic("light")}
-              className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-ledger-recessed px-3 text-xs font-semibold text-ledger-secondary active:scale-[0.98]"
+              className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-ledger-recessed px-3 text-xs font-semibold text-ledger-secondary transition active:scale-[0.98]"
             >
               <Recycle size={13} className="text-ledger-accentInk" aria-hidden="true" />
               Recycler

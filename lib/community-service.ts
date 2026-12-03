@@ -11,6 +11,8 @@ import {
   COMMENT_EDIT_WINDOW_MS,
   COMMENT_SPAM_WINDOW_MS,
   formatFeedDisplayName,
+  getAvatarInitials,
+  getAvatarTone,
   LIKE_NOTIFICATION_BATCH_WINDOW_MS,
   SOLD_POST_LOOKBACK_DAYS,
 } from "@/lib/community-config";
@@ -30,6 +32,7 @@ import type {
   CommentSort,
   CommunityCommentItem,
   CommunityPostItem,
+  CommunityPostLiker,
   ContentReportItem,
   FeedSort,
   FeedStatusFilter,
@@ -461,6 +464,67 @@ export async function togglePostLike(params: {
 
     return { liked: true, likeCount: updated.likeCount };
   });
+}
+
+export async function getPostLikes(params: {
+  postId: string;
+}): Promise<{ likes: CommunityPostLiker[] }> {
+  const { postId } = params;
+
+  const post = await prisma.wastePost.findUnique({
+    where: { id: postId },
+    select: { id: true, status: true, isHidden: true },
+  });
+
+  if (!post || post.status === "CANCELLED" || post.isHidden) {
+    throw new CommunityServiceError("NOT_FOUND", "Post not found.", 404);
+  }
+
+  const rows = await prisma.postLike.findMany({
+    where: { postId },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: {
+      createdAt: true,
+      user: {
+        select: {
+          id: true,
+          fullName: true,
+          avatarUrl: true,
+          role: true,
+          recycler: {
+            select: {
+              businessName: true,
+              verificationStatus: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const likes: CommunityPostLiker[] = rows.map((row) => {
+    const displayName = formatFeedDisplayName(row.user.fullName);
+    const isVerifiedRecycler =
+      row.user.role === "RECYCLER" &&
+      row.user.recycler?.verificationStatus === "VERIFIED";
+
+    return {
+      id: row.user.id,
+      displayName,
+      role: row.user.role,
+      isVerifiedRecycler,
+      businessName: isVerifiedRecycler
+        ? (row.user.recycler?.businessName ?? null)
+        : null,
+      initials: getAvatarInitials(displayName),
+      avatarUrl: row.user.avatarUrl ?? null,
+      avatarColor: getAvatarTone(row.user.id),
+      likedAt: row.createdAt.toISOString(),
+    };
+  });
+
+  return { likes };
 }
 
 export async function togglePostSave(params: {

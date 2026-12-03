@@ -7,12 +7,10 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { SkeletonBlock } from "@/components/ui/skeleton";
 import { apiFetch } from "@/lib/api-client";
-import {
-  FEED_POLL_INTERVAL_MS,
-  formatRelativeTime,
-} from "@/lib/community-config";
+import { formatRelativeTime } from "@/lib/community-config";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
+import { useRealtimeEvents } from "@/lib/use-realtime";
 import type { NotificationItem } from "@/types/community";
 
 function formatNotificationText(item: NotificationItem): string {
@@ -67,9 +65,15 @@ export function NotificationBell() {
     void loadNotifications(false);
   }, [loadNotifications]);
 
+  const sseConnected = useRealtimeEvents((event) => {
+    if (event.type === "notifications:new") {
+      void loadNotifications(false);
+    }
+  }, true);
+
   useForegroundPolling(
     () => loadNotifications(false),
-    FEED_POLL_INTERVAL_MS,
+    sseConnected ? 20_000 : 5_000,
     true,
   );
 

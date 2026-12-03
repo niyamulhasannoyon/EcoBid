@@ -2,20 +2,25 @@
 
 import {
   BadgeCheck,
+  Camera,
   Check,
   ChevronRight,
+  ImagePlus,
   LoaderCircle,
   LocateFixed,
   LogOut,
+  Mail,
   MapPin,
   Moon,
   Phone,
+  ShieldCheck,
   Star,
   Sun,
+  Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useTheme } from "@/components/theme/theme-provider";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
@@ -25,7 +30,11 @@ import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { DISPUTE_REASONS, SERVICE_RADII_KM } from "@/lib/constants";
 import { getCurrentLocation } from "@/lib/device";
-import { triggerHaptic } from "@/lib/native";
+import {
+  captureCompressedPhotoFiles,
+  isNativePlatform,
+  triggerHaptic,
+} from "@/lib/native";
 import type { User } from "@/types/auth";
 
 const STATUS_STYLE_MAP: Record<
@@ -445,11 +454,47 @@ export function DisputeBottomSheet({
   );
 }
 
+const GOOGLE_AVATAR_ERROR_MESSAGES: Record<string, string> = {
+  google_access_denied: "Google sign-in was cancelled.",
+  google_not_configured: "Google account sync is not configured on this server.",
+  google_no_picture: "No profile photo was found on that Google account.",
+  google_auth_required: "Please sign in again before syncing your Google photo.",
+};
+
+export function useProfileTabReturnEffect(onOpenProfileTab: () => void) {
+  const { showToast } = useToast();
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
+    const synced = params.get("avatar_synced");
+    const error = params.get("error");
+    if (tab !== "profile") return;
+
+    onOpenProfileTab();
+    if (synced === "1") {
+      showToast({
+        title: "Profile photo synced from Google",
+        tone: "success",
+      });
+    } else if (error) {
+      showToast({
+        title:
+          GOOGLE_AVATAR_ERROR_MESSAGES[error] ??
+          "Could not import photo from Google.",
+        tone: "danger",
+      });
+    }
+    window.history.replaceState({}, "", window.location.pathname);
+  }, [onOpenProfileTab, showToast]);
+}
+
 export function ProfileTab() {
   const { user, setUser, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const { showToast } = useToast();
   const router = useRouter();
+  const [fullName, setFullName] = useState(user?.fullName ?? "");
   const [area, setArea] = useState(user?.area ?? "");
   const [radius, setRadius] = useState<number>(
     user?.recyclerProfile?.serviceRadiusKm ?? 10,
@@ -461,11 +506,128 @@ export function ProfileTab() {
   );
   const [gpsBusy, setGpsBusy] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
+  const [avatarLoadError, setAvatarLoadError] = useState<string | null>(null);
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!user) return;
+    setFullName(user.fullName);
+    setArea(user.area);
+    setRadius(user.recyclerProfile?.serviceRadiusKm ?? 10);
+    setCoords(
+      typeof user.lat === "number" && typeof user.lng === "number"
+        ? { lat: user.lat, lng: user.lng }
+        : null,
+    );
+  }, [user]);
+
   if (!user) return null;
+
+  const persistAvatarUrl = async (nextAvatarUrl: string | null) => {
+    setAvatarBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { response, result } = await apiFetch<{ user: User }>(
+        "/api/profile",
+        {
+          method: "PATCH",
+          body: JSON.stringify({ avatarUrl: nextAvatarUrl ?? "" }),
+        },
+      );
+      if (!response.ok || !result.success || !result.data) {
+        const message =
+          result.error?.message ?? "Unable to update profile photo.";
+        setError(message);
+        showToast({ title: message, tone: "danger" });
+        return;
+      }
+      setAvatarLoadError(null);
+      setUser(result.data.user);
+      setPhotoSheetOpen(false);
+      void triggerHaptic("success");
+      showToast({
+        title: nextAvatarUrl
+          ? "Profile photo updated"
+          : "Profile photo removed",
+        tone: "success",
+      });
+    } catch {
+      const message = "Connection error while updating photo.";
+      setError(message);
+      showToast({ title: message, tone: "danger" });
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const handleUploadPhoto = async (mode: "camera" | "gallery") => {
+    setAvatarBusy(true);
+    setError("");
+    try {
+      const captured = await captureCompressedPhotoFiles(mode, 640, 0.82);
+      if (!captured) {
+        setAvatarBusy(false);
+        return;
+      }
+      const formData = new FormData();
+      formData.append("file", captured.file);
+      formData.append("thumb", captured.thumb);
+      formData.append("purpose", "avatar");
+
+      const { response, result } = await apiFetch<{
+        url: string;
+        thumbUrl: string;
+      }>("/api/uploads/image", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok || !result.success || !result.data?.url) {
+        const message = result.error?.message ?? "Photo upload failed.";
+        setError(message);
+        showToast({ title: message, tone: "danger" });
+        setAvatarBusy(false);
+        return;
+      }
+
+      await persistAvatarUrl(result.data.url);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not upload photo.";
+      setError(message);
+      showToast({ title: message, tone: "danger" });
+      setAvatarBusy(false);
+    }
+  };
+
+  const handleImportFromGoogle = () => {
+    setGoogleBusy(true);
+    setPhotoSheetOpen(false);
+    const returnPath =
+      typeof window !== "undefined"
+        ? window.location.pathname
+        : "/dashboard";
+    if (isNativePlatform() && typeof window !== "undefined") {
+      const base =
+        process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, "") ||
+        window.location.origin;
+      window.open(
+        `${base}/api/auth/google/avatar?platform=android&next=${encodeURIComponent(returnPath)}`,
+        "_system",
+      );
+      setTimeout(() => setGoogleBusy(false), 1800);
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.location.href = `/api/auth/google/avatar?next=${encodeURIComponent(returnPath)}`;
+    }
+  };
 
   const handleCaptureGps = async () => {
     setGpsBusy(true);
@@ -484,6 +646,16 @@ export function ProfileTab() {
     }
   };
 
+  const trimmedName = fullName.trim().replace(/\s+/g, " ");
+  const trimmedArea = area.trim().replace(/\s+/g, " ");
+  const hasProfileChanges =
+    trimmedName !== user.fullName ||
+    trimmedArea !== user.area ||
+    (coords?.lat ?? null) !== (user.lat ?? null) ||
+    (coords?.lng ?? null) !== (user.lng ?? null) ||
+    (user.role === "RECYCLER" &&
+      radius !== (user.recyclerProfile?.serviceRadiusKm ?? 10));
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaveBusy(true);
@@ -495,19 +667,24 @@ export function ProfileTab() {
         {
           method: "PATCH",
           body: JSON.stringify({
-            area,
+            fullName: trimmedName,
+            area: trimmedArea,
             ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
             ...(user.role === "RECYCLER" ? { serviceRadiusKm: radius } : {}),
           }),
         },
       );
       if (!response.ok || !result.success || !result.data) {
-        setError(result.error?.message ?? "Unable to save profile.");
+        const fieldError =
+          result.error?.fieldErrors?.fullName?.[0] ??
+          result.error?.fieldErrors?.area?.[0];
+        setError(fieldError ?? result.error?.message ?? "Unable to save profile.");
         return;
       }
       setUser(result.data.user);
       setNotice("Saved.");
-      showToast({ title: "Profile saved" });
+      void triggerHaptic("success");
+      showToast({ title: "Profile updated", tone: "success" });
     } catch {
       setError("Connection error. Try again.");
     } finally {
@@ -528,31 +705,107 @@ export function ProfileTab() {
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
 
+  const roleLabel =
+    user.role === "RECYCLER"
+      ? "Recycler"
+      : user.role === "ADMIN"
+        ? "Admin"
+        : "Household";
+
+  const showAvatarImage = Boolean(
+    user.avatarUrl && user.avatarUrl !== avatarLoadError,
+  );
+
   return (
-    <div className="space-y-5">
-      <section className="rounded-3xl border border-ledger-border bg-ledger-surface p-4 shadow-soft">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-hero-gradient font-bold text-white shadow-ledger">
-              {initials || "EB"}
-            </span>
-            <div className="min-w-0">
-              <h2 className="truncate text-base font-extrabold tracking-tight text-ledger-ink">
+    <div className="space-y-4 pb-2">
+      {/* Profile Hero Card */}
+      <section className="relative overflow-hidden rounded-3xl border border-ledger-border bg-ledger-surface p-5 shadow-soft">
+        <div className="flex flex-col items-center text-center sm:flex-row sm:items-start sm:text-left sm:gap-4">
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHaptic("light");
+                setPhotoSheetOpen(true);
+              }}
+              disabled={avatarBusy || googleBusy}
+              aria-label="Change profile photo"
+              className="group relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-3xl border-2 border-ledger-border bg-hero-gradient text-xl font-extrabold text-white shadow-ledger transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
+            >
+              {showAvatarImage && user.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={user.avatarUrl}
+                  alt={user.fullName}
+                  onError={() => setAvatarLoadError(user.avatarUrl ?? null)}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span>{initials || "EB"}</span>
+              )}
+              {(avatarBusy || googleBusy) && (
+                <span className="absolute inset-0 flex items-center justify-center bg-black/45">
+                  <LoaderCircle size={22} className="animate-spin text-white" />
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHaptic("light");
+                setPhotoSheetOpen(true);
+              }}
+              disabled={avatarBusy || googleBusy}
+              aria-label="Edit profile photo"
+              className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full border border-ledger-border bg-ledger-surface text-ledger-ink shadow-md transition hover:bg-ledger-recessed active:scale-95"
+            >
+              <Camera size={14} />
+            </button>
+          </div>
+
+          <div className="mt-3 min-w-0 flex-1 sm:mt-0">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+              <h2 className="truncate text-lg font-extrabold tracking-tight text-ledger-ink">
                 {user.fullName}
               </h2>
-              <p className="mt-0.5 font-mono text-xs tabular-nums text-ledger-secondary">
+              <span className="inline-flex items-center gap-1 rounded-full border border-ledger-glassBorder bg-ledger-forest/10 px-2.5 py-0.5 text-[11px] font-bold text-ledger-accentInk">
+                <ShieldCheck size={11} />
+                {roleLabel}
+              </span>
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-ledger-secondary sm:justify-start">
+              <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                <Phone size={12} className="text-ledger-muted" />
                 {user.phone}
-              </p>
-              <p className="mt-0.5 truncate text-[11px] text-ledger-muted">
-                {user.email}
-              </p>
+              </span>
+              <span className="inline-flex max-w-full items-center gap-1 truncate text-ledger-muted">
+                <Mail size={12} className="shrink-0" />
+                <span className="truncate">{user.email}</span>
+              </span>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+              <span className="inline-flex items-center gap-1 rounded-full border border-ledger-border bg-ledger-recessed px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-ledger-ink">
+                <Star size={12} className="fill-amber-400 text-amber-500" />
+                {user.ratingCount > 0 ? user.ratingAvg.toFixed(1) : "New"}
+                <span className="text-ledger-muted">({user.ratingCount})</span>
+              </span>
+
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerHaptic("light");
+                  setPhotoSheetOpen(true);
+                }}
+                disabled={avatarBusy || googleBusy}
+                className="inline-flex min-h-[30px] items-center gap-1.5 rounded-full border border-ledger-border bg-ledger-surface px-3 py-1 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.98]"
+              >
+                <ImagePlus size={13} className="text-ledger-accentInk" />
+                {user.avatarUrl ? "Change photo" : "Add photo"}
+              </button>
             </div>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-ledger-border bg-ledger-recessed px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-ledger-ink">
-            <Star size={12} className="fill-amber-400 text-amber-500" />
-            {user.ratingCount > 0 ? user.ratingAvg.toFixed(1) : "New"}
-            <span className="text-ledger-muted">({user.ratingCount})</span>
-          </span>
         </div>
 
         {user.recyclerProfile ? (
@@ -570,56 +823,32 @@ export function ProfileTab() {
         ) : null}
       </section>
 
-      <section className="flex items-center justify-between gap-3 rounded-2xl border border-ledger-border bg-ledger-surface px-4 py-3 shadow-ledger">
-        <span className="text-sm font-bold text-ledger-ink">Appearance</span>
-        <div
-          role="radiogroup"
-          aria-label="Color theme"
-          className="grid grid-cols-2 gap-1 rounded-xl bg-ledger-recessed p-1"
-        >
-          <button
-            type="button"
-            role="radio"
-            aria-checked={theme === "light"}
-            onClick={() => {
-              void triggerHaptic("light");
-              setTheme("light");
-            }}
-            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
-              theme === "light"
-                ? "bg-ledger-surface text-ledger-ink shadow-sm"
-                : "text-ledger-muted hover:text-ledger-ink"
-            }`}
-          >
-            <Sun size={14} /> Light
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={theme === "dark"}
-            onClick={() => {
-              void triggerHaptic("light");
-              setTheme("dark");
-            }}
-            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
-              theme === "dark"
-                ? "bg-ledger-surface text-ledger-ink shadow-sm"
-                : "text-ledger-muted hover:text-ledger-ink"
-            }`}
-          >
-            <Moon size={14} /> Dark
-          </button>
-        </div>
-      </section>
-
+      {/* Account & Pickup Details Form */}
       <form
         onSubmit={handleSaveProfile}
         className="space-y-4 rounded-3xl border border-ledger-border bg-ledger-surface p-4 shadow-ledger"
       >
-        <h3 className="text-sm font-bold text-ledger-ink">Pickup location</h3>
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-ledger-ink">
+            Profile &amp; pickup details
+          </h3>
+          {hasProfileChanges ? (
+            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+              Unsaved
+            </span>
+          ) : null}
+        </div>
 
         <Field
-          label="Area"
+          label="Full name"
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+          placeholder="Enter your full name"
+          maxLength={80}
+        />
+
+        <Field
+          label="Pickup area"
           value={area}
           onChange={(e) => setArea(e.target.value)}
           placeholder="e.g. Mirpur, Dhaka"
@@ -688,7 +917,11 @@ export function ProfileTab() {
           </p>
         ) : null}
 
-        <Button type="submit" disabled={saveBusy} className="w-full">
+        <Button
+          type="submit"
+          disabled={saveBusy || !hasProfileChanges}
+          className="w-full"
+        >
           {saveBusy ? (
             <>
               <LoaderCircle size={16} className="animate-spin" /> Saving...
@@ -699,6 +932,50 @@ export function ProfileTab() {
         </Button>
       </form>
 
+      {/* Appearance Card */}
+      <section className="flex items-center justify-between gap-3 rounded-2xl border border-ledger-border bg-ledger-surface px-4 py-3 shadow-ledger">
+        <span className="text-sm font-bold text-ledger-ink">Appearance</span>
+        <div
+          role="radiogroup"
+          aria-label="Color theme"
+          className="grid grid-cols-2 gap-1 rounded-xl bg-ledger-recessed p-1"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={theme === "light"}
+            onClick={() => {
+              void triggerHaptic("light");
+              setTheme("light");
+            }}
+            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+              theme === "light"
+                ? "bg-ledger-surface text-ledger-ink shadow-sm"
+                : "text-ledger-muted hover:text-ledger-ink"
+            }`}
+          >
+            <Sun size={14} /> Light
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={theme === "dark"}
+            onClick={() => {
+              void triggerHaptic("light");
+              setTheme("dark");
+            }}
+            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+              theme === "dark"
+                ? "bg-ledger-surface text-ledger-ink shadow-sm"
+                : "text-ledger-muted hover:text-ledger-ink"
+            }`}
+          >
+            <Moon size={14} /> Dark
+          </button>
+        </div>
+      </section>
+
+      {/* Sign out */}
       <div className="pt-1">
         <Button
           variant="danger"
@@ -714,6 +991,95 @@ export function ProfileTab() {
           Sign out
         </Button>
       </div>
+
+      {/* Profile Photo Picker BottomSheet */}
+      <BottomSheet
+        open={photoSheetOpen}
+        onClose={() => !avatarBusy && setPhotoSheetOpen(false)}
+        title="Profile photo"
+      >
+        <div className="space-y-2.5 pb-2">
+          <button
+            type="button"
+            disabled={avatarBusy || googleBusy}
+            onClick={() => void handleUploadPhoto("gallery")}
+            className="flex min-h-[52px] w-full items-center gap-3 rounded-2xl border border-ledger-border bg-ledger-surface px-4 text-left text-sm font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.99] disabled:opacity-60"
+          >
+            <ImagePlus size={18} className="shrink-0 text-ledger-accentInk" />
+            <div className="min-w-0 flex-1">
+              <p>Upload from device</p>
+              <p className="text-[11px] font-normal text-ledger-muted">
+                Choose a photo from your gallery or files
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={avatarBusy || googleBusy}
+            onClick={() => void handleUploadPhoto("camera")}
+            className="flex min-h-[52px] w-full items-center gap-3 rounded-2xl border border-ledger-border bg-ledger-surface px-4 text-left text-sm font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.99] disabled:opacity-60"
+          >
+            <Camera size={18} className="shrink-0 text-ledger-accentInk" />
+            <div className="min-w-0 flex-1">
+              <p>Take a photo</p>
+              <p className="text-[11px] font-normal text-ledger-muted">
+                Use your camera to capture a new photo
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={avatarBusy || googleBusy}
+            onClick={handleImportFromGoogle}
+            className="flex min-h-[52px] w-full items-center gap-3 rounded-2xl border border-ledger-border bg-ledger-surface px-4 text-left text-sm font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.99] disabled:opacity-60"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              className="shrink-0"
+            >
+              <path
+                fill="#4285F4"
+                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+              />
+            </svg>
+            <div className="min-w-0 flex-1">
+              <p>Import from Gmail</p>
+              <p className="text-[11px] font-normal text-ledger-muted">
+                Use your Google account profile picture
+              </p>
+            </div>
+          </button>
+
+          {user.avatarUrl ? (
+            <button
+              type="button"
+              disabled={avatarBusy || googleBusy}
+              onClick={() => void persistAvatarUrl(null)}
+              className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl border border-ledger-crimson/25 bg-ledger-surface px-4 text-left text-sm font-semibold text-ledger-crimson transition hover:bg-ledger-crimson/5 active:scale-[0.99] disabled:opacity-60"
+            >
+              <Trash2 size={17} className="shrink-0" />
+              <span>Remove current photo</span>
+            </button>
+          ) : null}
+        </div>
+      </BottomSheet>
     </div>
   );
 }

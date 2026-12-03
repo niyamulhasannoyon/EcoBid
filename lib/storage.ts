@@ -189,7 +189,7 @@ async function storeObject(params: {
 export async function uploadImageAsset(params: {
   bytes: Uint8Array;
   mimeType: AllowedImageMime;
-  folder: "posts" | "nid";
+  folder: "posts" | "nid" | "avatars";
   userId: string;
   thumbBytes?: Uint8Array | null;
   thumbMimeType?: AllowedImageMime | null;

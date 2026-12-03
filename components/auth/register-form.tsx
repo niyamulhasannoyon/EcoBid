@@ -388,13 +388,10 @@ export function RegisterForm({
 
   return (
     <section ref={containerRef} className="eco-fade-up">
-      <div className="mb-4">
+      <div className="mb-3">
         <h1 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-ledger-ink">
           Create account
         </h1>
-        <p className="mt-1 text-xs text-ledger-secondary">
-          Set up your EcoBid profile in under a minute.
-        </p>
       </div>
 
       <StepProgress
@@ -419,7 +416,7 @@ export function RegisterForm({
           <div key="step-1" className={`${stepAnimClass} space-y-4`}>
             <fieldset>
               <legend className="mb-2 text-xs font-semibold text-ledger-secondary">
-                Choose your account type
+                Account type
               </legend>
               <div
                 role="radiogroup"
@@ -546,10 +543,7 @@ export function RegisterForm({
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold text-ledger-ink">
-                    Pin exact GPS (optional)
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-ledger-muted">
-                    Helps match pickups by exact distance.
+                    Exact GPS (optional)
                   </p>
                 </div>
                 <Button
@@ -592,13 +586,8 @@ export function RegisterForm({
                 className="mt-0.5 shrink-0 text-ledger-accentInk"
                 aria-hidden="true"
               />
-              <p className="leading-relaxed">
-                <span className="font-semibold">
-                  Your NID is reviewed by EcoBid before you can bid.
-                </span>{" "}
-                <span className="text-ledger-secondary">
-                  This protects households during doorstep weighing and pickup.
-                </span>
+              <p className="font-semibold">
+                NID is reviewed before you can bid.
               </p>
             </div>
 
@@ -680,7 +669,7 @@ export function RegisterForm({
                 htmlFor="nid-photo-input"
                 className="mb-1.5 block text-xs font-semibold text-ledger-secondary"
               >
-                NID photo (optional, speeds up approval)
+                NID photo (optional)
               </label>
               {nidPhotoPreviewUrl ? (
                 <div className="relative overflow-hidden rounded-2xl border border-ledger-border bg-ledger-recessed p-2">

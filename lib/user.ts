@@ -11,6 +11,7 @@ export function toPublicUser(user: UserWithRecycler): User {
     fullName: user.fullName,
     phone: user.phone,
     email: user.email,
+    avatarUrl: user.avatarUrl ?? null,
     area: user.area,
     lat: user.lat ?? null,
     lng: user.lng ?? null,

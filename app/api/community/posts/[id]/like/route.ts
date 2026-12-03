@@ -6,11 +6,31 @@ import {
 } from "@/lib/api-response";
 import { COMMUNITY_RATE_LIMITS } from "@/lib/community-config";
 import {
+  getPostLikes,
   toCommunityErrorResponse,
   togglePostLike,
 } from "@/lib/community-service";
 import { checkRateLimit, rateLimitErrorResponse } from "@/lib/rate-limit";
 import { authenticateRequest } from "@/lib/server-auth";
+
+export async function GET(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const auth = await authenticateRequest(request);
+  if (auth.error) return auth.error;
+
+  const { id } = await context.params;
+  try {
+    const result = await getPostLikes({ postId: id });
+    return successResponse(result);
+  } catch (error) {
+    const handled = toCommunityErrorResponse(error);
+    if (handled) return handled;
+    console.error("Failed to fetch post likes:", getErrorMessage(error));
+    return errorResponse("LIKES_FETCH_FAILED", "Unable to load likes.", 500);
+  }
+}
 
 export async function POST(
   request: NextRequest,

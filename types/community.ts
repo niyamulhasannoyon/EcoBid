@@ -31,6 +31,7 @@ export interface CommunitySellerSummary {
   ratingAvg: number;
   ratingCount: number;
   initials: string;
+  avatarUrl?: string | null;
   avatarColor: { bg: string; text: string };
 }
 
@@ -41,7 +42,12 @@ export interface CommunityCommentAuthor {
   isVerifiedRecycler: boolean;
   businessName: string | null;
   initials: string;
+  avatarUrl?: string | null;
   avatarColor: { bg: string; text: string };
+}
+
+export interface CommunityPostLiker extends CommunityCommentAuthor {
+  likedAt: string;
 }
 
 export interface CommunityCommentItem {

@@ -25,7 +25,8 @@ export async function PATCH(request: NextRequest) {
   if (!parsed.success) return validationErrorResponse(parsed.error);
 
   try {
-    const { area, lat, lng, serviceRadiusKm, nidPhotoUrl } = parsed.data;
+    const { fullName, avatarUrl, area, lat, lng, serviceRadiusKm, nidPhotoUrl } =
+      parsed.data;
     const recyclerUpdates: {
       serviceRadiusKm?: number;
       nidPhotoUrl?: string | null;
@@ -40,6 +41,8 @@ export async function PATCH(request: NextRequest) {
     const updated = await prisma.user.update({
       where: { id: auth.user.id },
       data: {
+        ...(fullName !== undefined ? { fullName } : {}),
+        ...(avatarUrl !== undefined ? { avatarUrl: avatarUrl || null } : {}),
         ...(area !== undefined ? { area } : {}),
         ...(lat !== undefined ? { lat } : {}),
         ...(lng !== undefined ? { lng } : {}),

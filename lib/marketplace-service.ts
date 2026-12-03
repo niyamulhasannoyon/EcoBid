@@ -4,6 +4,7 @@ import { errorResponse } from "@/lib/api-response";
 import { createNotificationRecord } from "@/lib/community-service";
 import { prisma } from "@/lib/db";
 import { fullPostInclude, serializeWastePost } from "@/lib/post-serializer";
+import { publishRealtimeEvent } from "@/lib/realtime-bus";
 import type { WastePostItem } from "@/types/marketplace";
 
 class MarketplaceServiceError extends Error {
@@ -122,6 +123,30 @@ export async function acceptBidForPost(params: {
       where: { id: postId },
       include: fullPostInclude,
     });
+  });
+
+  publishRealtimeEvent({
+    type: "marketplace:bid_accepted",
+    payload: {
+      postId,
+      acceptedBidId: bidId,
+      householdId: sellerId,
+      recyclerId: updatedPost.acceptedBid?.recyclerId ?? "",
+    },
+  });
+  publishRealtimeEvent({
+    type: "community:post_updated",
+    payload: { postId, status: updatedPost.status },
+  });
+  if (updatedPost.acceptedBid?.recyclerId) {
+    publishRealtimeEvent({
+      type: "notifications:new",
+      payload: { userId: updatedPost.acceptedBid.recyclerId },
+    });
+  }
+  publishRealtimeEvent({
+    type: "admin:updated",
+    payload: { scope: "overview" },
   });
 
   return {
@@ -316,6 +341,23 @@ export async function completePickupForPost(params: {
       { pickupOtp: ["Incorrect 4-digit OTP"] },
     );
   }
+
+  publishRealtimeEvent({
+    type: "marketplace:pickup_updated",
+    payload: { postId, status: "COMPLETED" },
+  });
+  publishRealtimeEvent({
+    type: "community:post_updated",
+    payload: { postId, status: "COMPLETED" },
+  });
+  publishRealtimeEvent({
+    type: "notifications:new",
+    payload: { userId: outcome.post.sellerId },
+  });
+  publishRealtimeEvent({
+    type: "admin:updated",
+    payload: { scope: "overview" },
+  });
 
   return serializeWastePost(outcome.post, {
     userId: recyclerId,

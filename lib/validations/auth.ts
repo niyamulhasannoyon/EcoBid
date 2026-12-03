@@ -3,7 +3,47 @@ import { z } from "zod";
 export const bangladeshPhoneRegex = /^01[3-9]\d{8}$/;
 export const nidRegex = /^(?:\d{10}|\d{13}|\d{17})$/;
 const nameCharactersRegex = /^[\p{L}][\p{L}\s.'\u2019-]*$/u;
-const emailDomainRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const emailLocalPartRegex = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
+const emailDomainLabelRegex = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const emailTldRegex = /^(?:[a-z]{2,24}|xn--[a-z0-9]{2,})$/;
+
+export function isValidEmailAddress(value: string): boolean {
+  if (!value || value.length > 254 || value.includes("..")) {
+    return false;
+  }
+
+  const parts = value.split("@");
+  if (parts.length !== 2) {
+    return false;
+  }
+
+  const [local, domain] = parts;
+  if (
+    !local ||
+    local.length > 64 ||
+    local.startsWith(".") ||
+    local.endsWith(".") ||
+    !emailLocalPartRegex.test(local)
+  ) {
+    return false;
+  }
+
+  if (!domain || domain.length > 253) {
+    return false;
+  }
+
+  const labels = domain.split(".");
+  if (labels.length < 2) {
+    return false;
+  }
+
+  if (!labels.every((label) => emailDomainLabelRegex.test(label))) {
+    return false;
+  }
+
+  const tld = labels[labels.length - 1];
+  return emailTldRegex.test(tld);
+}
 
 /** Collapse extra whitespace inside user-entered text. */
 export function normalizeWhitespace(value: string): string {
@@ -66,8 +106,8 @@ export const emailSchema = z
       .max(254, "Email address must be 254 characters or fewer")
       .email("Enter a valid email address")
       .refine(
-        (value) => emailDomainRegex.test(value) && !value.includes(".."),
-        "Enter a valid email address with a domain (e.g. name@example.com)",
+        isValidEmailAddress,
+        "Enter a valid email address (e.g. name@example.com)",
       ),
   );
 
@@ -190,6 +230,8 @@ export const passwordResetRequestSchema = z.object({
 });
 
 export const profileUpdateSchema = z.object({
+  fullName: fullNameSchema.optional(),
+  avatarUrl: optionalPhotoUrl,
   area: z
     .string()
     .transform(normalizeWhitespace)

@@ -1,26 +1,25 @@
 "use client";
 
-import { ArrowLeft, LoaderCircle } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { BidBottomSheet } from "@/components/community/BidBottomSheet";
 import { CommentSheet } from "@/components/community/CommentSheet";
 import { FeedPostCard } from "@/components/community/FeedPostCard";
 import { FeedPostCardSkeleton } from "@/components/community/FeedSkeleton";
+import { LikesSheet } from "@/components/community/LikesSheet";
 import { NotificationBell } from "@/components/community/NotificationBell";
 import { ReportSheet } from "@/components/community/ReportSheet";
 import { BrandMark } from "@/components/site/brand";
-import { BottomSheet } from "@/components/ui/bottom-sheet";
-import { Button } from "@/components/ui/button";
-import { Field, TextareaField } from "@/components/ui/field";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
-import { WASTE_CATEGORY_META } from "@/lib/constants";
 import { getDashboardPathForRole } from "@/lib/geo";
-import { triggerHaptic } from "@/lib/native";
+import { useForegroundPolling } from "@/lib/use-polling";
+import { useRealtimeEvents } from "@/lib/use-realtime";
 import type {
   CommunityCommentItem,
   CommunityPostItem,
@@ -44,6 +43,7 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
     title: string;
   } | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [likesOpen, setLikesOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<{
     targetType: ReportTargetType;
     targetId: string;
@@ -51,11 +51,6 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
   } | null>(null);
 
   const [bidOpen, setBidOpen] = useState(false);
-  const [pricePerKg, setPricePerKg] = useState("");
-  const [pickupEta, setPickupEta] = useState("Within 2 hours");
-  const [bidNote, setBidNote] = useState("");
-  const [bidBusy, setBidBusy] = useState(false);
-  const [bidError, setBidError] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
 
   useEffect(() => {
@@ -66,35 +61,87 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
     }
   }, [authLoading, user, postId, router]);
 
-  const loadPost = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    try {
-      const [postRes, ratesRes] = await Promise.all([
-        apiFetch<{ post: CommunityPostItem }>(`/api/community/posts/${postId}`),
-        apiFetch<{ rates: MarketRateItem[] }>("/api/market-rates"),
-      ]);
-      if (!postRes.response.ok || !postRes.result.success || !postRes.result.data) {
-        setError(postRes.result.error?.message ?? "Post not found.");
-        return;
+  const loadPost = useCallback(
+    async (withSpinner = true) => {
+      if (!user) return;
+      if (withSpinner) setLoading(true);
+      try {
+        const [postRes, ratesRes] = await Promise.all([
+          apiFetch<{ post: CommunityPostItem }>(`/api/community/posts/${postId}`),
+          apiFetch<{ rates: MarketRateItem[] }>("/api/market-rates"),
+        ]);
+        if (!postRes.response.ok || !postRes.result.success || !postRes.result.data) {
+          if (withSpinner) {
+            setError(postRes.result.error?.message ?? "Post not found.");
+          }
+          return;
+        }
+        setPost(postRes.result.data.post);
+        setError("");
+        if (ratesRes.response.ok && ratesRes.result.success && ratesRes.result.data) {
+          setRates(ratesRes.result.data.rates);
+        }
+      } catch {
+        if (withSpinner) {
+          setError("Connection error. Try again.");
+        }
+      } finally {
+        if (withSpinner) setLoading(false);
       }
-      setPost(postRes.result.data.post);
-      setError("");
-      if (ratesRes.response.ok && ratesRes.result.success && ratesRes.result.data) {
-        setRates(ratesRes.result.data.rates);
-      }
-    } catch {
-      setError("Connection error. Try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, [postId, user]);
+    },
+    [postId, user],
+  );
 
   useEffect(() => {
     if (user) {
-      void loadPost();
+      void loadPost(true);
     }
   }, [user, loadPost]);
+
+  const sseConnected = useRealtimeEvents(
+    (event) => {
+      if (
+        event.type === "community:post_liked" &&
+        event.payload.postId === postId
+      ) {
+        setPost((curr) =>
+          curr
+            ? {
+                ...curr,
+                likeCount: event.payload.likeCount,
+                viewerHasLiked:
+                  event.payload.actorId === user?.id
+                    ? event.payload.liked
+                    : curr.viewerHasLiked,
+              }
+            : curr,
+        );
+      } else if (
+        (event.type === "community:post_commented" ||
+          event.type === "community:comment_deleted") &&
+        event.payload.postId === postId
+      ) {
+        setPost((curr) =>
+          curr ? { ...curr, commentCount: event.payload.commentCount } : curr,
+        );
+      } else if (
+        (event.type === "community:post_updated" ||
+          event.type === "marketplace:bid_created" ||
+          event.type === "marketplace:bid_accepted" ||
+          event.type === "marketplace:pickup_updated") &&
+        event.payload.postId === postId
+      ) {
+        void loadPost(false);
+      }
+    },
+    Boolean(user),
+  );
+
+  useForegroundPolling(
+    () => loadPost(false),
+    sseConnected ? 20_000 : 4_000,
+    Boolean(user),
+  );
 
   const handleToggleLike = async (target: CommunityPostItem) => {
     const prev = target;
@@ -157,46 +204,8 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
     showToast({ title: "Link copied" });
   };
 
-  const handleOpenBid = (target: CommunityPostItem) => {
-    const refRate = rates.find((r) => r.category === target.category);
-    setPricePerKg(
-      target.myBid
-        ? String(target.myBid.pricePerKg)
-        : String(
-            refRate?.minPriceBdt ?? WASTE_CATEGORY_META[target.category].defaultMin,
-          ),
-    );
-    setPickupEta(target.myBid?.pickupEta ?? "Within 2 hours");
-    setBidNote(target.myBid?.note ?? "");
-    setBidError("");
+  const handleOpenBid = () => {
     setBidOpen(true);
-  };
-
-  const handleSubmitBid = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!post) return;
-    setBidBusy(true);
-    setBidError("");
-    try {
-      const { response, result } = await apiFetch(`/api/posts/${post.id}/bids`, {
-        method: "POST",
-        body: JSON.stringify({
-          pricePerKg: Number(pricePerKg),
-          pickupEta,
-          note: bidNote,
-        }),
-      });
-      if (!response.ok || !result.success) {
-        setBidError(result.error?.message ?? "Unable to submit bid.");
-        return;
-      }
-      void triggerHaptic("success");
-      showToast({ title: "Bid submitted" });
-      setBidOpen(false);
-      await loadPost();
-    } finally {
-      setBidBusy(false);
-    }
   };
 
   const handleCancelPost = async (target: CommunityPostItem) => {
@@ -271,6 +280,7 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
               onToggleLike={(p) => void handleToggleLike(p)}
               onToggleSave={(p) => void handleToggleSave(p)}
               onOpenComments={() => setCommentsOpen(true)}
+              onOpenLikes={() => setLikesOpen(true)}
               onShare={(p) => void handleShare(p)}
               onReportPost={(p) =>
                 setReportTarget({
@@ -316,55 +326,43 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
         }
       />
 
+      <LikesSheet
+        open={likesOpen}
+        post={post}
+        viewerId={user?.id ?? ""}
+        onClose={() => setLikesOpen(false)}
+      />
+
       <ReportSheet
         open={Boolean(reportTarget)}
         target={reportTarget}
         onClose={() => setReportTarget(null)}
       />
 
-      <BottomSheet
+      <BidBottomSheet
         open={bidOpen}
+        post={
+          post
+            ? {
+                id: post.id,
+                title: post.title,
+                category: post.category,
+                estimatedWeightKg: post.estimatedWeightKg,
+                topPricePerKg: post.bidSummary.topPricePerKg,
+                myBid: post.myBid
+                  ? {
+                      pricePerKg: post.myBid.pricePerKg,
+                      pickupEta: post.myBid.pickupEta,
+                      note: post.myBid.note,
+                    }
+                  : null,
+              }
+            : null
+        }
+        marketRate={matchedRate}
         onClose={() => setBidOpen(false)}
-        title={post?.title ?? "Place Bid"}
-      >
-        {post ? (
-          <form onSubmit={handleSubmitBid} className="space-y-4">
-            <Field
-              label="Your offer (BDT per kg)"
-              type="number"
-              step="0.5"
-              min="1"
-              required
-              inputMode="decimal"
-              inputClassName="font-mono font-semibold tabular-nums"
-              value={pricePerKg}
-              onChange={(e) => setPricePerKg(e.target.value)}
-            />
-            <Field
-              label="Pickup ETA"
-              value={pickupEta}
-              onChange={(e) => setPickupEta(e.target.value)}
-            />
-            <TextareaField
-              label="Note to seller (optional)"
-              value={bidNote}
-              onChange={(e) => setBidNote(e.target.value)}
-            />
-            {bidError ? (
-              <p className="text-xs font-medium text-ledger-crimson">{bidError}</p>
-            ) : null}
-            <Button type="submit" disabled={bidBusy} className="w-full">
-              {bidBusy ? (
-                <>
-                  <LoaderCircle size={16} className="animate-spin" /> Submitting...
-                </>
-              ) : (
-                "Submit BDT/kg Offer"
-              )}
-            </Button>
-          </form>
-        ) : null}
-      </BottomSheet>
+        onSuccess={loadPost}
+      />
     </div>
   );
 }
