@@ -612,6 +612,7 @@ export function CommunityFeed({
             label: comment.body.slice(0, 60),
           })
         }
+        onOpenLikes={(p) => setLikesPost(p)}
       />
 
       <LikesSheet

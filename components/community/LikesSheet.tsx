@@ -7,6 +7,7 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { SkeletonBlock } from "@/components/ui/skeleton";
 import { apiFetch } from "@/lib/api-client";
 import { formatRelativeTime } from "@/lib/community-config";
+import { useRealtimeEvents } from "@/lib/use-realtime";
 import type { CommunityPostItem, CommunityPostLiker } from "@/types/community";
 
 interface LikesSheetProps {
@@ -56,20 +57,34 @@ export function LikesSheet({
     }
   }, [open, post, loadLikes]);
 
+  useRealtimeEvents(
+    (event) => {
+      if (
+        open &&
+        post &&
+        event.type === "community:post_liked" &&
+        event.payload.postId === post.id
+      ) {
+        void loadLikes();
+      }
+    },
+    open && Boolean(post),
+  );
+
   const count = post?.likeCount ?? likes.length;
 
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
-      title="Likes"
+      title="Liked by"
       subtitle={
         post
           ? `${count} ${count === 1 ? "person" : "people"} liked this post`
           : undefined
       }
     >
-      <div className="min-h-[200px] max-h-[60dvh] overflow-y-auto px-4 py-3">
+      <div className="min-h-[180px]">
         {loading ? (
           <div className="space-y-3 py-1">
             {[0, 1, 2].map((idx) => (

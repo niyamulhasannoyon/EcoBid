@@ -124,45 +124,71 @@ export function PostActions({
 
       {/* Compact Social Action Bar */}
       <div className="grid grid-cols-4 gap-1 border-t border-ledger-border/70 pt-1">
-        <button
-          type="button"
-          disabled={isSuspended}
-          onPointerDown={handleLikePointerDown}
-          onPointerUp={clearLongPress}
-          onPointerCancel={clearLongPress}
-          onPointerLeave={clearLongPress}
-          onContextMenu={(e) => {
-            if (onOpenLikes) e.preventDefault();
-          }}
-          onClick={() => {
-            if (longPressedRef.current) {
-              longPressedRef.current = false;
-              return;
-            }
-            void triggerHaptic(post.viewerHasLiked ? "light" : "success");
-            setHeartPopKey((k) => k + 1);
-            onToggleLike(post);
-          }}
-          aria-pressed={post.viewerHasLiked}
-          aria-label="Like (hold to see who liked)"
-          className={`flex min-h-[42px] select-none items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition active:scale-95 disabled:opacity-50 ${
-            post.viewerHasLiked
-              ? "text-ledger-crimson"
-              : "text-ledger-secondary hover:bg-ledger-recessed hover:text-ledger-ink"
-          }`}
-        >
-          <Heart
-            key={heartPopKey}
-            size={15}
-            className={`${
-              post.viewerHasLiked ? "fill-ledger-crimson" : ""
-            } ${heartPopKey > 0 ? "eco-heart-pop" : ""}`}
-            aria-hidden="true"
-          />
+        <div className="flex min-h-[42px] items-center justify-center rounded-xl transition hover:bg-ledger-recessed">
+          <button
+            type="button"
+            disabled={isSuspended}
+            onPointerDown={handleLikePointerDown}
+            onPointerUp={clearLongPress}
+            onPointerCancel={clearLongPress}
+            onPointerLeave={clearLongPress}
+            onContextMenu={(e) => {
+              if (onOpenLikes) e.preventDefault();
+            }}
+            onClick={() => {
+              if (longPressedRef.current) {
+                longPressedRef.current = false;
+                return;
+              }
+              void triggerHaptic(post.viewerHasLiked ? "light" : "success");
+              setHeartPopKey((k) => k + 1);
+              onToggleLike(post);
+            }}
+            aria-pressed={post.viewerHasLiked}
+            aria-label={post.viewerHasLiked ? "Unlike post" : "Like post"}
+            className={`flex min-h-[42px] select-none items-center justify-center gap-1 rounded-xl px-2 text-xs font-semibold transition active:scale-95 disabled:opacity-50 ${
+              post.viewerHasLiked
+                ? "text-ledger-crimson"
+                : "text-ledger-secondary hover:text-ledger-ink"
+            }`}
+          >
+            <Heart
+              key={heartPopKey}
+              size={15}
+              className={`${
+                post.viewerHasLiked ? "fill-ledger-crimson" : ""
+              } ${heartPopKey > 0 ? "eco-heart-pop" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
           {post.likeCount > 0 ? (
-            <span className="font-mono text-[11px] tabular-nums">{post.likeCount}</span>
+            onOpenLikes ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerHaptic("light");
+                  onOpenLikes(post);
+                }}
+                aria-label={`See who liked (${post.likeCount})`}
+                className={`-ml-1 flex min-h-[32px] items-center rounded-lg px-1.5 font-mono text-[11px] font-semibold tabular-nums underline-offset-2 transition hover:bg-ledger-surface hover:underline active:scale-95 ${
+                  post.viewerHasLiked
+                    ? "text-ledger-crimson"
+                    : "text-ledger-secondary hover:text-ledger-ink"
+                }`}
+              >
+                {post.likeCount}
+              </button>
+            ) : (
+              <span
+                className={`-ml-1 pr-2 font-mono text-[11px] font-semibold tabular-nums ${
+                  post.viewerHasLiked ? "text-ledger-crimson" : "text-ledger-secondary"
+                }`}
+              >
+                {post.likeCount}
+              </span>
+            )
           ) : null}
-        </button>
+        </div>
 
         <button
           type="button"

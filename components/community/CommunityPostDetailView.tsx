@@ -324,6 +324,7 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
             label: comment.body.slice(0, 60),
           })
         }
+        onOpenLikes={() => setLikesOpen(true)}
       />
 
       <LikesSheet

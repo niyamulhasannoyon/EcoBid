@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, LoaderCircle, Send, X } from "lucide-react";
+import { AlertCircle, Heart, LoaderCircle, MessageCircle, Send, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { CommentItem } from "@/components/community/CommentItem";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
@@ -27,6 +27,7 @@ interface CommentSheetProps {
   onClose: () => void;
   onCommentCountChange: (postId: string, nextCount: number) => void;
   onReportComment: (comment: CommunityCommentItem) => void;
+  onOpenLikes?: (post: CommunityPostItem) => void;
 }
 
 export function CommentSheet({
@@ -38,6 +39,7 @@ export function CommentSheet({
   onClose,
   onCommentCountChange,
   onReportComment,
+  onOpenLikes,
 }: CommentSheetProps) {
   const { showToast } = useToast();
   const [comments, setComments] = useState<CommunityCommentItem[]>([]);
@@ -389,14 +391,115 @@ export function CommentSheet({
     setComments((prev) => syncExact(prev));
   };
 
+  const composerFooter =
+    isSuspended || isCommentBanned ? (
+      <div className="rounded-xl border border-ledger-ochre/30 bg-ledger-ochre/10 px-3 py-2 text-xs font-medium text-ledger-ochre">
+        {isSuspended
+          ? "Your account is suspended in read-only mode."
+          : "Commenting is temporarily restricted on your account."}
+      </div>
+    ) : (
+      <form onSubmit={handleSubmit} className="space-y-1.5">
+        {replyTo ? (
+          <div className="flex items-center justify-between rounded-xl border border-ledger-glassBorder bg-ledger-forest/10 px-3 py-1 text-xs text-ledger-accentInk">
+            <span className="truncate">
+              Replying to <strong>{replyTo.author.displayName}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setReplyTo(null)}
+              aria-label="Cancel reply"
+              className="ml-2 rounded-md p-0.5 hover:bg-ledger-forest/15"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        ) : null}
+
+        {formError ? (
+          <p
+            role="alert"
+            className="flex items-start gap-1.5 rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-2.5 py-1.5 text-[11px] font-medium text-ledger-crimson"
+          >
+            <AlertCircle size={13} className="mt-0.5 shrink-0" />
+            <span>{formError}</span>
+          </p>
+        ) : null}
+
+        <div className="flex items-end gap-2">
+          <div className="flex-1">
+            <textarea
+              value={body}
+              onChange={(e) => {
+                setBody(e.target.value);
+                if (formError) setFormError("");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  if (body.trim() && !submitting) {
+                    void handleSubmit(e as unknown as React.FormEvent);
+                  }
+                }
+              }}
+              maxLength={COMMENT_MAX_LENGTH}
+              rows={1}
+              placeholder={
+                replyTo
+                  ? `Reply to ${replyTo.author.displayName}...`
+                  : "Write a comment..."
+              }
+              aria-label="Write a comment"
+              className="max-h-24 min-h-[42px] w-full resize-none rounded-2xl border border-ledger-border bg-ledger-recessed/80 px-3.5 py-2.5 text-sm text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
+            />
+          </div>
+          <Button
+            type="submit"
+            disabled={submitting || !body.trim()}
+            className="!h-[42px] !min-h-[42px] !w-[42px] shrink-0 !rounded-2xl !px-0"
+            aria-label="Post comment"
+          >
+            {submitting ? (
+              <LoaderCircle size={16} className="animate-spin" />
+            ) : (
+              <Send size={16} />
+            )}
+          </Button>
+        </div>
+
+        {body.length > 0 ? (
+          <div className="flex items-center justify-between px-1 text-[10px] text-ledger-muted">
+            <span>Keep phone numbers &amp; links private — use in-app bids.</span>
+            <span className="font-mono tabular-nums">
+              {body.length}/{COMMENT_MAX_LENGTH}
+            </span>
+          </div>
+        ) : null}
+      </form>
+    );
+
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
       title="Comments"
       subtitle={post?.title}
+      headerExtra={
+        post && post.likeCount > 0 && onOpenLikes ? (
+          <button
+            type="button"
+            onClick={() => onOpenLikes(post)}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-ledger-border bg-ledger-recessed px-2 py-0.5 text-[11px] font-semibold text-ledger-ink transition hover:border-ledger-crimson/40 hover:text-ledger-crimson active:scale-95"
+            aria-label={`View ${post.likeCount} likes`}
+          >
+            <Heart size={11} className="fill-ledger-crimson text-ledger-crimson" />
+            <span className="font-mono tabular-nums">{post.likeCount}</span>
+          </button>
+        ) : null
+      }
+      footer={composerFooter}
     >
-      <div className="space-y-4">
+      <div className="space-y-3">
         {/* Sort Controls */}
         <div className="flex items-center justify-between">
           <span className="font-mono text-xs font-semibold tabular-nums text-ledger-muted">
@@ -409,7 +512,7 @@ export function CommentSheet({
                 key={mode}
                 type="button"
                 onClick={() => setSort(mode)}
-                className={`min-h-[32px] rounded-lg px-2.5 text-[11px] font-bold transition ${
+                className={`min-h-[28px] rounded-lg px-2.5 text-[11px] font-bold transition ${
                   sort === mode
                     ? "bg-ledger-surface text-ledger-ink shadow-sm"
                     : "text-ledger-muted hover:text-ledger-ink"
@@ -421,95 +524,25 @@ export function CommentSheet({
           </div>
         </div>
 
-        {/* Composer */}
-        {isSuspended || isCommentBanned ? (
-          <div className="rounded-2xl border border-ledger-ochre/30 bg-ledger-ochre/10 px-3.5 py-2.5 text-xs font-medium text-ledger-ochre">
-            {isSuspended
-              ? "Your account is suspended in read-only mode."
-              : "Commenting is temporarily restricted on your account."}
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-2">
-            {replyTo ? (
-              <div className="flex items-center justify-between rounded-xl border border-ledger-glassBorder bg-ledger-forest/10 px-3 py-1.5 text-xs text-ledger-accentInk">
-                <span>
-                  Replying to <strong>{replyTo.author.displayName}</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setReplyTo(null)}
-                  aria-label="Cancel reply"
-                  className="p-1"
-                >
-                  <X size={13} />
-                </button>
-              </div>
-            ) : null}
-
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
-                <textarea
-                  value={body}
-                  onChange={(e) => {
-                    setBody(e.target.value);
-                    if (formError) setFormError("");
-                  }}
-                  maxLength={COMMENT_MAX_LENGTH}
-                  rows={2}
-                  placeholder={
-                    replyTo
-                      ? "Write a reply (keep phone/links private)..."
-                      : "Ask about material condition or pickup..."
-                  }
-                  aria-label="Write a comment"
-                  className="w-full resize-none rounded-2xl border border-ledger-border bg-ledger-recessed/70 px-3.5 py-2.5 text-sm text-ledger-ink outline-none placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface"
-                />
-              </div>
-              <Button
-                type="submit"
-                disabled={submitting || !body.trim()}
-                className="h-12 w-12 shrink-0 px-0"
-                aria-label="Post comment"
-              >
-                {submitting ? (
-                  <LoaderCircle size={17} className="animate-spin" />
-                ) : (
-                  <Send size={17} />
-                )}
-              </Button>
-            </div>
-
-            <div className="flex items-center justify-between text-[10px] text-ledger-muted">
-              <span>No phone numbers, links, or handles — use in-app bids.</span>
-              <span className="font-mono tabular-nums">
-                {body.length}/{COMMENT_MAX_LENGTH}
-              </span>
-            </div>
-
-            {formError ? (
-              <p
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3 py-2 text-xs font-medium text-ledger-crimson"
-              >
-                <AlertCircle size={14} className="mt-0.5 shrink-0" />
-                <span>{formError}</span>
-              </p>
-            ) : null}
-          </form>
-        )}
-
         {/* Comment Thread */}
         {loading ? (
-          <div className="space-y-3">
-            <SkeletonBlock className="h-16 w-full" />
-            <SkeletonBlock className="h-16 w-full" />
+          <div className="space-y-3 py-2">
+            <SkeletonBlock className="h-16 w-full rounded-2xl" />
+            <SkeletonBlock className="h-16 w-full rounded-2xl" />
+            <SkeletonBlock className="h-16 w-3/4 rounded-2xl" />
           </div>
         ) : comments.length === 0 ? (
-          <p className="rounded-2xl bg-ledger-recessed px-4 py-8 text-center text-xs text-ledger-secondary">
-            No comments yet. Start the conversation!
-          </p>
+          <div className="flex flex-col items-center justify-center rounded-2xl bg-ledger-recessed/70 px-4 py-10 text-center">
+            <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-ledger-surface text-ledger-muted shadow-sm">
+              <MessageCircle size={18} aria-hidden="true" />
+            </div>
+            <p className="text-sm font-bold text-ledger-ink">No comments yet</p>
+            <p className="mt-0.5 text-xs text-ledger-muted">
+              Ask about material condition or pickup timing below.
+            </p>
+          </div>
         ) : (
-          <div className="space-y-3.5">
+          <div className="space-y-3.5 pb-1">
             {comments.map((comment) => (
               <CommentItem
                 key={comment.id}
