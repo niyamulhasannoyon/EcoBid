@@ -53,38 +53,37 @@ public class MainActivity extends BridgeActivity {
                         return;
                     }
 
-                    if (!isTrustedOrigin(request.getOrigin())) {
-                        request.deny();
-                        return;
-                    }
-
-                    if (
-                        ContextCompat.checkSelfPermission(
-                            MainActivity.this,
-                            Manifest.permission.RECORD_AUDIO
-                        ) == PackageManager.PERMISSION_GRANTED
-                    ) {
-                        request.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
-                    } else {
-                        if (pendingAudioPermissionRequest != null) {
-                            pendingAudioPermissionRequest.deny();
+                    runOnUiThread(() -> {
+                        if (!isTrustedOrigin(request.getOrigin(), webView.getUrl())) {
+                            request.deny();
+                            return;
                         }
-                        pendingAudioPermissionRequest = request;
-                        ActivityCompat.requestPermissions(
-                            MainActivity.this,
-                            new String[] {
-                                Manifest.permission.RECORD_AUDIO,
-                                Manifest.permission.MODIFY_AUDIO_SETTINGS,
-                            },
-                            AUDIO_PERMISSION_REQUEST_CODE
-                        );
-                    }
+
+                        if (
+                            ContextCompat.checkSelfPermission(
+                                MainActivity.this,
+                                Manifest.permission.RECORD_AUDIO
+                            ) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            request.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                        } else {
+                            if (pendingAudioPermissionRequest != null) {
+                                pendingAudioPermissionRequest.deny();
+                            }
+                            pendingAudioPermissionRequest = request;
+                            ActivityCompat.requestPermissions(
+                                MainActivity.this,
+                                new String[] { Manifest.permission.RECORD_AUDIO },
+                                AUDIO_PERMISSION_REQUEST_CODE
+                            );
+                        }
+                    });
                 }
             });
         }
     }
 
-    private boolean isTrustedOrigin(Uri origin) {
+    private boolean isTrustedOrigin(Uri origin, String currentWebViewUrl) {
         if (origin == null || origin.getHost() == null) {
             return false;
         }
@@ -92,7 +91,16 @@ public class MainActivity extends BridgeActivity {
         String host = origin.getHost().toLowerCase(Locale.US);
         String scheme = origin.getScheme() != null ? origin.getScheme().toLowerCase(Locale.US) : "";
 
+        // Capacitor local WebView origin
+        if (("https".equals(scheme) || "http".equals(scheme)) && "localhost".equals(host)) {
+            return true;
+        }
+
         if ("https".equals(scheme) && ("bd.ecobid.app".equals(host) || host.endsWith(".bd.ecobid.app"))) {
+            return true;
+        }
+
+        if (matchesConfiguredOrigin(origin, currentWebViewUrl)) {
             return true;
         }
 
