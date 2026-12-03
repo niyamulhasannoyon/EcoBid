@@ -2,6 +2,7 @@
 
 import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { SelectField, TextareaField } from "@/components/ui/field";
@@ -33,6 +34,7 @@ export function ReportSheet({
   } | null;
   onClose: () => void;
 }) {
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
   const [reason, setReason] = useState<ReportReason>("SPAM");
   const [note, setNote] = useState("");
@@ -80,12 +82,12 @@ export function ReportSheet({
     <BottomSheet
       open={open}
       onClose={onClose}
-      title={target?.targetType === "COMMENT" ? "Report comment" : "Report post"}
+      title={t.community.reportTitle}
       subtitle={target?.label}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <SelectField
-          label="Reason"
+          label={t.profile.disputeReasonLabel}
           value={reason}
           onChange={(e) => setReason(e.target.value as ReportReason)}
         >
@@ -97,8 +99,8 @@ export function ReportSheet({
         </SelectField>
 
         <TextareaField
-          label="Additional details (optional)"
-          placeholder="Add context for ReValue moderators..."
+          label={t.profile.disputeDetailsLabel}
+          placeholder={t.community.reportReasonPlaceholder}
           maxLength={500}
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -116,10 +118,11 @@ export function ReportSheet({
         <Button type="submit" variant="danger" disabled={busy} className="w-full">
           {busy ? (
             <>
-              <LoaderCircle size={16} className="animate-spin" /> Submitting...
+              <LoaderCircle size={16} className="animate-spin" />{" "}
+              {t.common.loading}
             </>
           ) : (
-            "Submit report"
+            lang === "bn" ? "রিপোর্ট পাঠান" : "Submit report"
           )}
         </Button>
       </form>

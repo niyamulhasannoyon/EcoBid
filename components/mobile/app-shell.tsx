@@ -3,7 +3,9 @@
 import { RefreshCw } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { BrandMark } from "@/components/site/brand";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { triggerHaptic } from "@/lib/native";
 
@@ -39,6 +41,7 @@ export function MobileAppShell<T extends string>({
   onTabChange,
   children,
 }: MobileAppShellProps<T>) {
+  const { t } = useLanguage();
   const visibleTabs = tabs.slice(0, 4);
 
   return (
@@ -78,7 +81,7 @@ export function MobileAppShell<T extends string>({
                     onRefresh();
                   }}
                   disabled={refreshing}
-                  aria-label="Refresh"
+                  aria-label={t.common.refresh}
                   className="flex h-10 w-10 items-center justify-center rounded-xl border border-ledger-border bg-ledger-surface text-ledger-secondary transition hover:border-ledger-forest/30 hover:bg-ledger-recessed hover:text-ledger-ink active:scale-95 disabled:opacity-50"
                 >
                   <RefreshCw
@@ -89,6 +92,7 @@ export function MobileAppShell<T extends string>({
                   />
                 </button>
               ) : null}
+              <LanguageToggle />
               <ThemeToggle className="!h-10 !w-10" />
             </div>
           </div>

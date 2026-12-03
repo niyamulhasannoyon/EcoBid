@@ -11,10 +11,12 @@ import { useState } from "react";
 import { Avatar } from "@/components/community/Avatar";
 import { PostActions } from "@/components/community/PostActions";
 import { SoldBadge } from "@/components/community/SoldBadge";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
 import { StatusBadge } from "@/components/mobile/shared-ui";
 import { formatRelativeTime } from "@/lib/community-config";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
+import { getCategoryMeta } from "@/lib/i18n";
 import type { UserRole } from "@/types/auth";
 import type { CommunityPostItem } from "@/types/community";
 import type { MarketRateItem } from "@/types/marketplace";
@@ -54,8 +56,10 @@ export function FeedPostCard({
   onCancelPost,
   cancelBusy = false,
 }: FeedPostCardProps) {
+  const { lang, t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const meta = WASTE_CATEGORY_META[post.category];
+  const locMeta = getCategoryMeta(post.category, lang);
   const isSold = post.status !== "OPEN";
   const isLongDescription = post.description.length > 130;
 
@@ -128,11 +132,11 @@ export function FeedPostCard({
             style={{ backgroundColor: `${meta.swatchColor}14` }}
           >
             <WasteCategoryGlyph category={post.category} size={12} />
-            {meta.shortLabel}
+            {locMeta.short}
           </span>
           {typeof post.distanceKm === "number" ? (
             <span className="font-mono text-[11px] font-semibold tabular-nums text-ledger-muted">
-              {post.distanceKm} km
+              {post.distanceKm} {t.common.km}
             </span>
           ) : null}
           {viewerRole === "RECYCLER" && !isSold && post.myBid ? (
@@ -146,8 +150,12 @@ export function FeedPostCard({
             >
               {post.bidSummary.topPricePerKg === null ||
               post.myBid.pricePerKg >= post.bidSummary.topPricePerKg
-                ? "Leading"
-                : "Outbid"}
+                ? lang === "bn"
+                  ? "শীর্ষে"
+                  : "Leading"
+                : lang === "bn"
+                  ? "ছাড়িয়ে গেছে"
+                  : "Outbid"}
             </span>
           ) : null}
         </div>

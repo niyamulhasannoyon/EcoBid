@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpRight } from "lucide-react";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PAYMENT_METHOD_LABELS, WASTE_CATEGORY_META } from "@/lib/constants";
@@ -24,6 +25,7 @@ export function OverviewSection({
   loading: boolean;
   onNavigate: (section: AdminSection) => void;
 }) {
+  const { lang, t } = useLanguage();
   const maxCategoryPosts = Math.max(
     1,
     ...categoryBreakdown.map((item) => item.postCount),
@@ -32,22 +34,22 @@ export function OverviewSection({
   const attentionItems = [
     {
       count: stats.openReports,
-      label: "Open content reports",
+      label: t.admin.overview.pendingReports,
       section: "reports" as AdminSection,
     },
     {
       count: stats.pendingRecyclers,
-      label: "Pending NID reviews",
+      label: t.admin.overview.pendingRecyclers,
       section: "recyclers" as AdminSection,
     },
     {
       count: stats.openDisputes,
-      label: "Open disputes",
+      label: t.admin.overview.openDisputes,
       section: "disputes" as AdminSection,
     },
     {
       count: stats.pendingResets,
-      label: "Password resets",
+      label: t.admin.overview.pendingResets,
       section: "resets" as AdminSection,
     },
   ].filter((item) => item.count > 0);
@@ -72,41 +74,48 @@ export function OverviewSection({
     <div className="space-y-8">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-xl bg-ledger-recessed p-5">
-          <p className="text-xs text-ledger-secondary">Total volume</p>
+          <p className="text-xs text-ledger-secondary">
+            {lang === "bn" ? "মোট লেনদেন" : "Total volume"}
+          </p>
           <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-ledger-forest">
             ৳{stats.totalGmvBdt.toLocaleString("en-BD")}
           </p>
           <p className="mt-1 font-mono text-xs tabular-nums text-ledger-muted">
-            {stats.completedPickups} pickups
+            {stats.completedPickups} {t.admin.overview.completedPickups}
           </p>
         </div>
 
         <div className="rounded-xl bg-ledger-recessed p-5">
-          <p className="text-xs text-ledger-secondary">Recycled weight</p>
+          <p className="text-xs text-ledger-secondary">
+            {lang === "bn" ? "রিসাইকেলড ওজন" : "Recycled weight"}
+          </p>
           <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-ledger-ink">
-            {stats.totalVolumeKg.toLocaleString("en-BD")} kg
+            {stats.totalVolumeKg.toLocaleString("en-BD")} {t.common.kg}
           </p>
-          <p className="mt-1 text-xs text-ledger-muted">Verified weight</p>
+          <p className="mt-1 text-xs text-ledger-muted">
+            {lang === "bn" ? "যাচাইকৃত ওজন" : "Verified weight"}
+          </p>
         </div>
 
         <div className="rounded-xl bg-ledger-recessed p-5">
-          <p className="text-xs text-ledger-secondary">Posts</p>
+          <p className="text-xs text-ledger-secondary">{t.admin.sections.posts}</p>
           <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-ledger-ink">
             {stats.totalPosts}
           </p>
           <p className="mt-1 font-mono text-xs tabular-nums text-ledger-muted">
-            {stats.openPosts} open · {stats.activePickups} active
+            {stats.openPosts} {t.common.open} · {stats.activePickups}{" "}
+            {t.statuses.ACTIVE}
           </p>
         </div>
 
         <div className="rounded-xl bg-ledger-recessed p-5">
-          <p className="text-xs text-ledger-secondary">Users</p>
+          <p className="text-xs text-ledger-secondary">{t.admin.overview.totalUsers}</p>
           <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-ledger-ink">
             {stats.totalUsers}
           </p>
           <p className="mt-1 font-mono text-xs tabular-nums text-ledger-muted">
-            {stats.householdCount} sellers · {stats.verifiedRecyclers}/
-            {stats.recyclerCount} buyers
+            {stats.householdCount} {t.roles.HOUSEHOLD} · {stats.verifiedRecyclers}/
+            {stats.recyclerCount} {t.roles.RECYCLER}
           </p>
         </div>
       </div>

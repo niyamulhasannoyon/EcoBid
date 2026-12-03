@@ -30,6 +30,7 @@ import { PasswordField } from "@/components/auth/password-field";
 import { PasswordStrength } from "@/components/auth/password-strength";
 import { RoleCard } from "@/components/auth/role-card";
 import { StepProgress } from "@/components/auth/step-progress";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
@@ -81,6 +82,7 @@ export function RegisterForm({
 }) {
   const router = useRouter();
   const { setSession } = useAuth();
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
   const containerRef = useRef<HTMLElement>(null);
 
@@ -148,7 +150,14 @@ export function RegisterForm({
   const lat = watch("lat");
   const lng = watch("lng");
 
-  const stepLabels = role === "RECYCLER" ? RECYCLER_STEPS : HOUSEHOLD_STEPS;
+  const stepLabels =
+    role === "RECYCLER"
+      ? lang === "bn"
+        ? ["অ্যাকাউন্ট", "এলাকা", "যাচাই", "নিরাপত্তা"]
+        : RECYCLER_STEPS
+      : lang === "bn"
+        ? ["অ্যাকাউন্ট", "এলাকা", "নিরাপত্তা"]
+        : HOUSEHOLD_STEPS;
   const totalSteps = stepLabels.length;
   const isFinalStep = step === totalSteps;
   const isVerificationStep = role === "RECYCLER" && step === 3;
@@ -390,7 +399,7 @@ export function RegisterForm({
     <section ref={containerRef} className="eco-fade-up">
       <div className="mb-3">
         <h1 className="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-ledger-ink">
-          Create account
+          {t.auth.registerTitle}
         </h1>
       </div>
 
@@ -416,16 +425,16 @@ export function RegisterForm({
           <div key="step-1" className={`${stepAnimClass} space-y-4`}>
             <fieldset>
               <legend className="mb-2 text-xs font-semibold text-ledger-secondary">
-                Account type
+                {t.auth.roleSelectTitle}
               </legend>
               <div
                 role="radiogroup"
-                aria-label="Account role"
+                aria-label={t.auth.roleSelectTitle}
                 className="grid grid-cols-2 gap-3"
               >
                 <RoleCard
-                  title="Household"
-                  benefit="Post scrap & compare local ৳/kg offers"
+                  title={t.roles.HOUSEHOLD}
+                  benefit={t.auth.householdRoleDesc}
                   icon={Home}
                   selected={role === "HOUSEHOLD"}
                   onSelect={() => {
@@ -437,8 +446,8 @@ export function RegisterForm({
                   }}
                 />
                 <RoleCard
-                  title="Recycler"
-                  benefit="Bid on nearby lots with NID trust"
+                  title={t.roles.RECYCLER}
+                  benefit={t.auth.recyclerRoleDesc}
                   icon={Recycle}
                   selected={role === "RECYCLER"}
                   onSelect={() => {
@@ -453,7 +462,7 @@ export function RegisterForm({
             </fieldset>
 
             <Field
-              label="Full name"
+              label={t.auth.fullName}
               floatingLabel
               leadingIcon={<UserRound size={17} />}
               autoComplete="name"
@@ -463,7 +472,7 @@ export function RegisterForm({
             />
 
             <Field
-              label="Bangladesh phone"
+              label={t.auth.phone}
               floatingLabel
               type="tel"
               leadingIcon={<Phone size={17} />}
@@ -475,7 +484,7 @@ export function RegisterForm({
             />
 
             <Field
-              label="Email address"
+              label={t.auth.emailOptional}
               floatingLabel
               type="email"
               leadingIcon={<Mail size={17} />}
@@ -493,7 +502,7 @@ export function RegisterForm({
         {step === 2 ? (
           <div key="step-2" className={`${stepAnimClass} space-y-4`}>
             <Field
-              label="Area / Thana"
+              label={t.auth.area}
               floatingLabel
               leadingIcon={<MapPin size={17} />}
               list="dhaka-area-presets"
@@ -587,12 +596,14 @@ export function RegisterForm({
                 aria-hidden="true"
               />
               <p className="font-semibold">
-                NID is reviewed before you can bid.
+                {lang === "bn"
+                  ? "বিড করার আগে এনআইডি যাচাই করা হবে।"
+                  : "NID is reviewed before you can bid."}
               </p>
             </div>
 
             <Field
-              label="Shop / Business name"
+              label={t.auth.businessName}
               floatingLabel
               leadingIcon={<Building2 size={17} />}
               autoComplete="organization"
@@ -602,7 +613,7 @@ export function RegisterForm({
             />
 
             <Field
-              label="NID number"
+              label={t.auth.nidNumber}
               floatingLabel
               leadingIcon={<CreditCard size={17} />}
               inputMode="numeric"
@@ -617,7 +628,7 @@ export function RegisterForm({
                   id="service-radius-label"
                   className="text-xs font-semibold text-ledger-secondary"
                 >
-                  Service radius
+                  {t.auth.serviceRadius}
                 </p>
                 <span className="font-mono text-xs font-bold tabular-nums text-ledger-accentInk">
                   {Number(selectedRadius)} km
@@ -727,7 +738,7 @@ export function RegisterForm({
           <div key="step-security" className={`${stepAnimClass} space-y-4`}>
             <div>
               <PasswordField
-                label="Password"
+                label={t.auth.password}
                 floatingLabel
                 leadingIcon={<Lock size={17} />}
                 autoComplete="new-password"
@@ -739,7 +750,7 @@ export function RegisterForm({
             </div>
 
             <PasswordField
-              label="Confirm password"
+              label={t.auth.confirmPassword}
               floatingLabel
               leadingIcon={<Lock size={17} />}
               autoComplete="new-password"
@@ -752,37 +763,41 @@ export function RegisterForm({
             <div className="rounded-2xl border border-ledger-border bg-ledger-recessed/55 p-3.5 text-xs">
               <div className="mb-2 flex items-center justify-between">
                 <span className="font-bold text-ledger-ink">
-                  Profile summary
+                  {lang === "bn" ? "তথ্যের সারসংক্ষেপ" : "Profile summary"}
                 </span>
                 <button
                   type="button"
                   onClick={() => jumpToStep(1)}
                   className="font-semibold text-ledger-accentInk hover:underline"
                 >
-                  Edit
+                  {t.common.edit}
                 </button>
               </div>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
                 <div>
-                  <dt className="text-ledger-muted">Role</dt>
+                  <dt className="text-ledger-muted">
+                    {lang === "bn" ? "ভূমিকা" : "Role"}
+                  </dt>
                   <dd className="font-semibold text-ledger-ink">
-                    {role === "RECYCLER" ? "Recycler" : "Household"}
+                    {role === "RECYCLER" ? t.roles.RECYCLER : t.roles.HOUSEHOLD}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-ledger-muted">Name</dt>
+                  <dt className="text-ledger-muted">{t.auth.fullName}</dt>
                   <dd className="truncate font-semibold text-ledger-ink">
                     {fullName || "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-ledger-muted">Phone</dt>
+                  <dt className="text-ledger-muted">
+                    {lang === "bn" ? "মোবাইল" : "Phone"}
+                  </dt>
                   <dd className="font-mono font-semibold text-ledger-ink">
                     {phone || "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-ledger-muted">Area</dt>
+                  <dt className="text-ledger-muted">{t.auth.area}</dt>
                   <dd className="truncate font-semibold text-ledger-ink">
                     {area || "—"}
                   </dd>
@@ -830,7 +845,7 @@ export function RegisterForm({
               className="h-[52px] shrink-0 px-4"
             >
               <ArrowLeft size={17} aria-hidden="true" />
-              Back
+              {t.common.back}
             </Button>
           ) : null}
 
@@ -843,12 +858,12 @@ export function RegisterForm({
             >
               {isSubmitting ? (
                 <>
-                  <LoaderCircle size={17} className="animate-spin" /> Creating
-                  account...
+                  <LoaderCircle size={17} className="animate-spin" />{" "}
+                  {t.auth.creatingAccount}
                 </>
               ) : (
                 <>
-                  Create account
+                  {t.common.createAccount}
                   <ArrowRight
                     size={17}
                     className="transition-transform duration-150 group-hover:translate-x-0.5"
@@ -863,7 +878,7 @@ export function RegisterForm({
               onClick={handleNextStep}
               className="group h-[52px] flex-1 text-[15px]"
             >
-              Continue
+              {t.common.next}
               <ArrowRight
                 size={17}
                 className="transition-transform duration-150 group-hover:translate-x-0.5"
@@ -874,12 +889,12 @@ export function RegisterForm({
       </form>
 
       <p className="mt-6 text-center text-sm text-ledger-secondary">
-        Already have an account?{" "}
+        {t.auth.alreadyHaveAccount}{" "}
         <Link
           href="/login"
           className="font-bold text-ledger-accentInk hover:underline"
         >
-          Sign in
+          {t.common.signIn}
         </Link>
       </p>
     </section>

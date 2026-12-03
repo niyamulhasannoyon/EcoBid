@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PasswordField } from "@/components/auth/password-field";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -116,6 +117,7 @@ export function LoginForm({
 }) {
   const router = useRouter();
   const { user, loading, setSession } = useAuth();
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
   const [submitError, setSubmitError] = useState("");
   const [errorShakeKey, setErrorShakeKey] = useState(0);
@@ -238,8 +240,11 @@ export function LoginForm({
     <div className="eco-fade-up">
       <div className="mb-6">
         <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-ledger-ink">
-          Sign in to ReValue
+          {t.auth.loginTitle}
         </h1>
+        <p className="mt-1 text-xs text-ledger-secondary">
+          {t.auth.loginSubtitle}
+        </p>
       </div>
 
       <form
@@ -248,7 +253,7 @@ export function LoginForm({
         noValidate
       >
         <Field
-          label="Phone or email"
+          label={t.auth.phoneOrEmail}
           floatingLabel
           leadingIcon={renderIdentifierLeadingIcon(identifierMode)}
           inputMode={identifierMode === "phone" ? "tel" : "text"}
@@ -263,7 +268,7 @@ export function LoginForm({
 
         <div>
           <PasswordField
-            label="Password"
+            label={t.auth.password}
             floatingLabel
             leadingIcon={<Lock size={17} />}
             autoComplete="current-password"
@@ -279,7 +284,7 @@ export function LoginForm({
                 className="h-4 w-4 rounded border-ledger-border bg-ledger-recessed accent-ledger-forest"
                 {...register("rememberMe")}
               />
-              Remember me
+              {lang === "bn" ? "মনে রাখুন" : "Remember me"}
             </label>
             <button
               type="button"
@@ -290,7 +295,7 @@ export function LoginForm({
               }}
               className="flex min-h-[48px] items-center rounded-xl px-2 text-xs font-semibold text-ledger-accentInk transition hover:bg-ledger-recessed active:scale-[0.98]"
             >
-              Forgot password?
+              {t.auth.forgotPassword}
             </button>
           </div>
         </div>
@@ -314,11 +319,12 @@ export function LoginForm({
         >
           {isSubmitting ? (
             <>
-              <LoaderCircle size={17} className="animate-spin" /> Signing in...
+              <LoaderCircle size={17} className="animate-spin" />{" "}
+              {t.auth.signingIn}
             </>
           ) : (
             <>
-              Sign in{" "}
+              {t.common.signIn}{" "}
               <ArrowRight
                 size={17}
                 className="transition-transform duration-150 group-hover:translate-x-0.5"
@@ -332,7 +338,7 @@ export function LoginForm({
         <div className="relative flex items-center py-2">
           <div className="flex-grow border-t border-ledger-border" />
           <span className="mx-3 shrink-0 text-xs font-medium text-ledger-muted">
-            {showAdminAccess ? "Admin" : "or"}
+            {showAdminAccess ? t.roles.ADMIN : t.common.or}
           </span>
           <div className="flex-grow border-t border-ledger-border" />
         </div>
@@ -385,10 +391,14 @@ export function LoginForm({
           )}
           <span>
             {googleRedirecting
-              ? "Redirecting to Google..."
+              ? lang === "bn"
+                ? "Google-এ নেওয়া হচ্ছে..."
+                : "Redirecting to Google..."
               : showAdminAccess
-                ? "Sign in with Google (Admin)"
-                : "Sign in with Google"}
+                ? lang === "bn"
+                  ? "Google দিয়ে লগইন (অ্যাডমিন)"
+                  : "Sign in with Google (Admin)"
+                : t.auth.continueWithGoogle}
           </span>
         </a>
       </div>
@@ -396,12 +406,12 @@ export function LoginForm({
       {/* Register hints */}
       <div className="mt-7 border-t border-ledger-border pt-5">
         <p className="text-center text-xs font-medium text-ledger-secondary">
-          New to ReValue?{" "}
+          {t.auth.noAccountYet}{" "}
           <Link
             href="/register"
             className="font-bold text-ledger-accentInk hover:underline"
           >
-            Create an account
+            {t.common.createAccount}
           </Link>
         </p>
 
@@ -411,14 +421,14 @@ export function LoginForm({
             className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed/60 px-3 text-xs font-semibold text-ledger-secondary transition hover:border-ledger-forest/35 hover:bg-ledger-surface hover:text-ledger-ink active:scale-[0.98]"
           >
             <Home size={14} className="text-ledger-accentInk" aria-hidden="true" />
-            <span>As Household</span>
+            <span>{t.roles.HOUSEHOLD}</span>
           </Link>
           <Link
             href="/register?role=RECYCLER"
             className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed/60 px-3 text-xs font-semibold text-ledger-secondary transition hover:border-ledger-forest/35 hover:bg-ledger-surface hover:text-ledger-ink active:scale-[0.98]"
           >
             <Recycle size={14} className="text-ledger-accentInk" aria-hidden="true" />
-            <span>As Recycler</span>
+            <span>{t.roles.RECYCLER}</span>
           </Link>
         </div>
       </div>
@@ -426,7 +436,7 @@ export function LoginForm({
       <BottomSheet
         open={resetOpen}
         onClose={() => setResetOpen(false)}
-        title="Reset password"
+        title={t.auth.resetPasswordTitle}
       >
         {resetNotice ? (
           <div className="space-y-4">

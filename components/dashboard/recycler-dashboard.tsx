@@ -22,6 +22,7 @@ import {
 } from "@/components/community/BidBottomSheet";
 import { CommunityFeed } from "@/components/community/CommunityFeed";
 import { NotificationBell } from "@/components/community/NotificationBell";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { MobileAppShell } from "@/components/mobile/app-shell";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
 import {
@@ -41,6 +42,11 @@ import {
   PAYMENT_METHOD_LABELS,
   WASTE_CATEGORY_META,
 } from "@/lib/constants";
+import {
+  getCategoryMeta,
+  getPaymentMethodLabel,
+  getPickupWindowLabel,
+} from "@/lib/i18n";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
 import { useRealtimeEvents } from "@/lib/use-realtime";
@@ -92,9 +98,11 @@ interface RecyclerBidRecord {
 function SegmentedOtpInput({
   value,
   onChange,
+  label,
 }: {
   value: string;
   onChange: (next: string) => void;
+  label: string;
 }) {
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const digits = [0, 1, 2, 3].map((i) => value[i] ?? "");
@@ -127,7 +135,7 @@ function SegmentedOtpInput({
   return (
     <div className="space-y-1.5">
       <p className="text-xs font-semibold text-ledger-secondary">
-        Household 4-digit OTP
+        {label}
       </p>
       <div className="grid grid-cols-4 gap-2.5">
         {digits.map((digit, idx) => (
@@ -158,6 +166,7 @@ function SegmentedOtpInput({
 
 export function RecyclerDashboard() {
   const { user } = useAuth();
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<RecyclerTab>("community");
   const openProfileTab = useCallback(() => setActiveTab("profile"), []);
@@ -377,15 +386,17 @@ export function RecyclerDashboard() {
     <MobileAppShell<RecyclerTab>
       title={
         activeTab === "community"
-          ? "Community"
+          ? t.nav.community
           : activeTab === "bids"
-            ? "My Bids"
+            ? t.recycler.myBidsTab
             : activeTab === "pickups"
-              ? "Pickups"
-              : "Profile"
+              ? t.recycler.pickupsTab
+              : t.nav.profile
       }
       subtitle={user?.recyclerProfile?.businessName ?? user?.area}
-      roleBadge={isVerified ? "Verified" : "Pending NID"}
+      roleBadge={
+        isVerified ? t.recycler.verifiedBadge : t.recycler.pendingBadge
+      }
       headerRight={<NotificationBell />}
       onRefresh={() => {
         void loadData(true);
@@ -397,20 +408,24 @@ export function RecyclerDashboard() {
       activeTab={activeTab}
       onTabChange={setActiveTab}
       tabs={[
-        { id: "community", label: "Community", icon: Users },
-        { id: "bids", label: "Bids", icon: Gavel },
+        { id: "community", label: t.nav.community, icon: Users },
+        {
+          id: "bids",
+          label: lang === "bn" ? "অফার" : "Bids",
+          icon: Gavel,
+        },
         {
           id: "pickups",
-          label: "Pickups",
+          label: t.recycler.pickupsTab,
           icon: Truck,
           badge: activePickupsCount,
         },
-        { id: "profile", label: "Profile", icon: UserIcon },
+        { id: "profile", label: t.nav.profile, icon: UserIcon },
       ]}
     >
       {user?.isSuspended ? (
         <div className="mb-3 rounded-2xl border border-ledger-crimson/35 bg-ledger-crimson/10 px-3.5 py-2.5 text-xs font-semibold text-ledger-crimson">
-          Account suspended · Read-only
+          {t.statuses.SUSPENDED}
         </div>
       ) : null}
 
@@ -424,8 +439,8 @@ export function RecyclerDashboard() {
         >
           <p className="text-xs font-bold text-ledger-ink">
             {verificationStatus === "REJECTED"
-              ? "NID rejected · Contact support"
-              : "NID pending · Bidding locked"}
+              ? t.recycler.rejectedNotice
+              : t.recycler.pendingNotice}
           </p>
           <StatusBadge status={verificationStatus} />
         </div>
@@ -448,11 +463,11 @@ export function RecyclerDashboard() {
             </div>
           ) : myBids.length === 0 ? (
             <EmptyState
-              title="No bids yet"
-              description="Browse open listings to send offers."
+              title={t.recycler.noBidsTitle}
+              description={t.recycler.noBidsDesc}
               action={
                 <Button size="small" onClick={() => setActiveTab("community")}>
-                  Browse Open
+                  {t.recycler.nearbyTab}
                 </Button>
               }
             />
@@ -460,6 +475,7 @@ export function RecyclerDashboard() {
             <div className="space-y-3">
               {myBids.map((bid) => {
                 const meta = WASTE_CATEGORY_META[bid.post.category];
+                const locMeta = getCategoryMeta(bid.post.category, lang);
                 return (
                   <article
                     key={bid.id}
@@ -475,16 +491,17 @@ export function RecyclerDashboard() {
                         </span>
                         <div className="min-w-0">
                           <p className="text-[11px] font-medium text-ledger-secondary">
-                            {meta.shortLabel} ·{" "}
+                            {locMeta.short} ·{" "}
                             <span className="font-mono font-semibold tabular-nums text-ledger-ink">
-                              {bid.post.estimatedWeightKg} kg
+                              {bid.post.estimatedWeightKg} {t.common.kg}
                             </span>
                           </p>
                           <h2 className="mt-0.5 truncate text-sm font-bold text-ledger-ink">
                             {bid.post.title}
                           </h2>
                           <p className="mt-0.5 text-xs text-ledger-secondary">
-                            {bid.post.area} · {bid.post.pickupWindow}
+                            {bid.post.area} ·{" "}
+                            {getPickupWindowLabel(bid.post.pickupWindow, lang)}
                           </p>
                         </div>
                       </div>
@@ -494,10 +511,11 @@ export function RecyclerDashboard() {
                     <div className="mt-3.5 flex items-center justify-between border-t border-ledger-border/70 pt-3">
                       <div>
                         <p className="font-mono text-sm font-extrabold tabular-nums text-ledger-ink">
-                          ৳{bid.pricePerKg}/kg
+                          ৳{bid.pricePerKg}
+                          {t.common.perKg}
                         </p>
                         <p className="font-mono text-[11px] tabular-nums text-ledger-muted">
-                          Est. ৳{bid.estimatedTotalBdt}
+                          ~৳{bid.estimatedTotalBdt}
                         </p>
                       </div>
                       {bid.status === "PENDING" ? (
@@ -519,7 +537,7 @@ export function RecyclerDashboard() {
                               })
                             }
                           >
-                            Update
+                            {t.recycler.updateBid}
                           </Button>
                           <Button
                             size="small"
@@ -530,7 +548,7 @@ export function RecyclerDashboard() {
                             {actionBusyId === bid.id ? (
                               <LoaderCircle size={14} className="animate-spin" />
                             ) : null}
-                            Withdraw
+                            {t.recycler.withdrawBid}
                           </Button>
                         </div>
                       ) : bid.status === "ACCEPTED" ? (
@@ -539,7 +557,7 @@ export function RecyclerDashboard() {
                           variant="secondary"
                           onClick={() => setActiveTab("pickups")}
                         >
-                          View pickup
+                          {t.recycler.pickupsTab}
                         </Button>
                       ) : null}
                     </div>
@@ -565,13 +583,14 @@ export function RecyclerDashboard() {
             </div>
           ) : pickups.length === 0 ? (
             <EmptyState
-              title="No pickups yet"
-              description="Accepted offers appear here."
+              title={t.recycler.noPickupsTitle}
+              description={t.recycler.noPickupsDesc}
             />
           ) : (
             <div className="space-y-3">
               {sortedPickups.map((post) => {
                 const meta = WASTE_CATEGORY_META[post.category];
+                const locMeta = getCategoryMeta(post.category, lang);
                 return (
                   <article
                     key={post.id}
@@ -587,7 +606,7 @@ export function RecyclerDashboard() {
                         </span>
                         <div className="min-w-0">
                           <p className="text-[11px] font-medium text-ledger-secondary">
-                            {meta.shortLabel}
+                            {locMeta.short}
                           </p>
                           <h2 className="mt-0.5 text-sm font-bold text-ledger-ink">
                             {post.title}
@@ -623,7 +642,7 @@ export function RecyclerDashboard() {
                             href={`tel:${post.seller.phone}`}
                             className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-semibold text-ledger-ink transition active:scale-[0.98]"
                           >
-                            <Phone size={14} /> Call
+                            <Phone size={14} /> {t.recycler.callSeller}
                           </a>
                         ) : null}
                         <a
@@ -641,7 +660,7 @@ export function RecyclerDashboard() {
                             post.seller?.phone ? "" : "col-span-2"
                           }`}
                         >
-                          <Navigation size={14} /> Directions
+                          <Navigation size={14} /> {t.recycler.directions}
                         </a>
                       </div>
                     ) : null}
@@ -673,10 +692,10 @@ export function RecyclerDashboard() {
                             ) : (
                               <Truck size={14} />
                             )}
-                            Start pickup
+                            {t.recycler.startPickup}
                           </Button>
                           <Button size="small" onClick={() => openCompleteModal(post)}>
-                            <Banknote size={14} /> Weigh &amp; OTP
+                            <Banknote size={14} /> {t.recycler.completePickup}
                           </Button>
                         </div>
                       ) : null}
@@ -686,7 +705,7 @@ export function RecyclerDashboard() {
                           className="w-full"
                           onClick={() => openCompleteModal(post)}
                         >
-                          <Banknote size={16} /> Weigh &amp; verify OTP
+                          <Banknote size={16} /> {t.recycler.completePickup}
                         </Button>
                       ) : null}
 
@@ -698,11 +717,11 @@ export function RecyclerDashboard() {
                           onClick={() =>
                             setRatingTarget({
                               postId: post.id,
-                              name: post.seller?.fullName ?? "Household",
+                              name: post.seller?.fullName ?? t.roles.HOUSEHOLD,
                             })
                           }
                         >
-                          <Star size={14} /> Rate seller
+                          <Star size={14} /> {t.recycler.rateSeller}
                         </Button>
                       ) : null}
 
@@ -717,7 +736,7 @@ export function RecyclerDashboard() {
                           })
                         }
                       >
-                        Report issue
+                        {t.household.reportDispute}
                       </Button>
                     </div>
                   </article>
@@ -733,7 +752,7 @@ export function RecyclerDashboard() {
       <BottomSheet
         open={Boolean(completePost)}
         onClose={() => setCompletePost(null)}
-        title="Complete pickup"
+        title={t.recycler.completeSheetTitle}
         subtitle={completePost?.title}
       >
         {completePost ? (
@@ -744,10 +763,10 @@ export function RecyclerDashboard() {
                   htmlFor="actual-weight-input"
                   className="text-xs font-semibold text-ledger-secondary"
                 >
-                  Actual weight (kg)
+                  {t.recycler.actualWeightLabel}
                 </label>
                 <span className="font-mono text-xs tabular-nums text-ledger-muted">
-                  Est. {completePost.estimatedWeightKg} kg
+                  ~{completePost.estimatedWeightKg} {t.common.kg}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -815,7 +834,7 @@ export function RecyclerDashboard() {
 
             <div>
               <p className="mb-2 text-xs font-semibold text-ledger-secondary">
-                Payment method
+                {t.recycler.paymentMethodLabel}
               </p>
               <div className="grid grid-cols-3 gap-2">
                 {(["CASH", "BKASH", "NAGAD"] as PaymentMethod[]).map(
@@ -830,11 +849,7 @@ export function RecyclerDashboard() {
                           : "border-ledger-border bg-ledger-recessed text-ledger-secondary"
                       }`}
                     >
-                      {method === "CASH"
-                        ? "Cash"
-                        : method === "BKASH"
-                          ? "bKash"
-                          : "Nagad"}
+                      {getPaymentMethodLabel(method, lang)}
                     </button>
                   ),
                 )}
@@ -842,7 +857,11 @@ export function RecyclerDashboard() {
             </div>
 
             <div key={otpShakeKey} className={otpShakeKey > 0 ? "eco-shake" : ""}>
-              <SegmentedOtpInput value={pickupOtp} onChange={setPickupOtp} />
+              <SegmentedOtpInput
+                value={pickupOtp}
+                onChange={setPickupOtp}
+                label={t.recycler.otpLabel}
+              />
             </div>
 
             {completeError ? (
@@ -858,10 +877,11 @@ export function RecyclerDashboard() {
             <Button type="submit" disabled={completeBusy} className="w-full">
               {completeBusy ? (
                 <>
-                  <LoaderCircle size={16} className="animate-spin" /> Verifying...
+                  <LoaderCircle size={16} className="animate-spin" />{" "}
+                  {t.recycler.completing}
                 </>
               ) : (
-                `Confirm & Pay ৳${finalPayoutBdt}`
+                `${t.recycler.confirmCompletion} · ৳${finalPayoutBdt}`
               )}
             </Button>
           </form>

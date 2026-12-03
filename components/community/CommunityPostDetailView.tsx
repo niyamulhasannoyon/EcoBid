@@ -12,8 +12,10 @@ import { FeedPostCardSkeleton } from "@/components/community/FeedSkeleton";
 import { LikesSheet } from "@/components/community/LikesSheet";
 import { NotificationBell } from "@/components/community/NotificationBell";
 import { ReportSheet } from "@/components/community/ReportSheet";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { BrandMark } from "@/components/site/brand";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
@@ -29,6 +31,7 @@ import type { MarketRateItem } from "@/types/marketplace";
 
 export function CommunityPostDetailView({ postId }: { postId: string }) {
   const { user, loading: authLoading } = useAuth();
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
   const router = useRouter();
 
@@ -243,11 +246,12 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
             </Link>
             <BrandMark size={28} />
             <h1 className="text-sm font-extrabold tracking-tight text-ledger-ink">
-              Community Post
+              {t.community.title}
             </h1>
           </div>
           <div className="flex items-center gap-1.5">
             {user ? <NotificationBell /> : null}
+            <LanguageToggle />
             <ThemeToggle className="!h-10 !w-10" />
           </div>
         </header>
@@ -258,13 +262,13 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
           ) : error || !post || !user ? (
             <div className="rounded-3xl border border-ledger-border bg-ledger-surface p-6 text-center shadow-ledger">
               <p className="text-sm font-bold text-ledger-crimson">
-                {error || "Post could not be loaded."}
+                {error || t.household.postNotFound}
               </p>
               <Link
                 href={backHref}
                 className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-2xl bg-ledger-forest px-5 text-xs font-bold text-ledger-forestInk"
               >
-                Back to Community
+                {lang === "bn" ? "কমিউনিটিতে ফিরুন" : "Back to Community"}
               </Link>
             </div>
           ) : (

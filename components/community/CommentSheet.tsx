@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CommentItem } from "@/components/community/CommentItem";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { SkeletonBlock } from "@/components/ui/skeleton";
@@ -50,6 +51,7 @@ export function CommentSheet({
   onReportComment,
   onOpenLikes,
 }: CommentSheetProps) {
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
   const [comments, setComments] = useState<CommunityCommentItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -514,10 +516,12 @@ export function CommentSheet({
               rows={1}
               placeholder={
                 replyTo
-                  ? `Reply to ${replyTo.author.displayName}...`
-                  : "Write a comment..."
+                  ? lang === "bn"
+                    ? `${replyTo.author.displayName}-কে উত্তর দিন...`
+                    : `Reply to ${replyTo.author.displayName}...`
+                  : t.community.writeComment
               }
-              aria-label="Write a comment"
+              aria-label={t.community.writeComment}
               className="max-h-24 min-h-[42px] w-full resize-none rounded-2xl border border-ledger-border bg-ledger-recessed/80 pl-3.5 pr-10 py-2.5 text-sm text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
             />
             <button
@@ -562,7 +566,7 @@ export function CommentSheet({
     <BottomSheet
       open={open}
       onClose={onClose}
-      title="Comments"
+      title={t.community.comments}
       subtitle={post?.title}
       headerExtra={
         post && post.likeCount > 0 && onOpenLikes ? (
@@ -636,7 +640,9 @@ export function CommentSheet({
             <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-ledger-surface text-ledger-muted shadow-sm">
               <MessageCircle size={18} aria-hidden="true" />
             </div>
-            <p className="text-sm font-bold text-ledger-ink">No comments yet</p>
+            <p className="text-sm font-bold text-ledger-ink">
+              {t.community.noComments}
+            </p>
             <p className="mt-0.5 text-xs text-ledger-muted">
               Ask about material condition or pickup timing below.
             </p>

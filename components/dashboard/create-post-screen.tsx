@@ -3,12 +3,14 @@
 import { Package, PlusCircle, User as UserIcon, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { CreateWastePostForm } from "@/components/dashboard/create-waste-post-form";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { MobileAppShell } from "@/components/mobile/app-shell";
 
 type HouseholdNavTab = "community" | "post" | "orders" | "profile";
 
 export function CreatePostScreen() {
   const router = useRouter();
+  const { t } = useLanguage();
 
   const handleTabChange = (tab: HouseholdNavTab) => {
     if (tab === "post") return;
@@ -21,15 +23,15 @@ export function CreatePostScreen() {
 
   return (
     <MobileAppShell<HouseholdNavTab>
-      title="New post"
-      subtitle="New listing"
+      title={t.household.createPostTitle}
+      subtitle={t.household.createPostTitle}
       activeTab="post"
       onTabChange={handleTabChange}
       tabs={[
-        { id: "community", label: "Community", icon: Users },
-        { id: "post", label: "Post", icon: PlusCircle },
-        { id: "orders", label: "Orders", icon: Package },
-        { id: "profile", label: "Profile", icon: UserIcon },
+        { id: "community", label: t.nav.community, icon: Users },
+        { id: "post", label: t.nav.post, icon: PlusCircle },
+        { id: "orders", label: t.nav.pickups, icon: Package },
+        { id: "profile", label: t.nav.profile, icon: UserIcon },
       ]}
     >
       <CreateWastePostForm />

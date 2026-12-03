@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { Button } from "@/components/ui/button";
 import { triggerHaptic } from "@/lib/native";
 import type { UserRole } from "@/types/auth";
@@ -45,6 +46,7 @@ export function PostActions({
   onCancelPost,
   cancelBusy = false,
 }: PostActionsProps) {
+  const { lang, t } = useLanguage();
   const [heartPopKey, setHeartPopKey] = useState(0);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressedRef = useRef(false);
@@ -91,10 +93,10 @@ export function PostActions({
         >
           <Gavel size={16} aria-hidden="true" />
           {!isVerifiedRecycler
-            ? "NID pending"
+            ? t.recycler.pendingBadge
             : post.myBid
-              ? `Update · ৳${post.myBid.pricePerKg}/kg`
-              : "Place Bid"}
+              ? `${t.recycler.updateBid} · ৳${post.myBid.pricePerKg}${t.common.perKg}`
+              : t.recycler.placeBid}
         </Button>
       ) : null}
 
@@ -106,7 +108,7 @@ export function PostActions({
             className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-ledger-border bg-ledger-recessed/70 px-3 text-xs font-bold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.98]"
           >
             <Settings2 size={15} aria-hidden="true" />
-            Manage bids ({post.bidSummary.count})
+            {lang === "bn" ? "অফার দেখুন" : "Manage bids"} ({post.bidSummary.count})
           </Link>
           {isOpen && onCancelPost && !isSuspended ? (
             <Button
@@ -116,7 +118,7 @@ export function PostActions({
               className="px-3.5 text-xs"
             >
               <Trash2 size={14} aria-hidden="true" />
-              Cancel
+              {t.common.cancel}
             </Button>
           ) : null}
         </div>

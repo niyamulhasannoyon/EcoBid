@@ -21,8 +21,10 @@ import {
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { Brand } from "@/components/site/brand";
 import { useTheme } from "@/components/theme/theme-provider";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import type { AdminSection, AdminStats } from "@/components/admin/admin-types";
 
 interface NavItem {
@@ -32,19 +34,6 @@ interface NavItem {
   group: "operations" | "moderation" | "config";
   badge?: number;
 }
-
-const SECTION_TITLES: Record<AdminSection, string> = {
-  overview: "Overview",
-  recyclers: "Recyclers",
-  posts: "Posts",
-  community: "Comments & Likes",
-  reports: "Content reports",
-  disputes: "Disputes",
-  resets: "Password resets",
-  users: "Users",
-  rates: "Market rates",
-  audit: "Audit logs",
-};
 
 export function AdminShell({
   activeSection,
@@ -65,71 +54,85 @@ export function AdminShell({
 }) {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { lang, t } = useLanguage();
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const sectionTitles: Record<AdminSection, string> = {
+    overview: t.admin.sections.overview,
+    recyclers: t.admin.sections.recyclers,
+    posts: t.admin.sections.posts,
+    community: t.admin.sections.community,
+    reports: t.admin.sections.reports,
+    disputes: t.admin.sections.disputes,
+    resets: t.admin.sections.resets,
+    users: t.admin.sections.users,
+    rates: t.admin.sections.rates,
+    audit: t.admin.sections.audit,
+  };
 
   const navItems: NavItem[] = [
     {
       id: "overview",
-      label: "Overview",
+      label: t.admin.sections.overview,
       icon: LayoutDashboard,
       group: "operations",
     },
     {
       id: "recyclers",
-      label: "Recyclers",
+      label: t.admin.sections.recyclers,
       icon: ShieldCheck,
       group: "operations",
       badge: stats.pendingRecyclers,
     },
     {
       id: "posts",
-      label: "Posts",
+      label: t.admin.sections.posts,
       icon: Package,
       group: "operations",
     },
     {
       id: "community",
-      label: "Comments & Likes",
+      label: t.admin.sections.community,
       icon: MessageSquare,
       group: "moderation",
     },
     {
       id: "reports",
-      label: "Reports",
+      label: t.admin.sections.reports,
       icon: Flag,
       group: "moderation",
       badge: stats.openReports,
     },
     {
       id: "disputes",
-      label: "Disputes",
+      label: t.admin.sections.disputes,
       icon: AlertTriangle,
       group: "moderation",
       badge: stats.openDisputes,
     },
     {
       id: "resets",
-      label: "Resets",
+      label: t.admin.sections.resets,
       icon: KeyRound,
       group: "moderation",
       badge: stats.pendingResets,
     },
     {
       id: "users",
-      label: "Users",
+      label: t.admin.sections.users,
       icon: Users,
       group: "config",
     },
     {
       id: "rates",
-      label: "Rates",
+      label: t.admin.sections.rates,
       icon: Scale,
       group: "config",
     },
     {
       id: "audit",
-      label: "Audit Logs",
+      label: t.admin.sections.audit,
       icon: FileClock,
       group: "config",
     },
@@ -204,13 +207,29 @@ export function AdminShell({
         </div>
 
         <nav aria-label="Admin navigation" className="space-y-6 p-3">
-          {renderNavGroup("Operations", "operations")}
-          {renderNavGroup("Moderation", "moderation")}
-          {renderNavGroup("Settings", "config")}
+          {renderNavGroup(
+            lang === "bn" ? "অপারেশনস" : "Operations",
+            "operations",
+          )}
+          {renderNavGroup(
+            lang === "bn" ? "মডারেশন" : "Moderation",
+            "moderation",
+          )}
+          {renderNavGroup(
+            lang === "bn" ? "সেটিংস" : "Settings",
+            "config",
+          )}
         </nav>
       </div>
 
       <div className="space-y-2 border-t border-ledger-border p-3">
+        <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+          <span className="text-xs font-medium text-ledger-secondary">
+            {t.profile.languageLabel}
+          </span>
+          <LanguageToggle />
+        </div>
+
         <button
           type="button"
           onClick={toggleTheme}
@@ -218,13 +237,15 @@ export function AdminShell({
         >
           <span className="flex items-center gap-2">
             {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-            <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+            <span>
+              {theme === "dark" ? t.common.lightMode : t.common.darkMode}
+            </span>
           </span>
         </button>
 
         <div className="rounded-xl bg-ledger-recessed px-3 py-2.5">
           <p className="truncate text-xs font-semibold text-ledger-ink">
-            {user?.fullName ?? "Admin"}
+            {user?.fullName ?? t.roles.ADMIN}
           </p>
           <p className="truncate font-mono text-[11px] text-ledger-muted">
             {user?.email ?? user?.phone}
@@ -237,7 +258,7 @@ export function AdminShell({
           className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-ledger-crimson transition hover:bg-ledger-recessed"
         >
           <LogOut size={15} />
-          <span>Sign out</span>
+          <span>{t.common.signOut}</span>
         </button>
       </div>
     </div>
@@ -277,20 +298,21 @@ export function AdminShell({
               <Menu size={18} />
             </button>
             <h1 className="truncate text-base font-bold tracking-tight text-ledger-ink sm:text-lg">
-              {SECTION_TITLES[activeSection]}
+              {sectionTitles[activeSection]}
             </h1>
           </div>
 
           <div className="flex shrink-0 items-center gap-2.5">
             {lastSyncedAt ? (
               <span className="hidden font-mono text-[11px] tabular-nums text-ledger-muted md:inline">
-                Synced{" "}
-                {lastSyncedAt.toLocaleTimeString("en-BD", {
+                {lang === "bn" ? "সিঙ্কড" : "Synced"}{" "}
+                {lastSyncedAt.toLocaleTimeString(lang === "bn" ? "bn-BD" : "en-BD", {
                   hour: "2-digit",
                   minute: "2-digit",
                 })}
               </span>
             ) : null}
+            <LanguageToggle />
             <button
               type="button"
               onClick={onRefresh}
@@ -301,7 +323,7 @@ export function AdminShell({
                 size={14}
                 className={refreshing ? "animate-spin" : ""}
               />
-              <span className="hidden sm:inline">Refresh</span>
+              <span className="hidden sm:inline">{t.common.refresh}</span>
             </button>
           </div>
         </header>

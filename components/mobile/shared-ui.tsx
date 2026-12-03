@@ -22,14 +22,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { useTheme } from "@/components/theme/theme-provider";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Field, SelectField, TextareaField } from "@/components/ui/field";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { DISPUTE_REASONS, SERVICE_RADII_KM } from "@/lib/constants";
 import { getCurrentLocation } from "@/lib/device";
+import {
+  getDisputeReasonOptions,
+  getRoleLabel,
+  getStatusLabel,
+} from "@/lib/i18n";
 import {
   captureCompressedPhotoFiles,
   isNativePlatform,
@@ -92,30 +99,13 @@ const STATUS_STYLE_MAP: Record<
   },
 };
 
-const STATUS_LABEL_MAP: Record<string, string> = {
-  OPEN: "Open",
-  BID_ACCEPTED: "Accepted",
-  PICKUP_IN_PROGRESS: "En route",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
-  PENDING: "Pending",
-  ACCEPTED: "Accepted",
-  REJECTED: "Rejected",
-  WITHDRAWN: "Withdrawn",
-  VERIFIED: "Verified",
-  RESOLVED: "Resolved",
-  HANDLED: "Handled",
-  HOUSEHOLD: "Household",
-  RECYCLER: "Recycler",
-  ADMIN: "Admin",
-};
-
 export function StatusBadge({ status }: { status: string }) {
+  const { lang } = useLanguage();
   const styles = STATUS_STYLE_MAP[status] ?? {
     dot: "bg-ledger-muted",
     badge: "border-ledger-border bg-ledger-recessed text-ledger-secondary",
   };
-  const label = STATUS_LABEL_MAP[status] ?? status;
+  const label = getStatusLabel(status, lang);
 
   return (
     <span
@@ -155,16 +145,17 @@ export function OtpHandoverPassCard({
   eta?: string | null;
   showDetailsLink?: boolean;
 }) {
+  const { lang, t } = useLanguage();
   return (
     <section
-      aria-label="Pickup code"
+      aria-label={t.household.pickupOtpTitle}
       className="overflow-hidden rounded-3xl border border-ledger-glassBorder bg-ledger-surface shadow-soft"
     >
       <div className="bg-hero-gradient px-4 py-3 text-white">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-200">
-              Handover Pass
+              {lang === "bn" ? "হ্যান্ডওভার পাস" : "Handover Pass"}
             </p>
             {title ? (
               <h2 className="mt-0.5 truncate text-sm font-bold text-white">
@@ -199,9 +190,11 @@ export function OtpHandoverPassCard({
       <div className="p-4">
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-ledger-border bg-ledger-recessed/70 px-3.5 py-3">
           <div>
-            <p className="text-xs font-bold text-ledger-ink">Pickup OTP</p>
+            <p className="text-xs font-bold text-ledger-ink">
+              {t.household.pickupOtpTitle}
+            </p>
             <p className="mt-0.5 text-[11px] text-ledger-secondary">
-              Share after weighing
+              {lang === "bn" ? "ওজন ও টাকা নেওয়ার পর দিন" : "Share after weighing"}
             </p>
           </div>
           <span className="font-mono text-[26px] font-extrabold leading-none tracking-[0.22em] tabular-nums text-ledger-accentInk">
@@ -219,7 +212,7 @@ export function OtpHandoverPassCard({
                   showDetailsLink ? "" : "col-span-2"
                 }`}
               >
-                <Phone size={14} /> Call buyer
+                <Phone size={14} /> {t.household.callBuyer}
               </a>
             ) : null}
             {showDetailsLink ? (
@@ -230,7 +223,7 @@ export function OtpHandoverPassCard({
                   buyerPhone ? "" : "col-span-2"
                 }`}
               >
-                Details <ChevronRight size={14} />
+                {t.common.details} <ChevronRight size={14} />
               </Link>
             ) : null}
           </div>
@@ -253,6 +246,7 @@ export function RatingBottomSheet({
   onClose: () => void;
   onSubmitted: () => Promise<void> | void;
 }) {
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
   const [score, setScore] = useState(5);
   const [comment, setComment] = useState("");
@@ -289,12 +283,12 @@ export function RatingBottomSheet({
     <BottomSheet
       open={open}
       onClose={onClose}
-      title={`Rate ${targetName}`}
+      title={lang === "bn" ? `${targetName}-কে রেটিং দিন` : `Rate ${targetName}`}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <p className="mb-2 text-xs font-semibold text-ledger-secondary">
-            Rating
+            {t.profile.ratingLabel}
           </p>
           <div className="grid grid-cols-5 gap-2">
             {[1, 2, 3, 4, 5].map((value) => {
@@ -327,8 +321,8 @@ export function RatingBottomSheet({
         </div>
 
         <TextareaField
-          label="Note (optional)"
-          placeholder="On time, accurate scale..."
+          label={t.profile.ratingCommentLabel}
+          placeholder={t.profile.ratingCommentPlaceholder}
           value={comment}
           onChange={(e) => setComment(e.target.value)}
         />
@@ -345,10 +339,11 @@ export function RatingBottomSheet({
         <Button type="submit" disabled={busy} className="w-full">
           {busy ? (
             <>
-              <LoaderCircle size={16} className="animate-spin" /> Saving...
+              <LoaderCircle size={16} className="animate-spin" />{" "}
+              {t.common.loading}
             </>
           ) : (
-            "Submit rating"
+            t.profile.submitRating
           )}
         </Button>
       </form>
@@ -369,7 +364,9 @@ export function DisputeBottomSheet({
   onClose: () => void;
   onSubmitted: () => Promise<void> | void;
 }) {
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
+  const disputeOptions = getDisputeReasonOptions(lang);
   const [reason, setReason] = useState(DISPUTE_REASONS[0]);
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
@@ -408,26 +405,26 @@ export function DisputeBottomSheet({
     <BottomSheet
       open={open}
       onClose={onClose}
-      title="Report issue"
+      title={t.profile.disputeSheetTitle}
       subtitle={postTitle}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <SelectField
-          label="Reason"
+          label={t.profile.disputeReasonLabel}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         >
-          {DISPUTE_REASONS.map((item) => (
-            <option key={item} value={item}>
-              {item}
+          {disputeOptions.map((item) => (
+            <option key={item.value} value={item.value}>
+              {item.label}
             </option>
           ))}
         </SelectField>
 
         <TextareaField
-          label="Details"
+          label={t.profile.disputeDetailsLabel}
           required
-          placeholder="Describe what happened..."
+          placeholder={t.profile.disputeDetailsPlaceholder}
           value={details}
           onChange={(e) => setDetails(e.target.value)}
         />
@@ -444,10 +441,11 @@ export function DisputeBottomSheet({
         <Button type="submit" variant="danger" disabled={busy} className="w-full">
           {busy ? (
             <>
-              <LoaderCircle size={16} className="animate-spin" /> Sending...
+              <LoaderCircle size={16} className="animate-spin" />{" "}
+              {t.common.loading}
             </>
           ) : (
-            "Submit report"
+            t.profile.submitDispute
           )}
         </Button>
       </form>
@@ -493,6 +491,7 @@ export function useProfileTabReturnEffect(onOpenProfileTab: () => void) {
 export function ProfileTab() {
   const { user, setUser, logout } = useAuth();
   const { theme, setTheme } = useTheme();
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
   const router = useRouter();
   const [fullName, setFullName] = useState(user?.fullName ?? "");
@@ -705,12 +704,7 @@ export function ProfileTab() {
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
 
-  const roleLabel =
-    user.role === "RECYCLER"
-      ? "Recycler"
-      : user.role === "ADMIN"
-        ? "Admin"
-        : "Household";
+  const roleLabel = getRoleLabel(user.role, lang);
 
   const showAvatarImage = Boolean(
     user.avatarUrl && user.avatarUrl !== avatarLoadError,
@@ -830,28 +824,28 @@ export function ProfileTab() {
       >
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-ledger-ink">
-            Profile &amp; pickup details
+            {t.profile.accountInfo}
           </h3>
           {hasProfileChanges ? (
             <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-              Unsaved
+              {lang === "bn" ? "সেভ করা হয়নি" : "Unsaved"}
             </span>
           ) : null}
         </div>
 
         <Field
-          label="Full name"
+          label={t.auth.fullName}
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
-          placeholder="Enter your full name"
+          placeholder={t.auth.fullNamePlaceholder}
           maxLength={80}
         />
 
         <Field
-          label="Pickup area"
+          label={t.auth.area}
           value={area}
           onChange={(e) => setArea(e.target.value)}
-          placeholder="e.g. Mirpur, Dhaka"
+          placeholder={t.auth.areaPlaceholder}
         />
 
         <Button
@@ -924,20 +918,31 @@ export function ProfileTab() {
         >
           {saveBusy ? (
             <>
-              <LoaderCircle size={16} className="animate-spin" /> Saving...
+              <LoaderCircle size={16} className="animate-spin" />{" "}
+              {t.common.loading}
             </>
           ) : (
-            "Save changes"
+            t.profile.saveChanges
           )}
         </Button>
       </form>
 
+      {/* Language Card */}
+      <section className="flex items-center justify-between gap-3 rounded-2xl border border-ledger-border bg-ledger-surface px-4 py-3 shadow-ledger">
+        <span className="text-sm font-bold text-ledger-ink">
+          {t.profile.languageLabel}
+        </span>
+        <LanguageToggle size="md" />
+      </section>
+
       {/* Appearance Card */}
       <section className="flex items-center justify-between gap-3 rounded-2xl border border-ledger-border bg-ledger-surface px-4 py-3 shadow-ledger">
-        <span className="text-sm font-bold text-ledger-ink">Appearance</span>
+        <span className="text-sm font-bold text-ledger-ink">
+          {t.profile.themeLabel}
+        </span>
         <div
           role="radiogroup"
-          aria-label="Color theme"
+          aria-label={t.profile.themeLabel}
           className="grid grid-cols-2 gap-1 rounded-xl bg-ledger-recessed p-1"
         >
           <button
@@ -954,7 +959,7 @@ export function ProfileTab() {
                 : "text-ledger-muted hover:text-ledger-ink"
             }`}
           >
-            <Sun size={14} /> Light
+            <Sun size={14} /> {t.common.lightMode}
           </button>
           <button
             type="button"
@@ -970,7 +975,7 @@ export function ProfileTab() {
                 : "text-ledger-muted hover:text-ledger-ink"
             }`}
           >
-            <Moon size={14} /> Dark
+            <Moon size={14} /> {t.common.darkMode}
           </button>
         </div>
       </section>
@@ -988,7 +993,7 @@ export function ProfileTab() {
           ) : (
             <LogOut size={16} />
           )}
-          Sign out
+          {t.common.signOut}
         </Button>
       </div>
 

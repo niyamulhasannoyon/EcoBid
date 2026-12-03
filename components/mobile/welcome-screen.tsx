@@ -335,18 +335,18 @@ export function WelcomeScreen({
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-ledger-accentInk">
-                  Live market index
+                  {lang === "bn" ? "লাইভ বাজার সূচক" : "Live market index"}
                 </p>
                 <h2
                   id="rates-heading"
                   className="mt-1 text-2xl font-extrabold tracking-tight text-ledger-ink sm:text-3xl"
                 >
-                  Today&apos;s Dhaka scrap rates
+                  {t.welcome.liveRatesTitle}
                 </h2>
               </div>
               <span className="inline-flex items-center gap-2 rounded-full border border-ledger-border bg-ledger-surface px-3 py-1.5 font-mono text-xs font-semibold text-ledger-secondary shadow-ledger">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-                Guide price in BDT / kg
+                {lang === "bn" ? "নির্দেশক দর ৳ / কেজি" : "Guide price in BDT / kg"}
               </span>
             </div>
           </Reveal>
@@ -355,6 +355,7 @@ export function WelcomeScreen({
           <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 lg:grid-cols-5">
             {rates.map((rate, index) => {
               const meta = WASTE_CATEGORY_META[rate.category];
+              const locMeta = getCategoryMeta(rate.category, lang);
               const minPct = Math.max(
                 4,
                 Math.min(92, Math.round((rate.minPriceBdt / ceilingPrice) * 100)),
@@ -387,10 +388,10 @@ export function WelcomeScreen({
                       </div>
 
                       <h3 className="mt-3.5 text-sm font-bold tracking-tight text-ledger-ink">
-                        {meta.shortLabel}
+                        {locMeta.short}
                       </h3>
                       <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-ledger-muted">
-                        {meta.examples}
+                        {locMeta.examples}
                       </p>
                     </div>
 
@@ -399,7 +400,7 @@ export function WelcomeScreen({
                         ৳<CountUp value={rate.minPriceBdt} />–
                         <CountUp value={rate.maxPriceBdt} />
                         <span className="ml-0.5 text-xs font-medium text-ledger-muted">
-                          /kg
+                          {t.common.perKg}
                         </span>
                       </p>
                       {/* Range bar showing min -> max */}
@@ -434,20 +435,23 @@ export function WelcomeScreen({
               <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-ledger-accentInk">
-                    Community Feed
+                    {t.community.title}
                   </p>
                   <h2
                     id="community-teaser-heading"
                     className="mt-1 text-2xl font-extrabold tracking-tight text-ledger-ink sm:text-3xl"
                   >
-                    Live neighborhood listings
+                    {lang === "bn" ? "এলাকার লাইভ পোস্ট" : "Live neighborhood listings"}
                   </h2>
                 </div>
                 <Link
                   href="/login"
                   className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-ledger-border bg-ledger-surface px-4 text-xs font-bold text-ledger-accentInk shadow-ledger transition hover:bg-ledger-recessed"
                 >
-                  Sign in to bid &amp; comment <ArrowRight size={13} />
+                  {lang === "bn"
+                    ? "দাম বলতে ও মন্তব্য করতে লগইন করুন"
+                    : "Sign in to bid & comment"}{" "}
+                  <ArrowRight size={13} />
                 </Link>
               </div>
             </Reveal>
@@ -455,6 +459,7 @@ export function WelcomeScreen({
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               {teasers.map((item) => {
                 const meta = WASTE_CATEGORY_META[item.category];
+                const locMeta = getCategoryMeta(item.category, lang);
                 return (
                   <Link
                     key={item.id}
@@ -468,10 +473,10 @@ export function WelcomeScreen({
                           style={{ backgroundColor: `${meta.swatchColor}14` }}
                         >
                           <WasteCategoryGlyph category={item.category} size={13} />
-                          {meta.shortLabel}
+                          {locMeta.short}
                         </span>
                         <span className="font-mono text-xs font-bold tabular-nums text-ledger-ink">
-                          {item.estimatedWeightKg} kg
+                          {item.estimatedWeightKg} {t.common.kg}
                         </span>
                       </div>
                       <h3 className="mt-2.5 line-clamp-1 text-sm font-bold text-ledger-ink group-hover:text-ledger-accentInk">
@@ -479,7 +484,7 @@ export function WelcomeScreen({
                       </h3>
                       <p className="mt-1 flex items-center gap-1 text-xs text-ledger-secondary">
                         <MapPin size={12} className="text-ledger-accentInk" />
-                        {item.area} · {item.pickupWindow}
+                        {item.area} · {getPickupWindowLabel(item.pickupWindow, lang)}
                       </p>
                     </div>
 
@@ -494,8 +499,10 @@ export function WelcomeScreen({
                       </span>
                       <span className="font-mono font-bold tabular-nums text-ledger-accentInk">
                         {item.topPricePerKg !== null
-                          ? `Best ৳${item.topPricePerKg}/kg`
-                          : `${item.bidCount} bids`}
+                          ? lang === "bn"
+                            ? `সেরা ৳${item.topPricePerKg}/কেজি`
+                            : `Best ৳${item.topPricePerKg}/kg`
+                          : `${item.bidCount} ${t.household.bidsCount}`}
                       </span>
                     </div>
                   </Link>
@@ -514,16 +521,18 @@ export function WelcomeScreen({
           <Reveal>
             <div className="mb-8 max-w-2xl">
               <p className="text-xs font-bold uppercase tracking-wider text-ledger-accentInk">
-                Simple &amp; transparent
+                {lang === "bn" ? "সহজ ও স্বচ্ছ" : "Simple & transparent"}
               </p>
               <h2
                 id="how-heading"
                 className="mt-1 text-2xl font-extrabold tracking-tight text-ledger-ink sm:text-3xl"
               >
-                How ReValue works
+                {t.welcome.howItWorksTitle}
               </h2>
               <p className="mt-2 text-sm text-ledger-secondary">
-                From doorstep sorting to verified payout in four clear steps.
+                {lang === "bn"
+                  ? "বাসার দরজা থেকে ওজন ও পেমেন্ট—চারটি সহজ ধাপে।"
+                  : "From doorstep sorting to verified payout in four clear steps."}
               </p>
             </div>
           </Reveal>
@@ -708,9 +717,11 @@ export function WelcomeScreen({
       <footer className="border-t border-ledger-border bg-ledger-surface/60">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom,0px))] sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <div className="space-y-1">
-            <Brand compact subtitle="Dhaka Recyclable Exchange" />
+            <Brand compact subtitle={t.brand.tagline} />
             <p className="text-xs text-ledger-muted">
-              Hyperlocal BDT/kg scrap marketplace for Bangladesh.
+              {lang === "bn"
+                ? "বাংলাদেশের জন্য হাইপারলোকাল ৳/কেজি রিসাইক্লিং মার্কেটপ্লেস।"
+                : "Hyperlocal BDT/kg scrap marketplace for Bangladesh."}
             </p>
           </div>
 
@@ -723,28 +734,28 @@ export function WelcomeScreen({
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 transition hover:bg-ledger-recessed hover:text-ledger-ink"
             >
               <Download size={13} aria-hidden="true" />
-              <span>Download App</span>
+              <span>{t.nav.downloadApk}</span>
             </Link>
             <button
               type="button"
               onClick={() => setInfoModal("support")}
               className="min-h-[44px] rounded-xl px-3 transition hover:bg-ledger-recessed hover:text-ledger-ink"
             >
-              Support
+              {lang === "bn" ? "সাপোর্ট" : "Support"}
             </button>
             <button
               type="button"
               onClick={() => setInfoModal("terms")}
               className="min-h-[44px] rounded-xl px-3 transition hover:bg-ledger-recessed hover:text-ledger-ink"
             >
-              Terms
+              {lang === "bn" ? "শর্তাবলি" : "Terms"}
             </button>
             <button
               type="button"
               onClick={() => setInfoModal("privacy")}
               className="min-h-[44px] rounded-xl px-3 transition hover:bg-ledger-recessed hover:text-ledger-ink"
             >
-              Privacy
+              {lang === "bn" ? "গোপনীয়তা" : "Privacy"}
             </button>
           </nav>
         </div>

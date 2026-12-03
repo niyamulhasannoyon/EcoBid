@@ -3,6 +3,7 @@
 import { Bell, CheckCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { SkeletonBlock } from "@/components/ui/skeleton";
@@ -38,6 +39,7 @@ function formatNotificationText(item: NotificationItem): string {
 }
 
 export function NotificationBell() {
+  const { lang, t } = useLanguage();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -143,9 +145,13 @@ export function NotificationBell() {
       <BottomSheet
         open={open}
         onClose={() => setOpen(false)}
-        title="Notifications"
+        title={t.community.notificationsTitle}
         subtitle={
-          unreadCount > 0 ? `${unreadCount} unread updates` : "All caught up"
+          unreadCount > 0
+            ? lang === "bn"
+              ? `${unreadCount}টি অপঠিত আপডেট`
+              : `${unreadCount} unread updates`
+            : t.community.noNotifications
         }
       >
         <div className="space-y-3">
@@ -158,7 +164,7 @@ export function NotificationBell() {
                 onClick={handleMarkAllRead}
               >
                 <CheckCheck size={14} />
-                Mark all read
+                {t.community.markAllRead}
               </Button>
             </div>
           ) : null}
@@ -170,7 +176,7 @@ export function NotificationBell() {
             </div>
           ) : notifications.length === 0 ? (
             <p className="rounded-2xl bg-ledger-recessed px-4 py-8 text-center text-xs text-ledger-secondary">
-              No notifications yet. Activity on your posts and bids will appear here.
+              {t.community.noNotifications}
             </p>
           ) : (
             <div className="space-y-2">

@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { MobileAppShell } from "@/components/mobile/app-shell";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
 import {
@@ -31,10 +32,12 @@ import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { PostDetailSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
+import { WASTE_CATEGORY_META } from "@/lib/constants";
 import {
-  PAYMENT_METHOD_LABELS,
-  WASTE_CATEGORY_META,
-} from "@/lib/constants";
+  getCategoryMeta,
+  getPaymentMethodLabel,
+  getPickupWindowLabel,
+} from "@/lib/i18n";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
 import { useRealtimeEvents } from "@/lib/use-realtime";
@@ -44,6 +47,7 @@ type HouseholdNavTab = "community" | "post" | "orders" | "profile";
 
 export function HouseholdPostDetail({ postId }: { postId: string }) {
   const { user } = useAuth();
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
   const router = useRouter();
   const [post, setPost] = useState<WastePostItem | null>(null);
@@ -193,10 +197,10 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
       activeTab="orders"
       onTabChange={handleTabChange}
       tabs={[
-        { id: "community", label: "Community", icon: Users },
-        { id: "post", label: "Post", icon: PlusCircle },
-        { id: "orders", label: "Orders", icon: Package },
-        { id: "profile", label: "Profile", icon: UserIcon },
+        { id: "community", label: t.nav.community, icon: Users },
+        { id: "post", label: t.nav.post, icon: PlusCircle },
+        { id: "orders", label: t.nav.pickups, icon: Package },
+        { id: "profile", label: t.nav.profile, icon: UserIcon },
       ]}
     >
       <div className="space-y-6">
@@ -204,7 +208,7 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
           href="/dashboard/household?tab=orders"
           className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-ledger-secondary transition hover:text-ledger-ink"
         >
-          <ArrowLeft size={14} /> Back
+          <ArrowLeft size={14} /> {t.common.back}
         </Link>
 
         {loading ? (
@@ -238,9 +242,9 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                   </span>
                   <div className="min-w-0">
                     <p className="text-[11px] font-medium text-ledger-secondary">
-                      {WASTE_CATEGORY_META[post.category].shortLabel} ·{" "}
+                      {getCategoryMeta(post.category, lang).short} ·{" "}
                       <span className="font-mono font-semibold tabular-nums text-ledger-ink">
-                        {post.estimatedWeightKg} kg
+                        {post.estimatedWeightKg} {t.common.kg}
                       </span>
                     </p>
                     <h2 className="mt-0.5 text-base font-bold text-ledger-ink">
@@ -260,7 +264,9 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                   <MapPin size={13} className="shrink-0 text-ledger-accentInk" />
                   {post.address}, {post.area}
                 </p>
-                <p className="text-ledger-secondary">{post.pickupWindow}</p>
+                <p className="text-ledger-secondary">
+                  {getPickupWindowLabel(post.pickupWindow, lang)}
+                </p>
               </div>
 
               {post.photos.length > 0 ? (
@@ -305,28 +311,42 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
 
             {post.transaction ? (
               <section className="rounded-xl bg-ledger-recessed p-4">
-                <p className="text-xs font-semibold text-ledger-ink">Receipt</p>
+                <p className="text-xs font-semibold text-ledger-ink">
+                  {t.household.completedSummaryTitle}
+                </p>
                 <div className="mt-2.5 space-y-1.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-ledger-secondary">Weight</span>
+                    <span className="text-ledger-secondary">
+                      {t.household.finalWeightLabel}
+                    </span>
                     <span className="font-mono tabular-nums text-ledger-ink">
-                      {post.transaction.actualWeightKg} kg
+                      {post.transaction.actualWeightKg} {t.common.kg}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-ledger-secondary">Rate</span>
+                    <span className="text-ledger-secondary">
+                      {lang === "bn" ? "দর" : "Rate"}
+                    </span>
                     <span className="font-mono tabular-nums text-ledger-ink">
-                      ৳{post.transaction.pricePerKg}/kg
+                      ৳{post.transaction.pricePerKg}
+                      {t.common.perKg}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-ledger-secondary">Method</span>
+                    <span className="text-ledger-secondary">
+                      {t.household.paymentMethodLabel}
+                    </span>
                     <span className="font-medium text-ledger-ink">
-                      {PAYMENT_METHOD_LABELS[post.transaction.paymentMethod]}
+                      {getPaymentMethodLabel(
+                        post.transaction.paymentMethod,
+                        lang,
+                      )}
                     </span>
                   </div>
                   <div className="flex justify-between border-t border-ledger-border pt-2 text-sm font-bold">
-                    <span className="text-ledger-ink">Total paid</span>
+                    <span className="text-ledger-ink">
+                      {t.household.finalAmountLabel}
+                    </span>
                     <span className="font-mono tabular-nums text-ledger-forest">
                       ৳{post.transaction.totalAmountBdt}
                     </span>
@@ -337,13 +357,13 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
 
             <section className="space-y-2.5">
               <h2 className="text-sm font-semibold text-ledger-ink">
-                Bids ({sortedBids.length})
+                {t.household.bidsSectionTitle} ({sortedBids.length})
               </h2>
 
               {sortedBids.length === 0 ? (
                 <EmptyState
-                  title="No bids yet"
-                  description="Nearby buyers can view this post and send per-kg offers."
+                  title={t.household.noBidsYet}
+                  description=""
                 />
               ) : (
                 <div className="space-y-3">
@@ -408,7 +428,7 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                             ) : (
                               <Check size={14} />
                             )}
-                            Accept
+                            {t.household.acceptBid}
                           </Button>
                         ) : bid.status === "ACCEPTED" && bid.recycler?.phone ? (
                           <a
@@ -443,7 +463,7 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                   disabled={actionBusyId === post.id}
                   onClick={handleCancelPost}
                 >
-                  Cancel post
+                  {t.household.cancelPost}
                 </Button>
               ) : null}
 
@@ -451,7 +471,7 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
               post.acceptedBid &&
               !hasRated ? (
                 <Button className="w-full" onClick={() => setRatingOpen(true)}>
-                  <Star size={16} /> Rate buyer
+                  <Star size={16} /> {t.household.rateRecycler}
                 </Button>
               ) : null}
 
@@ -463,7 +483,7 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                   className="w-full"
                   onClick={() => setDisputeOpen(true)}
                 >
-                  Report issue
+                  {t.household.reportDispute}
                 </Button>
               ) : null}
             </div>

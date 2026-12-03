@@ -11,8 +11,10 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { WASTE_CATEGORIES, WASTE_CATEGORY_META } from "@/lib/constants";
+import { getCategoryMeta } from "@/lib/i18n";
 import { triggerHaptic } from "@/lib/native";
 import type { FeedSort } from "@/types/community";
 import type { WasteCategory } from "@/types/marketplace";
@@ -33,17 +35,6 @@ interface FeedFiltersProps {
   userArea?: string;
 }
 
-const SORT_OPTIONS: Array<{
-  value: FeedSort;
-  label: string;
-  shortLabel: string;
-}> = [
-  { value: "newest", label: "Newest", shortLabel: "Newest" },
-  { value: "nearby", label: "Nearby", shortLabel: "Nearby" },
-  { value: "engaged", label: "Most engaged", shortLabel: "Engaged" },
-  { value: "weight", label: "Heaviest", shortLabel: "Heaviest" },
-];
-
 export function FeedFilters({
   searchQuery,
   onSearchChange,
@@ -59,7 +50,23 @@ export function FeedFilters({
   onToggleSaved,
   userArea,
 }: FeedFiltersProps) {
+  const { lang, t } = useLanguage();
   const [sheetOpen, setSheetOpen] = useState(false);
+
+  const sortOptions: Array<{
+    value: FeedSort;
+    label: string;
+    shortLabel: string;
+  }> = [
+    { value: "newest", label: t.recycler.sortNewest, shortLabel: t.recycler.sortNewest },
+    { value: "nearby", label: t.recycler.sortNearest, shortLabel: t.recycler.sortNearest },
+    {
+      value: "engaged",
+      label: lang === "bn" ? "সর্বাধিক সক্রিয়" : "Most engaged",
+      shortLabel: lang === "bn" ? "সক্রিয়" : "Engaged",
+    },
+    { value: "weight", label: t.recycler.sortHeaviest, shortLabel: t.recycler.sortHeaviest },
+  ];
 
   const activeFilterCount =
     (onlyOpen ? 1 : 0) +
@@ -67,7 +74,7 @@ export function FeedFilters({
     (savedOnly ? 1 : 0);
 
   const currentSortLabel =
-    SORT_OPTIONS.find((opt) => opt.value === sort)?.shortLabel ?? "Newest";
+    sortOptions.find((opt) => opt.value === sort)?.shortLabel ?? t.recycler.sortNewest;
 
   const hasNonDefaultControls = activeFilterCount > 0 || sort !== "newest";
 
@@ -95,8 +102,8 @@ export function FeedFilters({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search scrap, area..."
-                aria-label="Search listings"
+                placeholder={t.recycler.searchPlaceholder}
+                aria-label={t.common.search}
                 className="h-[40px] w-full rounded-xl border border-ledger-border bg-ledger-surface pl-9 pr-8 text-sm text-ledger-ink shadow-ledger outline-none placeholder:text-ledger-muted focus:border-ledger-forest focus:ring-4 focus:ring-ledger-ringFocus"
               />
               {searchQuery ? (
@@ -176,7 +183,7 @@ export function FeedFilters({
             }`}
           >
             <Sparkles size={11} aria-hidden="true" />
-            Open
+            {t.common.open}
           </button>
 
           <button
@@ -193,7 +200,7 @@ export function FeedFilters({
             }`}
           >
             <MapPin size={11} aria-hidden="true" />
-            Nearby
+            {t.nav.nearby}
           </button>
 
           <span className="mx-0.5 h-4 w-px shrink-0 bg-ledger-border" aria-hidden="true" />
@@ -210,10 +217,11 @@ export function FeedFilters({
                 : "border-ledger-border bg-ledger-surface text-ledger-secondary"
             }`}
           >
-            All
+            {t.common.all}
           </button>
           {WASTE_CATEGORIES.map((cat) => {
             const meta = WASTE_CATEGORY_META[cat];
+            const locMeta = getCategoryMeta(cat, lang);
             const selected = category === cat;
             return (
               <button
@@ -236,7 +244,7 @@ export function FeedFilters({
                     backgroundColor: selected ? "#FFFFFF" : meta.swatchColor,
                   }}
                 />
-                {meta.shortLabel}
+                {locMeta.short}
               </button>
             );
           })}
@@ -247,19 +255,19 @@ export function FeedFilters({
       <BottomSheet
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        title="Sort & Filters"
+        title={t.common.filter}
       >
         <div className="space-y-5">
           <div>
             <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ledger-muted">
-              Sort by
+              {lang === "bn" ? "সাজান" : "Sort by"}
             </p>
             <div
               role="tablist"
               aria-label="Sort community feed"
               className="grid grid-cols-2 gap-2"
             >
-              {SORT_OPTIONS.map((opt) => {
+              {sortOptions.map((opt) => {
                 const active = sort === opt.value;
                 return (
                   <button
@@ -359,7 +367,7 @@ export function FeedFilters({
               onClick={() => setSheetOpen(false)}
               className="min-h-[44px] flex-[2] rounded-xl bg-ledger-forest text-xs font-bold text-ledger-forestInk shadow-sm transition active:scale-[0.98]"
             >
-              Done
+              {t.common.done}
             </button>
           </div>
         </div>

@@ -13,6 +13,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ChangeEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
@@ -21,6 +22,7 @@ import {
   WASTE_CATEGORIES,
   WASTE_CATEGORY_META,
 } from "@/lib/constants";
+import { getCategoryMeta, getPickupWindowOptions } from "@/lib/i18n";
 import {
   captureCompressedPhotoFiles,
   compressImageFileToBlob,
@@ -52,6 +54,7 @@ export function CreateWastePostForm({
   onCreated,
 }: CreateWastePostFormProps) {
   const { user } = useAuth();
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
   const router = useRouter();
   const [rates, setRates] = useState<MarketRateItem[]>(initialRates ?? []);
@@ -283,6 +286,8 @@ export function CreateWastePostForm({
 
   const selectedCategoryRate = rates.find((r) => r.category === category);
   const selectedMeta = WASTE_CATEGORY_META[category];
+  const selectedLocMeta = getCategoryMeta(category, lang);
+  const pickupOptions = getPickupWindowOptions(lang);
   const minRate = selectedCategoryRate?.minPriceBdt ?? selectedMeta.defaultMin;
   const maxRate = selectedCategoryRate?.maxPriceBdt ?? selectedMeta.defaultMax;
   const parsedWeight = Number(estimatedWeightKg);
@@ -297,10 +302,11 @@ export function CreateWastePostForm({
       <section className="rounded-2xl border border-ledger-border bg-ledger-surface p-3 shadow-ledger">
         <div className="mb-2 flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-ledger-secondary">
-            Category
+            {t.household.selectCategory}
           </span>
           <span className="rounded-full bg-ledger-forest/10 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-ledger-accentInk">
-            ৳{minRate}–{maxRate}/kg
+            ৳{minRate}–{maxRate}
+            {t.common.perKg}
           </span>
         </div>
 
@@ -308,6 +314,7 @@ export function CreateWastePostForm({
           {WASTE_CATEGORIES.map((cat) => {
             const selected = category === cat;
             const meta = WASTE_CATEGORY_META[cat];
+            const locMeta = getCategoryMeta(cat, lang);
             const rate = rates.find((r) => r.category === cat);
             const cMin = rate?.minPriceBdt ?? meta.defaultMin;
             const cMax = rate?.maxPriceBdt ?? meta.defaultMax;
@@ -331,7 +338,7 @@ export function CreateWastePostForm({
                   style={{ backgroundColor: meta.swatchColor }}
                 />
                 <span className="text-xs font-semibold leading-none">
-                  {meta.shortLabel}
+                  {locMeta.short}
                 </span>
                 <span
                   className={`font-mono text-[10px] tabular-nums leading-none ${
@@ -346,7 +353,7 @@ export function CreateWastePostForm({
         </div>
 
         <p className="mt-2 truncate text-[11px] text-ledger-muted">
-          {selectedMeta.examples}
+          {selectedLocMeta.examples}
         </p>
       </section>
 
@@ -357,13 +364,13 @@ export function CreateWastePostForm({
             htmlFor="post-title"
             className="block text-xs font-semibold text-ledger-secondary"
           >
-            Title
+            {t.household.titleLabel}
           </label>
           <input
             id="post-title"
             name="title"
             required
-            placeholder="e.g. Clean sorted PET bottles"
+            placeholder={t.household.titlePlaceholder}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             className="h-10 w-full rounded-xl border border-ledger-border bg-ledger-recessed/70 px-3 text-sm text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
@@ -375,14 +382,14 @@ export function CreateWastePostForm({
             htmlFor="post-description"
             className="block text-xs font-semibold text-ledger-secondary"
           >
-            Notes
+            {t.household.descriptionLabel}
           </label>
           <textarea
             id="post-description"
             name="description"
             required
             rows={2}
-            placeholder="Dry, sorted, tied in 2 sacks..."
+            placeholder={t.household.descriptionPlaceholder}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             className="min-h-[60px] w-full resize-none rounded-xl border border-ledger-border bg-ledger-recessed/70 px-3 py-2 text-sm text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
@@ -395,7 +402,7 @@ export function CreateWastePostForm({
               htmlFor="post-weight"
               className="text-xs font-semibold text-ledger-secondary"
             >
-              Estimated weight
+              {t.household.weightLabel}
             </label>
             {validWeight > 0 ? (
               <span className="font-mono text-[11px] font-semibold tabular-nums text-ledger-accentInk">
@@ -453,23 +460,23 @@ export function CreateWastePostForm({
       <section className="space-y-2.5 rounded-2xl border border-ledger-border bg-ledger-surface p-3 shadow-ledger">
         <div>
           <p className="mb-1.5 text-xs font-semibold text-ledger-secondary">
-            Pickup time
+            {t.household.pickupWindowLabel}
           </p>
           <div
             role="radiogroup"
-            aria-label="Pickup time window"
+            aria-label={t.household.pickupWindowLabel}
             className="grid grid-cols-2 gap-1.5"
           >
-            {PICKUP_WINDOWS.map((win) => {
-              const selected = pickupWindow === win;
+            {pickupOptions.map((opt) => {
+              const selected = pickupWindow === opt.value;
               return (
                 <button
-                  key={win}
+                  key={opt.value}
                   type="button"
                   role="radio"
                   aria-checked={selected}
                   onClick={() => {
-                    setPickupWindow(win);
+                    setPickupWindow(opt.value);
                     void triggerHaptic("light");
                   }}
                   className={`flex min-h-[36px] items-center justify-between gap-1 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-semibold transition-[transform,border-color,background-color] duration-150 active:scale-95 ${
@@ -478,7 +485,7 @@ export function CreateWastePostForm({
                       : "border-ledger-border bg-ledger-recessed text-ledger-ink hover:bg-ledger-canvas"
                   }`}
                 >
-                  <span className="truncate">{win}</span>
+                  <span className="truncate">{opt.label}</span>
                   {selected ? <Check size={12} className="shrink-0" /> : null}
                 </button>
               );
@@ -491,14 +498,14 @@ export function CreateWastePostForm({
             htmlFor="post-address"
             className="block text-xs font-semibold text-ledger-secondary"
           >
-            Pickup address
+            {t.auth.address}
           </label>
           <input
             id="post-address"
             name="address"
             required
             autoComplete="street-address"
-            placeholder="House 14, Road 6/A"
+            placeholder={t.auth.addressPlaceholder}
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             className="h-10 w-full rounded-xl border border-ledger-border bg-ledger-recessed/70 px-3 text-sm text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
@@ -511,7 +518,7 @@ export function CreateWastePostForm({
               htmlFor="post-area"
               className="text-xs font-semibold text-ledger-secondary"
             >
-              Area &amp; GPS
+              {t.auth.area}
             </label>
             {coords ? (
               <span className="font-mono text-[10px] text-ledger-accentInk">
@@ -668,16 +675,18 @@ export function CreateWastePostForm({
       >
         {createBusy ? (
           <>
-            <LoaderCircle size={17} className="animate-spin" /> Publishing...
+            <LoaderCircle size={17} className="animate-spin" />{" "}
+            {t.household.publishing}
           </>
         ) : anyUploading ? (
           <>
-            <LoaderCircle size={17} className="animate-spin" /> Uploading photos...
+            <LoaderCircle size={17} className="animate-spin" />{" "}
+            {t.common.loading}
           </>
         ) : validWeight > 0 ? (
-          `Publish post · Est. ৳${estMinTotal.toLocaleString()}–${estMaxTotal.toLocaleString()}`
+          `${t.household.publishPost} · ~৳${estMinTotal.toLocaleString()}–${estMaxTotal.toLocaleString()}`
         ) : (
-          "Publish post"
+          t.household.publishPost
         )}
       </Button>
     </form>

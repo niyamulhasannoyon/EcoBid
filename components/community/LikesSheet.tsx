@@ -3,6 +3,7 @@
 import { BadgeCheck, Heart } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Avatar } from "@/components/community/Avatar";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { SkeletonBlock } from "@/components/ui/skeleton";
 import { apiFetch } from "@/lib/api-client";
@@ -23,6 +24,7 @@ export function LikesSheet({
   viewerId,
   onClose,
 }: LikesSheetProps) {
+  const { lang, t } = useLanguage();
   const [likes, setLikes] = useState<CommunityPostLiker[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -77,10 +79,12 @@ export function LikesSheet({
     <BottomSheet
       open={open}
       onClose={onClose}
-      title="Liked by"
+      title={t.community.likedByTitle}
       subtitle={
         post
-          ? `${count} ${count === 1 ? "person" : "people"} liked this post`
+          ? lang === "bn"
+            ? `${count} জন লাইক দিয়েছেন`
+            : `${count} ${count === 1 ? "person" : "people"} liked this post`
           : undefined
       }
     >

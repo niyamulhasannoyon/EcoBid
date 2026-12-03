@@ -2,12 +2,14 @@
 
 import { LoaderCircle, Minus, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { TextareaField } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
+import { getCategoryMeta } from "@/lib/i18n";
 import { triggerHaptic } from "@/lib/native";
 import type { MarketRateItem, WasteCategory } from "@/types/marketplace";
 
@@ -41,6 +43,7 @@ export function BidBottomSheet({
   onClose,
   onSuccess,
 }: BidBottomSheetProps) {
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
   const [pricePerKg, setPricePerKg] = useState("");
   const [pickupEta, setPickupEta] = useState("2 hrs");
@@ -127,9 +130,11 @@ export function BidBottomSheet({
     <BottomSheet
       open={open && Boolean(post)}
       onClose={onClose}
-      title={post?.title ?? "Offer"}
+      title={post?.title ?? t.recycler.bidSheetTitle}
       subtitle={
-        post && meta ? `${meta.shortLabel} · ${post.estimatedWeightKg} kg` : undefined
+        post && meta
+          ? `${getCategoryMeta(post.category, lang).short} · ${post.estimatedWeightKg} ${t.common.kg}`
+          : undefined
       }
     >
       {post ? (
@@ -137,14 +142,18 @@ export function BidBottomSheet({
           {/* Guide & Current Top Bid */}
           <div className="flex items-center justify-between rounded-xl border border-ledger-border bg-ledger-recessed px-3.5 py-2 text-xs">
             <span className="font-mono font-semibold tabular-nums text-ledger-secondary">
-              Guide ৳{refMin}–{refMax}/kg
+              {lang === "bn" ? "দর" : "Guide"} ৳{refMin}–{refMax}
+              {t.common.perKg}
             </span>
             {typeof post.topPricePerKg === "number" ? (
               <span className="font-mono font-bold tabular-nums text-ledger-accentInk">
-                Top ৳{post.topPricePerKg}/kg
+                {t.household.highestBid} ৳{post.topPricePerKg}
+                {t.common.perKg}
               </span>
             ) : (
-              <span className="font-semibold text-ledger-muted">No bids yet</span>
+              <span className="font-semibold text-ledger-muted">
+                {t.household.noBidsYet}
+              </span>
             )}
           </div>
 
@@ -155,10 +164,10 @@ export function BidBottomSheet({
                 htmlFor="bid-price-input"
                 className="text-xs font-semibold text-ledger-secondary"
               >
-                Offer (৳/kg)
+                {t.recycler.ratePerKgLabel}
               </label>
               <span className="font-mono text-xs font-bold tabular-nums text-ledger-forest">
-                Total ≈ ৳{estimatedTotal}
+                {t.recycler.estimatedTotal} ≈ ৳{estimatedTotal}
               </span>
             </div>
 
@@ -281,12 +290,13 @@ export function BidBottomSheet({
           <Button type="submit" disabled={busy} className="w-full">
             {busy ? (
               <>
-                <LoaderCircle size={16} className="animate-spin" /> Sending...
+                <LoaderCircle size={16} className="animate-spin" />{" "}
+                {t.recycler.submittingBid}
               </>
             ) : post.myBid ? (
-              `Update · ৳${estimatedTotal}`
+              `${t.recycler.updateBid} · ৳${estimatedTotal}`
             ) : (
-              `Send Offer · ৳${estimatedTotal}`
+              `${t.recycler.submitBid} · ৳${estimatedTotal}`
             )}
           </Button>
         </form>

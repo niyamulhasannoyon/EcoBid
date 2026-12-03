@@ -2,9 +2,11 @@
 
 import { ChevronRight, TrendingUp } from "lucide-react";
 import { useState } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
+import { getCategoryMeta } from "@/lib/i18n";
 import { triggerHaptic } from "@/lib/native";
 import type { MarketRateItem } from "@/types/marketplace";
 
@@ -13,13 +15,14 @@ interface MarketRatesStripProps {
 }
 
 export function MarketRatesStrip({ rates }: MarketRatesStripProps) {
+  const { lang, t } = useLanguage();
   const [sheetOpen, setSheetOpen] = useState(false);
 
   if (rates.length === 0) return null;
 
   return (
     <>
-      <section aria-label="Today's market rates">
+      <section aria-label={t.welcome.liveRatesTitle}>
         <div className="flex items-center gap-2 rounded-2xl border border-ledger-border bg-ledger-surface px-2.5 py-1.5 shadow-ledger">
           <div className="flex shrink-0 items-center gap-1 border-r border-ledger-border/80 pr-2">
             <TrendingUp
@@ -28,13 +31,14 @@ export function MarketRatesStrip({ rates }: MarketRatesStripProps) {
               aria-hidden="true"
             />
             <span className="text-[11px] font-bold tracking-tight text-ledger-secondary">
-              Rates
+              {lang === "bn" ? "দর" : "Rates"}
             </span>
           </div>
 
           <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
             {rates.map((rate) => {
               const meta = WASTE_CATEGORY_META[rate.category];
+              const locMeta = getCategoryMeta(rate.category, lang);
               return (
                 <button
                   key={rate.category}
@@ -51,7 +55,7 @@ export function MarketRatesStrip({ rates }: MarketRatesStripProps) {
                     aria-hidden="true"
                   />
                   <span className="font-semibold text-ledger-ink">
-                    {meta.shortLabel}
+                    {locMeta.short}
                   </span>
                   <span className="font-mono font-bold tabular-nums text-ledger-accentInk">
                     ৳{rate.minPriceBdt}–{rate.maxPriceBdt}
@@ -67,10 +71,10 @@ export function MarketRatesStrip({ rates }: MarketRatesStripProps) {
               void triggerHaptic("light");
               setSheetOpen(true);
             }}
-            aria-label="View all market rates"
+            aria-label={t.welcome.liveRatesTitle}
             className="inline-flex shrink-0 items-center gap-0.5 rounded-lg pl-1.5 pr-1 py-1 text-[11px] font-bold text-ledger-accentInk transition hover:bg-ledger-recessed active:scale-95"
           >
-            <span>৳/kg</span>
+            <span>৳{t.common.perKg}</span>
             <ChevronRight size={13} aria-hidden="true" />
           </button>
         </div>
@@ -79,12 +83,17 @@ export function MarketRatesStrip({ rates }: MarketRatesStripProps) {
       <BottomSheet
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        title="Today's market rates"
-        subtitle="Reference scrap prices in BDT per kg"
+        title={t.welcome.liveRatesTitle}
+        subtitle={
+          lang === "bn"
+            ? "কেজি প্রতি নির্দেশক বাজার দর (৳)"
+            : "Reference scrap prices in BDT per kg"
+        }
       >
         <div className="grid grid-cols-2 gap-2.5">
           {rates.map((rate) => {
             const meta = WASTE_CATEGORY_META[rate.category];
+            const locMeta = getCategoryMeta(rate.category, lang);
             return (
               <div
                 key={rate.category}
@@ -98,10 +107,11 @@ export function MarketRatesStrip({ rates }: MarketRatesStripProps) {
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-ledger-ink">
-                    {meta.shortLabel}
+                    {locMeta.short}
                   </p>
                   <p className="font-mono text-xs font-extrabold tabular-nums text-ledger-accentInk">
-                    ৳{rate.minPriceBdt}–{rate.maxPriceBdt}/kg
+                    ৳{rate.minPriceBdt}–{rate.maxPriceBdt}
+                    {t.common.perKg}
                   </p>
                 </div>
               </div>
