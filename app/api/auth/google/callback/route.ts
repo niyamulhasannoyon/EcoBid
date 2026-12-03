@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getDashboardPathForRole } from "@/lib/geo";
 import {
   ANDROID_APP_CALLBACK_URL,
+  buildAndroidAppHandoffResponse,
   getGoogleCallbackUrl,
   getGoogleOAuthConfig,
   getRequestOrigin,
@@ -51,12 +52,13 @@ function redirectWithError(
         ? `${safeNext ?? "/dashboard"}?tab=profile&error=${encodeURIComponent(code)}`
         : `/login?error=${encodeURIComponent(code)}`;
 
-  const target =
+  const response =
     platform === "android"
-      ? `${ANDROID_APP_CALLBACK_URL}?error=${encodeURIComponent(code)}`
-      : new URL(loginPath, origin);
-
-  const response = NextResponse.redirect(target);
+      ? buildAndroidAppHandoffResponse(
+          `${ANDROID_APP_CALLBACK_URL}?error=${encodeURIComponent(code)}`,
+          { isError: true },
+        )
+      : NextResponse.redirect(new URL(loginPath, origin));
   clearOAuthCookies(response);
   return response;
 }
@@ -64,7 +66,10 @@ function redirectWithError(
 export async function GET(request: NextRequest) {
   const origin = getRequestOrigin(request);
   const { searchParams } = request.nextUrl;
-  const platform = request.cookies.get(GOOGLE_OAUTH_PLATFORM_COOKIE)?.value;
+  const state = searchParams.get("state");
+  const statePlatform = state?.endsWith(".android") ? "android" : undefined;
+  const platform =
+    request.cookies.get(GOOGLE_OAUTH_PLATFORM_COOKIE)?.value ?? statePlatform;
   const rawMode = request.cookies.get(GOOGLE_OAUTH_MODE_COOKIE)?.value;
   const mode: "user" | "admin" | "avatar" =
     rawMode === "user" ? "user" : rawMode === "avatar" ? "avatar" : "admin";
@@ -80,7 +85,6 @@ export async function GET(request: NextRequest) {
   }
 
   const code = searchParams.get("code");
-  const state = searchParams.get("state");
   const expectedState = request.cookies.get(GOOGLE_OAUTH_STATE_COOKIE)?.value;
 
   if (!code || !state || !expectedState || state !== expectedState) {
@@ -151,7 +155,7 @@ export async function GET(request: NextRequest) {
       }
 
       if (platform === "android") {
-        const response = NextResponse.redirect(
+        const response = buildAndroidAppHandoffResponse(
           `${ANDROID_APP_CALLBACK_URL}?avatarUrl=${encodeURIComponent(avatarUrl)}`,
         );
         clearOAuthCookies(response);
@@ -204,12 +208,15 @@ export async function GET(request: NextRequest) {
     const destination =
       safeNext ?? getDashboardPathForRole(resolved.user.role);
 
-    const target =
-      platform === "android"
-        ? `${ANDROID_APP_CALLBACK_URL}?token=${encodeURIComponent(token)}&redirect=${encodeURIComponent(destination)}`
-        : new URL(destination, origin);
+    if (platform === "android") {
+      const response = buildAndroidAppHandoffResponse(
+        `${ANDROID_APP_CALLBACK_URL}?token=${encodeURIComponent(token)}&redirect=${encodeURIComponent(destination)}`,
+      );
+      clearOAuthCookies(response);
+      return response;
+    }
 
-    const response = NextResponse.redirect(target);
+    const response = NextResponse.redirect(new URL(destination, origin));
     clearOAuthCookies(response);
     response.cookies.set(AUTH_COOKIE, token, {
       httpOnly: true,

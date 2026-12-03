@@ -11,6 +11,115 @@ export const GOOGLE_OAUTH_MODE_COOKIE = "ecobid_google_oauth_mode";
 export const GOOGLE_OAUTH_NEXT_COOKIE = "ecobid_google_oauth_next";
 export const ANDROID_APP_CALLBACK_URL = "bd.ecobid.app://auth/callback";
 
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+export function buildAndroidAppHandoffResponse(
+  appCallbackUrl: string,
+  options?: { isError?: boolean },
+): NextResponse {
+  const safeHref = escapeHtmlAttr(appCallbackUrl);
+  const safeJsonUrl = JSON.stringify(appCallbackUrl);
+  const title = options?.isError
+    ? "Returning to ReValue"
+    : "Sign-in complete";
+  const subtitle = options?.isError
+    ? "Tap below to return to the ReValue app."
+    : "Opening the ReValue app now. If nothing happens, tap the button below.";
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>${escapeHtmlAttr(title)} — ReValue</title>
+  <style>
+    :root { color-scheme: light; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #f6f4ee;
+      color: #161816;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .card {
+      width: 100%;
+      max-width: 360px;
+      background: #ffffff;
+      border: 1px solid #e3dfd4;
+      border-radius: 24px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(22, 24, 22, 0.06);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: #166534;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 20px;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0 0 8px; font-size: 20px; font-weight: 700; }
+    p { margin: 0 0 20px; font-size: 14px; line-height: 1.5; color: #5b6058; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 48px;
+      border-radius: 14px;
+      background: #166534;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
+      box-sizing: border-box;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">R</div>
+    <h1>${escapeHtmlAttr(title)}</h1>
+    <p>${escapeHtmlAttr(subtitle)}</p>
+    <a class="btn" href="${safeHref}">Open ReValue App</a>
+  </main>
+  <script>
+    (function () {
+      var target = ${safeJsonUrl};
+      try {
+        window.location.replace(target);
+      } catch (e) {
+        window.location.href = target;
+      }
+    })();
+  </script>
+</body>
+</html>`;
+
+  return new NextResponse(html, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+    },
+  });
+}
+
 export function getGoogleOAuthConfig() {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
@@ -125,21 +234,24 @@ export function startGoogleOAuthRedirect(
   try {
     ({ clientId } = getGoogleOAuthConfig());
   } catch {
-    const errorTarget =
-      platform === "android"
-        ? `${ANDROID_APP_CALLBACK_URL}?error=google_not_configured`
-        : new URL(
-            mode === "admin"
-              ? "/login?admin=1&error=google_not_configured"
-              : mode === "avatar"
-                ? `${safeNext ?? "/dashboard"}?tab=profile&error=google_not_configured`
-                : "/login?error=google_not_configured",
-            origin,
-          );
+    if (platform === "android") {
+      return buildAndroidAppHandoffResponse(
+        `${ANDROID_APP_CALLBACK_URL}?error=google_not_configured`,
+        { isError: true },
+      );
+    }
+    const errorTarget = new URL(
+      mode === "admin"
+        ? "/login?admin=1&error=google_not_configured"
+        : mode === "avatar"
+          ? `${safeNext ?? "/dashboard"}?tab=profile&error=google_not_configured`
+          : "/login?error=google_not_configured",
+      origin,
+    );
     return NextResponse.redirect(errorTarget);
   }
 
-  const state = randomUUID();
+  const state = `${randomUUID()}.${platform}`;
   const redirectUri = getGoogleCallbackUrl(request);
 
   const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");

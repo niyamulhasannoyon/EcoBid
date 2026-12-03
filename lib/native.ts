@@ -1,6 +1,7 @@
 "use client";
 
 import { App } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
 import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
@@ -419,6 +420,24 @@ export async function captureCompressedPhotoFiles(
   });
 }
 
+let lastHandledDeepLink: string | null = null;
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Browser")) {
+    await Browser.open({ url });
+    return;
+  }
+  if (typeof window !== "undefined") {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+}
+
+export async function closeExternalBrowser(): Promise<void> {
+  if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Browser")) {
+    await Browser.close().catch(() => {});
+  }
+}
+
 export function registerAppUrlOpenListener(
   handler: (url: string) => void,
 ): () => void {
@@ -429,9 +448,15 @@ export function registerAppUrlOpenListener(
   let removed = false;
   let listenerHandle: { remove: () => Promise<void> } | null = null;
 
+  const dispatch = (url: string) => {
+    if (removed || !url || url === lastHandledDeepLink) return;
+    lastHandledDeepLink = url;
+    handler(url);
+  };
+
   void App.addListener("appUrlOpen", (event) => {
     if (event.url) {
-      handler(event.url);
+      dispatch(event.url);
     }
   }).then((handle) => {
     if (removed) {
@@ -440,6 +465,14 @@ export function registerAppUrlOpenListener(
       listenerHandle = handle;
     }
   });
+
+  void App.getLaunchUrl()
+    .then((result) => {
+      if (result?.url) {
+        dispatch(result.url);
+      }
+    })
+    .catch(() => {});
 
   return () => {
     removed = true;

@@ -14,6 +14,7 @@ import {
   saveSessionToken,
 } from "@/lib/api-client";
 import {
+  closeExternalBrowser,
   initNativeShell,
   registerAppUrlOpenListener,
   registerBackButtonListener,
@@ -71,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refresh();
     return registerAppUrlOpenListener((rawUrl) => {
       if (!rawUrl.startsWith("bd.ecobid.app://auth/callback")) return;
+      void closeExternalBrowser();
       try {
         const parsed = new URL(rawUrl);
         const token = parsed.searchParams.get("token");

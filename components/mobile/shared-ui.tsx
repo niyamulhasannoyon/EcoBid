@@ -33,6 +33,7 @@ import { getCurrentLocation } from "@/lib/device";
 import {
   captureCompressedPhotoFiles,
   isNativePlatform,
+  openExternalUrl,
   triggerHaptic,
 } from "@/lib/native";
 import type { User } from "@/types/auth";
@@ -617,9 +618,8 @@ export function ProfileTab() {
       const base =
         process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, "") ||
         window.location.origin;
-      window.open(
+      void openExternalUrl(
         `${base}/api/auth/google/avatar?platform=android&next=${encodeURIComponent(returnPath)}`,
-        "_system",
       );
       setTimeout(() => setGoogleBusy(false), 1800);
       return;

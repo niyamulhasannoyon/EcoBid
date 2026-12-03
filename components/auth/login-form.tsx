@@ -25,7 +25,7 @@ import { Field } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { getDashboardPathForRole } from "@/lib/geo";
-import { isNativePlatform, triggerHaptic } from "@/lib/native";
+import { isNativePlatform, openExternalUrl, triggerHaptic } from "@/lib/native";
 import {
   loginSchema,
   passwordResetRequestSchema,
@@ -347,9 +347,8 @@ export function LoginForm({
                 process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, "") ||
                 window.location.origin;
               const separator = googleAuthPath.includes("?") ? "&" : "?";
-              window.open(
+              void openExternalUrl(
                 `${base}${googleAuthPath}${separator}platform=android`,
-                "_system",
               );
               setTimeout(() => setGoogleRedirecting(false), 1500);
             }
