@@ -1,14 +1,12 @@
 "use client";
 
-import { ArrowLeft, KeyRound, Scale, ShieldCheck } from "lucide-react";
-import Link from "next/link";
+import { KeyRound, Scale, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { TabVisibilityWatcher } from "@/components/marketing/gradient-blob";
 import { HeroOfferStack } from "@/components/marketing/hero-offer-stack";
+import { SmartMinimalHeader } from "@/components/mobile/minimal-header";
 import { Brand } from "@/components/site/brand";
-import { LanguageToggle } from "@/components/ui/language-toggle";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 interface AuthSplitLayoutProps {
   children: ReactNode;
@@ -28,25 +26,15 @@ export function AuthSplitLayout({
       <TabVisibilityWatcher />
 
       {/* Left / Main Form Column */}
-      <div className="flex min-h-[100dvh] flex-col px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:px-8 lg:col-span-6 lg:px-10 xl:px-14">
-        <header className="mx-auto flex w-full max-w-[460px] shrink-0 items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Link
-              href={backHref}
-              aria-label={t.notFound.goHome}
-              className="-ml-2 flex h-11 w-11 items-center justify-center rounded-xl text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
-            >
-              <ArrowLeft size={20} aria-hidden="true" />
-            </Link>
-            <Brand compact />
-          </div>
-          <div className="flex items-center gap-2">
-            <LanguageToggle size="md" />
-            <ThemeToggle />
-          </div>
-        </header>
+      <div className="flex min-h-[100dvh] flex-col lg:col-span-6">
+        <SmartMinimalHeader
+          title="ReValue"
+          subtitle={mode === "login" ? t.common.signIn : t.common.createAccount}
+          backHref={backHref}
+          backLabel={t.notFound.goHome}
+        />
 
-        <main className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center py-6 sm:py-8">
+        <main className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center px-5 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:px-8 sm:py-8">
           <div className="rounded-3xl border border-ledger-border bg-ledger-surface p-5 shadow-soft max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:p-7">
             {children}
           </div>

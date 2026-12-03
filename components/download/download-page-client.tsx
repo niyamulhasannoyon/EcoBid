@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowLeft,
   ArrowUpRight,
   CheckCircle2,
   Download,
@@ -15,9 +14,7 @@ import Link from "next/link";
 import { CopyChecksumButton } from "@/components/download/copy-checksum-button";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { GradientBlob } from "@/components/marketing/gradient-blob";
-import { Brand } from "@/components/site/brand";
-import { LanguageToggle } from "@/components/ui/language-toggle";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { SmartMinimalHeader } from "@/components/mobile/minimal-header";
 import type { AppReleaseInfo } from "@/lib/app-release";
 
 function formatBytes(bytes: number | null): string {
@@ -38,37 +35,22 @@ export function DownloadPageClient({ release }: { release: AppReleaseInfo }) {
       <GradientBlob variant="hero" />
 
       {/* Top Navigation */}
-      <header className="sticky top-0 z-30 border-b border-ledger-border/80 bg-ledger-canvas/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              aria-label={t.download.backToHome}
-              className="rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
-            >
-              <Brand compact />
-            </Link>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <LanguageToggle />
-            <ThemeToggle />
-            <Link
-              href="/"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
-            >
-              <ArrowLeft size={15} aria-hidden="true" />
-              <span className="hidden sm:inline">{t.notFound.goHome}</span>
-            </Link>
-            <Link
-              href="/login"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-ledger-forest px-4 text-sm font-semibold text-ledger-forestInk shadow-ledger transition hover:bg-ledger-forestHover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
-            >
-              {t.common.signIn}
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SmartMinimalHeader
+        title="ReValue"
+        subtitle={release.available ? `APK v${release.versionName}` : t.nav.downloadApk}
+        backHref="/"
+        backLabel={t.download.backToHome}
+        brandHref="/"
+        maxWidthClass="max-w-5xl"
+        extraRight={
+          <Link
+            href="/login"
+            className="ml-1 inline-flex h-8 items-center justify-center rounded-full bg-ledger-forest px-3 text-xs font-semibold text-ledger-forestInk transition hover:bg-ledger-forestHover active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
+          >
+            {t.common.signIn}
+          </Link>
+        }
+      />
 
       <main className="relative z-10 mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12 lg:px-8">
         {/* Main Release Hero Card */}

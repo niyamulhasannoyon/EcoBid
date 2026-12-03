@@ -27,7 +27,7 @@ import {
 import { HeroOfferStack } from "@/components/marketing/hero-offer-stack";
 import { HowItWorks } from "@/components/marketing/how-it-works";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
-import { Brand } from "@/components/site/brand";
+import { Brand, BrandMark } from "@/components/site/brand";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { CountUp } from "@/components/ui/count-up";
 import { LanguageToggle } from "@/components/ui/language-toggle";
@@ -57,11 +57,19 @@ type InfoModalType = "support" | "terms" | "privacy" | null;
 function NativeWelcomeSkeleton() {
   return (
     <div className="flex min-h-[100dvh] flex-col justify-between bg-ledger-canvas text-ledger-ink">
-      <header className="flex items-center justify-between gap-2 border-b border-ledger-border/60 bg-ledger-canvas/80 px-4 pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-3">
-        <Brand compact />
-        <div className="flex items-center gap-2">
-          <SkeletonBlock className="h-7 w-24 rounded-full" />
-          <SkeletonBlock className="h-10 w-10 rounded-xl" />
+      <header className="border-b border-ledger-border/80 bg-ledger-canvas pt-[env(safe-area-inset-top,0px)]">
+        <div className="flex h-14 items-center justify-between gap-2 px-4">
+          <div className="flex items-center gap-2.5">
+            <BrandMark size={32} />
+            <div className="space-y-1">
+              <SkeletonBlock className="h-3.5 w-16 rounded-md" />
+              <SkeletonBlock className="h-2.5 w-20 rounded-md" />
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            <SkeletonBlock className="h-7 w-11 rounded-full" />
+            <SkeletonBlock className="h-9 w-9 rounded-full" />
+          </div>
         </div>
       </header>
       <main className="flex flex-1 flex-col items-center justify-center px-6 py-10">

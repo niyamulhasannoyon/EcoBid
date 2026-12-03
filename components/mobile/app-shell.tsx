@@ -1,12 +1,9 @@
 "use client";
 
-import { LoaderCircle, Moon, Sun } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { NotificationBell } from "@/components/community/NotificationBell";
-import { useLanguage } from "@/components/i18n/language-provider";
-import { BrandMark } from "@/components/site/brand";
-import { useTheme } from "@/components/theme/theme-provider";
+import { SmartMinimalHeader } from "@/components/mobile/minimal-header";
 import { triggerHaptic } from "@/lib/native";
 
 export interface MobileTabItem<T extends string> {
@@ -43,8 +40,6 @@ export function MobileAppShell<T extends string>({
   onTabChange,
   children,
 }: MobileAppShellProps<T>) {
-  const { lang, toggleLang, t } = useLanguage();
-  const { theme, toggleTheme } = useTheme();
   const visibleTabs = tabs.slice(0, 4);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -153,57 +148,11 @@ export function MobileAppShell<T extends string>({
         className="mx-auto flex min-h-[100dvh] w-full max-md:max-w-none max-md:rounded-none max-md:border-0 md:h-[min(860px,calc(100dvh-3rem))] md:min-h-0 md:max-w-[430px] md:overflow-y-auto md:overscroll-y-contain md:rounded-3xl md:border md:border-ledger-border md:shadow-elevated flex-col bg-ledger-canvas"
       >
         {/* Smart Minimal Header */}
-        <header className="sticky top-0 z-40 border-b border-ledger-border/80 bg-ledger-canvas pt-[env(safe-area-inset-top,0px)]">
-          <div className="flex h-14 items-center justify-between gap-2 px-4">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <BrandMark size={32} />
-              <div className="min-w-0 flex-1">
-                <h1 className="truncate text-[16px] font-bold leading-tight tracking-[-0.02em] text-ledger-ink">
-                  {title || "ReValue"}
-                </h1>
-                {subtitle ? (
-                  <p className="mt-0.5 truncate text-[11px] font-medium leading-none text-ledger-muted">
-                    {subtitle}
-                  </p>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  void triggerHaptic("light");
-                  toggleLang();
-                }}
-                aria-label={
-                  lang === "en" ? "Switch to Bangla" : "Switch to English"
-                }
-                className="flex min-h-[40px] items-center justify-center px-1 transition active:scale-95"
-              >
-                <span className="inline-flex h-7 items-center justify-center rounded-full bg-ledger-recessed px-2.5 text-xs font-semibold text-ledger-ink">
-                  {lang === "en" ? "বাং" : "EN"}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  void triggerHaptic("light");
-                  toggleTheme();
-                }}
-                aria-label={
-                  theme === "dark" ? t.common.lightMode : t.common.darkMode
-                }
-                className="flex h-10 w-10 items-center justify-center rounded-full text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-95"
-              >
-                {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-              </button>
-
-              {showNotifications ? <NotificationBell variant="ghost" /> : null}
-            </div>
-          </div>
-        </header>
+        <SmartMinimalHeader
+          title={title || "ReValue"}
+          subtitle={subtitle}
+          showNotifications={showNotifications}
+        />
 
         {/* Scrollable App Content with Native Pull-to-Refresh */}
         <main

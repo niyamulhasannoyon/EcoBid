@@ -3,9 +3,7 @@
 import { ArrowRight, Home, Recycle } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/components/i18n/language-provider";
-import { Brand } from "@/components/site/brand";
-import { LanguageToggle } from "@/components/ui/language-toggle";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { SmartMinimalHeader } from "@/components/mobile/minimal-header";
 import { triggerHaptic } from "@/lib/native";
 import type { WasteCategory } from "@/types/marketplace";
 
@@ -31,21 +29,19 @@ export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
         }}
       />
 
-      {/* Native Top App Bar (Menu) */}
-      <header className="relative z-10 flex items-center justify-between gap-2 border-b border-ledger-border/60 bg-ledger-canvas/80 px-4 pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-3 backdrop-blur-md">
-        <Brand compact />
-        <div className="flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-ledger-glassBorder bg-ledger-surface px-2 py-1 text-[10px] font-semibold text-ledger-secondary shadow-ledger">
-            <span className="relative flex h-2 w-2" aria-hidden="true">
-              <span className="eco-pulse-paused absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-            </span>
+      {/* Smart Minimal Header */}
+      <SmartMinimalHeader
+        title="ReValue"
+        subtitle={
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500"
+            />
             {lang === "bn" ? "ঢাকা · লাইভ" : "Dhaka · Live"}
           </span>
-          <LanguageToggle size="md" />
-          <ThemeToggle />
-        </div>
-      </header>
+        }
+      />
 
       {/* Centered Animated Hero Statement */}
       <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">

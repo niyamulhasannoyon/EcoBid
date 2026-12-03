@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -10,12 +9,10 @@ import { CommentSheet } from "@/components/community/CommentSheet";
 import { FeedPostCard } from "@/components/community/FeedPostCard";
 import { FeedPostCardSkeleton } from "@/components/community/FeedSkeleton";
 import { LikesSheet } from "@/components/community/LikesSheet";
-import { NotificationBell } from "@/components/community/NotificationBell";
 import { ReportSheet } from "@/components/community/ReportSheet";
 import { useLanguage } from "@/components/i18n/language-provider";
-import { BrandMark } from "@/components/site/brand";
+import { SmartMinimalHeader } from "@/components/mobile/minimal-header";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { getDashboardPathForRole } from "@/lib/geo";
@@ -234,27 +231,13 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
   return (
     <div className="min-h-[100dvh] bg-ledger-canvas md:flex md:items-center md:justify-center md:bg-ledger-recessed md:px-4 md:py-6">
       <div className="mx-auto flex min-h-[100dvh] w-full max-md:max-w-none md:h-[min(860px,calc(100dvh-3rem))] md:min-h-0 md:max-w-[430px] md:overflow-y-auto md:rounded-3xl md:border md:border-ledger-border md:shadow-elevated flex-col bg-ledger-canvas">
-        <header className="sticky top-0 z-40 border-b border-ledger-border bg-ledger-canvas pt-[env(safe-area-inset-top,0px)]">
-          <div className="flex h-[56px] items-center justify-between gap-3 px-4">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <Link
-                href={backHref}
-                aria-label="Back to feed"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-ledger-border bg-ledger-surface text-ledger-ink transition hover:bg-ledger-recessed active:scale-95"
-              >
-                <ArrowLeft size={17} />
-              </Link>
-              <BrandMark size={28} />
-              <h1 className="truncate text-sm font-extrabold tracking-tight text-ledger-ink">
-                {t.community.title}
-              </h1>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {user ? <NotificationBell /> : null}
-              <ThemeToggle className="!h-10 !w-10" />
-            </div>
-          </div>
-        </header>
+        <SmartMinimalHeader
+          title={t.community.title}
+          subtitle={post?.area ?? user?.area}
+          backHref={backHref}
+          backLabel="Back to feed"
+          showNotifications={Boolean(user)}
+        />
 
         <main className="flex-1 space-y-4 px-4 py-4">
           {authLoading || loading ? (

@@ -18,11 +18,9 @@ import {
   GradientBlob,
   TabVisibilityWatcher,
 } from "@/components/marketing/gradient-blob";
-import { Brand } from "@/components/site/brand";
+import { SmartMinimalHeader } from "@/components/mobile/minimal-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { LanguageToggle } from "@/components/ui/language-toggle";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { getDashboardPathForRole } from "@/lib/geo";
 
 export function NotFoundView() {
@@ -110,34 +108,33 @@ export function NotFoundView() {
       <TabVisibilityWatcher />
       <GradientBlob variant="subtle" />
 
-      <header className="sticky top-0 z-30 border-b border-ledger-border/80 bg-ledger-canvas/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6 lg:px-8">
-          <Brand href={homeHref} />
-          <div className="flex items-center gap-2">
-            <LanguageToggle />
-            <ThemeToggle />
-            <Link
-              href={homeHref}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3.5 text-sm font-semibold text-ledger-ink shadow-ledger transition hover:border-ledger-forest/30 hover:bg-ledger-recessed focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
-            >
-              {user ? (
-                <LayoutDashboard size={15} aria-hidden="true" />
-              ) : (
-                <Home size={15} aria-hidden="true" />
-              )}
-              <span>
-                {user
-                  ? lang === "bn"
-                    ? "ড্যাশবোর্ড"
-                    : "Dashboard"
-                  : lang === "bn"
-                    ? "হোম"
-                    : "Home"}
-              </span>
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SmartMinimalHeader
+        title="ReValue"
+        subtitle={t.brand.tagline}
+        brandHref={homeHref}
+        maxWidthClass="max-w-5xl"
+        extraRight={
+          <Link
+            href={homeHref}
+            className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-border/60 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
+          >
+            {user ? (
+              <LayoutDashboard size={13} aria-hidden="true" />
+            ) : (
+              <Home size={13} aria-hidden="true" />
+            )}
+            <span>
+              {user
+                ? lang === "bn"
+                  ? "ড্যাশবোর্ড"
+                  : "Dashboard"
+                : lang === "bn"
+                  ? "হোম"
+                  : "Home"}
+            </span>
+          </Link>
+        }
+      />
 
       <main className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 items-center justify-center px-4 py-10 pb-[max(2.5rem,env(safe-area-inset-bottom,0px))] sm:px-6 lg:px-8">
         <Card
