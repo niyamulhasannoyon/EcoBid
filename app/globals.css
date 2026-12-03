@@ -446,6 +446,26 @@ html[data-tab-hidden="true"] .eco-pulse-paused {
   animation-play-state: paused !important;
 }
 
+.eco-floating-input:autofill ~ .eco-floating-label,
+.eco-floating-input:-webkit-autofill ~ .eco-floating-label {
+  top: 0;
+  left: 0.875rem;
+  transform: translateY(-50%);
+  padding-left: 0.375rem;
+  padding-right: 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  background-color: var(--bg-surface);
+}
+
+@media (max-width: 639px) {
+  .eco-floating-input:autofill ~ .eco-floating-label,
+  .eco-floating-input:-webkit-autofill ~ .eco-floating-label {
+    background-color: var(--bg-canvas);
+  }
+}
+
 .ledger-toast-item {
   animation: eco-toast-in 180ms var(--ease-eco) both;
   transition: opacity 160ms var(--ease-eco), transform 160ms var(--ease-eco);

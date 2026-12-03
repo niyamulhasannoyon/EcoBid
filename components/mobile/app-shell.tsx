@@ -43,7 +43,7 @@ export function MobileAppShell<T extends string>({
 
   return (
     <div className="min-h-[100dvh] bg-ledger-canvas md:flex md:items-center md:justify-center md:bg-ledger-recessed md:px-4 md:py-6">
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-ledger-canvas max-md:rounded-none max-md:border-0 md:h-[min(860px,calc(100dvh-3rem))] md:min-h-0 md:overflow-y-auto md:overscroll-y-contain md:rounded-3xl md:border md:border-ledger-border md:shadow-elevated">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-md:max-w-none max-md:rounded-none max-md:border-0 md:h-[min(860px,calc(100dvh-3rem))] md:min-h-0 md:max-w-[430px] md:overflow-y-auto md:overscroll-y-contain md:rounded-3xl md:border md:border-ledger-border md:shadow-elevated flex-col bg-ledger-canvas">
         {/* Sticky App Header (solid on mobile to avoid WebView backdrop-blur scroll jank) */}
         <header className="sticky top-0 z-30 border-b border-ledger-border/80 bg-ledger-canvas/95 pt-[env(safe-area-inset-top,0px)] md:bg-ledger-canvas/90 md:backdrop-blur-md">
           <div className="flex h-[58px] items-center justify-between gap-2 px-4">

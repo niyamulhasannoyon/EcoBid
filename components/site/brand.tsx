@@ -1,6 +1,11 @@
+"use client";
+
 import Link from "next/link";
+import { useId } from "react";
 
 export function BrandMark({ size = 34 }: { size?: number }) {
+  const gradId = `revalue-mark-grad-${useId()}`;
+
   return (
     <svg
       width={size}
@@ -13,7 +18,7 @@ export function BrandMark({ size = 34 }: { size?: number }) {
     >
       <defs>
         <linearGradient
-          id="revalue-mark-grad"
+          id={gradId}
           x1="2"
           y1="2"
           x2="34"
@@ -30,7 +35,7 @@ export function BrandMark({ size = 34 }: { size?: number }) {
         width="32"
         height="32"
         rx="10"
-        fill="url(#revalue-mark-grad)"
+        fill={`url(#${gradId})`}
       />
       <rect
         x="2.6"

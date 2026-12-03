@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/field";
 interface PasswordFieldProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   label: string;
+  floatingLabel?: boolean;
   error?: string;
   hint?: string;
   leadingIcon?: ReactNode;
@@ -14,6 +15,7 @@ interface PasswordFieldProps
 
 export function PasswordField({
   label,
+  floatingLabel = false,
   error,
   hint,
   leadingIcon,
@@ -24,6 +26,7 @@ export function PasswordField({
   return (
     <Field
       label={label}
+      floatingLabel={floatingLabel}
       error={error}
       hint={hint}
       leadingIcon={leadingIcon}

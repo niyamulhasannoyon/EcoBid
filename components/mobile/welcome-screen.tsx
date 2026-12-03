@@ -51,6 +51,37 @@ interface RateRow {
 
 type InfoModalType = "support" | "terms" | "privacy" | null;
 
+function NativeWelcomeSkeleton() {
+  return (
+    <div className="flex min-h-[100dvh] flex-col justify-between bg-ledger-canvas text-ledger-ink">
+      <header className="flex items-center justify-between gap-2 border-b border-ledger-border/60 bg-ledger-canvas/80 px-4 pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-3">
+        <Brand compact />
+        <div className="flex items-center gap-2">
+          <SkeletonBlock className="h-7 w-24 rounded-full" />
+          <SkeletonBlock className="h-10 w-10 rounded-xl" />
+        </div>
+      </header>
+      <main className="flex flex-1 flex-col items-center justify-center px-6 py-10">
+        <div className="flex w-full max-w-[340px] flex-col items-center gap-3">
+          <SkeletonBlock className="h-10 w-56 rounded-2xl" />
+          <SkeletonBlock className="h-10 w-64 rounded-2xl" />
+          <SkeletonBlock className="mt-2 h-1 w-14 rounded-full" />
+        </div>
+      </main>
+      <footer className="border-t border-ledger-border bg-ledger-surface/95 px-4 pt-3.5 pb-[max(1.1rem,env(safe-area-inset-bottom,0px))]">
+        <div className="mx-auto max-w-md space-y-2.5">
+          <SkeletonBlock className="h-[52px] w-full rounded-2xl" />
+          <SkeletonBlock className="h-12 w-full rounded-2xl" />
+          <div className="grid grid-cols-2 gap-2 pt-0.5">
+            <SkeletonBlock className="h-10 w-full rounded-xl" />
+            <SkeletonBlock className="h-10 w-full rounded-xl" />
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
 export function WelcomeScreen({
   rates,
   teasers = [],
@@ -78,30 +109,38 @@ export function WelcomeScreen({
   }, [loading, user, router]);
 
   if (loading || user) {
+    if (isNative) {
+      return <NativeWelcomeSkeleton />;
+    }
     return (
-      <div className="min-h-[100dvh] bg-ledger-canvas">
-        <div className="mx-auto flex min-h-[100dvh] w-full max-w-6xl flex-col px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:px-6 lg:px-8">
-          <header className="flex items-center justify-between py-2">
-            <Brand />
-            <SkeletonBlock className="h-9 w-28 rounded-full" />
-          </header>
-          <div className="my-auto grid grid-cols-1 gap-8 py-10 lg:grid-cols-12 lg:items-center">
-            <div className="space-y-4 lg:col-span-7">
-              <SkeletonBlock className="h-6 w-48 rounded-full" />
-              <SkeletonBlock className="h-12 w-full max-w-lg" />
-              <SkeletonBlock className="h-5 w-4/5 max-w-md" />
-              <div className="flex gap-3 pt-2">
-                <SkeletonBlock className="h-12 w-40 rounded-2xl" />
-                <SkeletonBlock className="h-12 w-32 rounded-2xl" />
+      <>
+        <div className="md:hidden">
+          <NativeWelcomeSkeleton />
+        </div>
+        <div className="hidden min-h-[100dvh] bg-ledger-canvas md:block">
+          <div className="mx-auto flex min-h-[100dvh] w-full max-w-6xl flex-col px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:px-6 lg:px-8">
+            <header className="flex items-center justify-between py-2">
+              <Brand />
+              <SkeletonBlock className="h-9 w-28 rounded-full" />
+            </header>
+            <div className="my-auto grid grid-cols-1 gap-8 py-10 lg:grid-cols-12 lg:items-center">
+              <div className="space-y-4 lg:col-span-7">
+                <SkeletonBlock className="h-6 w-48 rounded-full" />
+                <SkeletonBlock className="h-12 w-full max-w-lg" />
+                <SkeletonBlock className="h-5 w-4/5 max-w-md" />
+                <div className="flex gap-3 pt-2">
+                  <SkeletonBlock className="h-12 w-40 rounded-2xl" />
+                  <SkeletonBlock className="h-12 w-32 rounded-2xl" />
+                </div>
               </div>
-            </div>
-            <div className="space-y-4 lg:col-span-5">
-              <HeroLedgerSkeleton />
-              <ListingCardSkeleton />
+              <div className="space-y-4 lg:col-span-5">
+                <HeroLedgerSkeleton />
+                <ListingCardSkeleton />
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </>
     );
   }
 
@@ -115,9 +154,13 @@ export function WelcomeScreen({
   );
 
   return (
-    <div className="relative min-h-[100dvh] overflow-x-clip bg-ledger-canvas text-ledger-ink">
+    <>
       <TabVisibilityWatcher />
-      <GradientBlob variant="hero" />
+      <div className="md:hidden">
+        <NativeWelcome rates={rates} />
+      </div>
+      <div className="relative hidden min-h-[100dvh] overflow-x-clip bg-ledger-canvas text-ledger-ink md:block">
+        <GradientBlob variant="hero" />
 
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-30 border-b border-ledger-border/80 bg-ledger-canvas/85 backdrop-blur-md">
@@ -725,6 +768,7 @@ export function WelcomeScreen({
           )}
         </div>
       </BottomSheet>
-    </div>
+      </div>
+    </>
   );
 }

@@ -248,9 +248,8 @@ export function LoginForm({
         noValidate
       >
         <Field
-          label="Mobile number or email"
-          labelAction={renderIdentifierLabelAction(identifierMode)}
-          placeholder="017XXXXXXXX or name@email.com"
+          label="Phone or email"
+          floatingLabel
           leadingIcon={renderIdentifierLeadingIcon(identifierMode)}
           inputMode={identifierMode === "phone" ? "tel" : "text"}
           autoComplete="username"
@@ -265,7 +264,7 @@ export function LoginForm({
         <div>
           <PasswordField
             label="Password"
-            placeholder="Enter your password"
+            floatingLabel
             leadingIcon={<Lock size={17} />}
             autoComplete="current-password"
             enterKeyHint="done"

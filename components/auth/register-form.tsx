@@ -454,7 +454,7 @@ export function RegisterForm({
 
             <Field
               label="Full name"
-              placeholder="e.g. Tariqul Islam"
+              floatingLabel
               leadingIcon={<UserRound size={17} />}
               autoComplete="name"
               enterKeyHint="next"
@@ -464,8 +464,8 @@ export function RegisterForm({
 
             <Field
               label="Bangladesh phone"
+              floatingLabel
               type="tel"
-              placeholder="01XXXXXXXXX"
               leadingIcon={<Phone size={17} />}
               inputMode="tel"
               autoComplete="tel"
@@ -476,8 +476,8 @@ export function RegisterForm({
 
             <Field
               label="Email address"
+              floatingLabel
               type="email"
-              placeholder="name@example.com"
               leadingIcon={<Mail size={17} />}
               autoComplete="email"
               autoCorrect="off"
@@ -494,7 +494,7 @@ export function RegisterForm({
           <div key="step-2" className={`${stepAnimClass} space-y-4`}>
             <Field
               label="Area / Thana"
-              placeholder="e.g. Dhanmondi, Dhaka"
+              floatingLabel
               leadingIcon={<MapPin size={17} />}
               list="dhaka-area-presets"
               autoComplete="street-address"
@@ -593,7 +593,7 @@ export function RegisterForm({
 
             <Field
               label="Shop / Business name"
-              placeholder="e.g. Green Scrap Enterprise"
+              floatingLabel
               leadingIcon={<Building2 size={17} />}
               autoComplete="organization"
               enterKeyHint="next"
@@ -603,7 +603,7 @@ export function RegisterForm({
 
             <Field
               label="NID number"
-              placeholder="10, 13, or 17 digits"
+              floatingLabel
               leadingIcon={<CreditCard size={17} />}
               inputMode="numeric"
               enterKeyHint="next"
@@ -728,7 +728,7 @@ export function RegisterForm({
             <div>
               <PasswordField
                 label="Password"
-                placeholder="Create a strong password"
+                floatingLabel
                 leadingIcon={<Lock size={17} />}
                 autoComplete="new-password"
                 enterKeyHint="next"
@@ -740,7 +740,7 @@ export function RegisterForm({
 
             <PasswordField
               label="Confirm password"
-              placeholder="Re-enter password"
+              floatingLabel
               leadingIcon={<Lock size={17} />}
               autoComplete="new-password"
               enterKeyHint="done"

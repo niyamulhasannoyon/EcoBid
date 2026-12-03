@@ -9,6 +9,7 @@ import type {
 interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
   labelAction?: ReactNode;
+  floatingLabel?: boolean;
   error?: string;
   hint?: string;
   inputClassName?: string;
@@ -19,15 +20,84 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
 export function Field({
   label,
   labelAction,
+  floatingLabel = false,
   error,
   hint,
   id,
   inputClassName = "",
   leadingIcon,
   trailing,
+  placeholder,
   ...props
 }: FieldProps) {
   const fieldId = id ?? props.name;
+
+  if (floatingLabel) {
+    return (
+      <div className="space-y-1.5">
+        <div className="group relative flex items-center">
+          {leadingIcon ? (
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 transition-colors duration-150 ${
+                error
+                  ? "text-ledger-crimson"
+                  : "text-ledger-muted group-focus-within:text-ledger-accentInk"
+              }`}
+            >
+              {leadingIcon}
+            </span>
+          ) : null}
+          <input
+            id={fieldId}
+            placeholder=" "
+            aria-invalid={Boolean(error)}
+            aria-describedby={
+              error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined
+            }
+            className={`eco-floating-input peer min-h-[52px] w-full rounded-2xl border bg-ledger-surface max-sm:bg-ledger-canvas text-base text-ledger-ink outline-none transition-[border-color,background-color,box-shadow] duration-150 focus:border-ledger-forest focus:ring-4 focus:ring-ledger-ringFocus ${
+              leadingIcon ? "pl-11 pr-3.5" : "px-3.5"
+            } ${
+              error
+                ? "border-ledger-crimson focus:border-ledger-crimson focus:ring-ledger-crimson/20"
+                : "border-ledger-border hover:border-ledger-muted/50"
+            } ${inputClassName}`}
+            {...props}
+          />
+          <label
+            htmlFor={fieldId}
+            className={`eco-floating-label pointer-events-none absolute top-0 left-3.5 z-10 -translate-y-1/2 bg-ledger-surface max-sm:bg-ledger-canvas px-1.5 text-xs font-semibold tracking-tight transition-all duration-150 ease-out peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:bg-transparent max-sm:peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-placeholder-shown:text-[15px] peer-placeholder-shown:font-medium peer-placeholder-shown:text-ledger-muted peer-focus:top-0 peer-focus:left-3.5 peer-focus:-translate-y-1/2 peer-focus:bg-ledger-surface max-sm:peer-focus:bg-ledger-canvas peer-focus:px-1.5 peer-focus:text-xs peer-focus:font-semibold ${
+              leadingIcon
+                ? "peer-placeholder-shown:left-11"
+                : "peer-placeholder-shown:left-3.5"
+            } ${
+              error
+                ? "text-ledger-crimson peer-placeholder-shown:text-ledger-crimson peer-focus:text-ledger-crimson"
+                : "text-ledger-secondary peer-focus:text-ledger-accentInk"
+            }`}
+          >
+            {label}
+          </label>
+          {trailing}
+        </div>
+        {error ? (
+          <p
+            id={`${fieldId}-error`}
+            role="alert"
+            className="flex items-start gap-1.5 text-xs font-medium text-ledger-crimson"
+          >
+            <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </p>
+        ) : hint ? (
+          <p id={`${fieldId}-hint`} className="text-xs text-ledger-muted">
+            {hint}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
@@ -54,6 +124,7 @@ export function Field({
         ) : null}
         <input
           id={fieldId}
+          placeholder={placeholder}
           aria-invalid={Boolean(error)}
           aria-describedby={
             error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined

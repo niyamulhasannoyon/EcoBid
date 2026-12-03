@@ -231,7 +231,7 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
 
   return (
     <div className="min-h-[100dvh] bg-ledger-canvas md:flex md:items-center md:justify-center md:bg-ledger-recessed md:px-4 md:py-6">
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-ledger-canvas md:h-[min(860px,calc(100dvh-3rem))] md:min-h-0 md:overflow-y-auto md:rounded-3xl md:border md:border-ledger-border md:shadow-elevated">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-md:max-w-none md:h-[min(860px,calc(100dvh-3rem))] md:min-h-0 md:max-w-[430px] md:overflow-y-auto md:rounded-3xl md:border md:border-ledger-border md:shadow-elevated flex-col bg-ledger-canvas">
         <header className="sticky top-0 z-30 flex h-[58px] items-center justify-between gap-2 border-b border-ledger-border/80 bg-ledger-canvas/90 px-4 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md">
           <div className="flex items-center gap-2.5">
             <Link
