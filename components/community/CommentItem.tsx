@@ -3,6 +3,7 @@
 import {
   BadgeCheck,
   Check,
+  Copy,
   CornerDownRight,
   Flag,
   Heart,
@@ -22,6 +23,7 @@ import type { CommunityCommentItem } from "@/types/community";
 interface CommentItemProps {
   comment: CommunityCommentItem;
   viewerId: string;
+  postAuthorId?: string;
   isReply?: boolean;
   isSuspended?: boolean;
   onReply?: (comment: CommunityCommentItem) => void;
@@ -34,6 +36,7 @@ interface CommentItemProps {
 export function CommentItem({
   comment,
   viewerId,
+  postAuthorId,
   isReply = false,
   isSuspended = false,
   onReply,
@@ -46,6 +49,19 @@ export function CommentItem({
   const [draft, setDraft] = useState(comment.body);
   const [editError, setEditError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [repliesExpanded, setRepliesExpanded] = useState(true);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard?.writeText(comment.body);
+      setCopied(true);
+      void triggerHaptic("light");
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,8 +85,11 @@ export function CommentItem({
         ? "Moderator"
         : "Household";
 
+  const isPostAuthor = Boolean(postAuthorId && comment.author.id === postAuthorId);
+  const replyList = comment.replies ?? [];
+
   return (
-    <div className={isReply ? "ml-8 border-l-2 border-ledger-border pl-3" : ""}>
+    <div className={isReply ? "ml-7 border-l-2 border-ledger-border/75 pl-3" : ""}>
       <div className="flex items-start gap-2.5">
         <Avatar
           initials={comment.author.initials}
@@ -81,11 +100,16 @@ export function CommentItem({
         />
 
         <div className="min-w-0 flex-1">
-          <div className="rounded-2xl border border-ledger-border/80 bg-ledger-recessed/65 px-3 py-2">
+          <div className="relative rounded-2xl border border-ledger-border/80 bg-ledger-recessed/70 px-3 py-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-bold text-ledger-ink">
                 {comment.author.displayName}
               </span>
+              {isPostAuthor ? (
+                <span className="rounded-full bg-ledger-ink px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-ledger-canvas">
+                  Author
+                </span>
+              ) : null}
               <span
                 className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                   comment.author.isVerifiedRecycler
@@ -128,29 +152,36 @@ export function CommentItem({
                       setDraft(comment.body);
                       setEditError("");
                     }}
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-ledger-border bg-ledger-surface px-2.5 text-[11px] font-semibold text-ledger-secondary"
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-ledger-border bg-ledger-surface px-2.5 text-[11px] font-semibold text-ledger-secondary"
                   >
                     <X size={12} /> Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={busy || !draft.trim()}
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-ledger-forest px-2.5 text-[11px] font-semibold text-ledger-forestInk disabled:opacity-50"
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-ledger-forest px-2.5 text-[11px] font-semibold text-ledger-forestInk disabled:opacity-50"
                   >
                     <Check size={12} /> Save
                   </button>
                 </div>
               </form>
             ) : (
-              <p className="mt-1 break-words text-xs leading-relaxed text-ledger-ink">
+              <p className="mt-1 break-words text-[13px] leading-relaxed text-ledger-ink">
                 {comment.body}
               </p>
             )}
+
+            {comment.likeCount > 0 && !editing ? (
+              <span className="absolute -bottom-2 right-2.5 inline-flex items-center gap-1 rounded-full border border-ledger-border bg-ledger-surface px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-ledger-crimson shadow-sm">
+                <Heart size={10} className="fill-ledger-crimson" />
+                {comment.likeCount}
+              </span>
+            ) : null}
           </div>
 
-          {/* Comment Action Row */}
+          {/* Facebook-style Action Row */}
           {comment.status === "VISIBLE" && !editing ? (
-            <div className="mt-1 flex flex-wrap items-center gap-3 px-1 text-[11px] font-semibold text-ledger-muted">
+            <div className="mt-1 flex flex-wrap items-center gap-3 px-1.5 text-[11px] font-semibold text-ledger-muted">
               <button
                 type="button"
                 disabled={isSuspended}
@@ -158,7 +189,7 @@ export function CommentItem({
                   void triggerHaptic("light");
                   onToggleLike(comment.id);
                 }}
-                className={`inline-flex min-h-[32px] items-center gap-1 transition ${
+                className={`inline-flex min-h-[28px] items-center gap-1 transition ${
                   comment.viewerHasLiked
                     ? "text-ledger-crimson"
                     : "hover:text-ledger-ink"
@@ -168,9 +199,7 @@ export function CommentItem({
                   size={12}
                   className={comment.viewerHasLiked ? "fill-ledger-crimson" : ""}
                 />
-                <span className="font-mono tabular-nums">
-                  {comment.likeCount > 0 ? comment.likeCount : "Like"}
-                </span>
+                <span>{comment.viewerHasLiked ? "Liked" : "Like"}</span>
               </button>
 
               {!isReply && onReply && !isSuspended ? (
@@ -180,12 +209,21 @@ export function CommentItem({
                     void triggerHaptic("light");
                     onReply(comment);
                   }}
-                  className="inline-flex min-h-[32px] items-center gap-1 hover:text-ledger-ink"
+                  className="inline-flex min-h-[28px] items-center gap-1 hover:text-ledger-ink"
                 >
                   <CornerDownRight size={12} />
                   Reply
                 </button>
               ) : null}
+
+              <button
+                type="button"
+                onClick={() => void handleCopy()}
+                className="inline-flex min-h-[28px] items-center gap-1 hover:text-ledger-ink"
+              >
+                {copied ? <Check size={11} className="text-ledger-accentInk" /> : <Copy size={11} />}
+                <span>{copied ? "Copied" : "Copy"}</span>
+              </button>
 
               {comment.canEdit && !isSuspended ? (
                 <button
@@ -194,7 +232,7 @@ export function CommentItem({
                     setDraft(comment.body);
                     setEditing(true);
                   }}
-                  className="inline-flex min-h-[32px] items-center gap-1 hover:text-ledger-ink"
+                  className="inline-flex min-h-[28px] items-center gap-1 hover:text-ledger-ink"
                 >
                   <Pencil size={11} />
                   Edit
@@ -208,7 +246,7 @@ export function CommentItem({
                     void triggerHaptic("medium");
                     void onDelete(comment.id);
                   }}
-                  className="inline-flex min-h-[32px] items-center gap-1 hover:text-ledger-crimson"
+                  className="inline-flex min-h-[28px] items-center gap-1 hover:text-ledger-crimson"
                 >
                   <Trash2 size={11} />
                   Delete
@@ -219,7 +257,7 @@ export function CommentItem({
                 <button
                   type="button"
                   onClick={() => onReport(comment)}
-                  className="inline-flex min-h-[32px] items-center gap-1 hover:text-ledger-ochre"
+                  className="inline-flex min-h-[28px] items-center gap-1 hover:text-ledger-ochre"
                   aria-label="Report comment"
                 >
                   <Flag size={11} />
@@ -230,21 +268,37 @@ export function CommentItem({
         </div>
       </div>
 
-      {comment.replies && comment.replies.length > 0 ? (
-        <div className="mt-2.5 space-y-2.5">
-          {comment.replies.map((reply) => (
-            <CommentItem
-              key={reply.id}
-              comment={reply}
-              viewerId={viewerId}
-              isReply
-              isSuspended={isSuspended}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onToggleLike={onToggleLike}
-              onReport={onReport}
-            />
-          ))}
+      {replyList.length > 0 ? (
+        <div className="mt-2 space-y-2.5">
+          {replyList.length > 1 ? (
+            <button
+              type="button"
+              onClick={() => setRepliesExpanded((v) => !v)}
+              className="ml-8 inline-flex items-center gap-1.5 text-[11px] font-bold text-ledger-accentInk hover:underline"
+            >
+              <CornerDownRight size={12} />
+              {repliesExpanded
+                ? `Hide ${replyList.length} replies`
+                : `View ${replyList.length} replies`}
+            </button>
+          ) : null}
+
+          {repliesExpanded
+            ? replyList.map((reply) => (
+                <CommentItem
+                  key={reply.id}
+                  comment={reply}
+                  viewerId={viewerId}
+                  postAuthorId={postAuthorId}
+                  isReply
+                  isSuspended={isSuspended}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                  onToggleLike={onToggleLike}
+                  onReport={onReport}
+                />
+              ))
+            : null}
         </div>
       ) : null}
     </div>

@@ -1,7 +1,16 @@
 "use client";
 
-import { AlertCircle, Heart, LoaderCircle, MessageCircle, Send, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import {
+  AlertCircle,
+  ChevronRight,
+  Heart,
+  LoaderCircle,
+  MessageCircle,
+  Send,
+  Smile,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CommentItem } from "@/components/community/CommentItem";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
@@ -51,6 +60,16 @@ export function CommentSheet({
   const [replyTo, setReplyTo] = useState<CommunityCommentItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
+  const [showEmojis, setShowEmojis] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const QUICK_REPLIES = [
+    "Still available?",
+    "Pickup time?",
+    "Condition?",
+    "Interested!",
+  ];
+  const QUICK_EMOJIS = ["👍", "❤️", "🔥", "👏", "🙌", "✅"];
 
   const isCommentBanned = Boolean(
     commentBannedUntil && new Date(commentBannedUntil) > new Date(),
@@ -426,9 +445,58 @@ export function CommentSheet({
           </p>
         ) : null}
 
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {QUICK_REPLIES.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => {
+                setBody((prev) =>
+                  prev.trim() ? `${prev.trim()} ${preset}` : preset,
+                );
+                void triggerHaptic("light");
+                inputRef.current?.focus();
+              }}
+              className="shrink-0 rounded-full border border-ledger-border bg-ledger-recessed px-2.5 py-1 text-[11px] font-medium text-ledger-secondary transition hover:border-ledger-forest/40 hover:bg-ledger-canvas hover:text-ledger-ink active:scale-95"
+            >
+              {preset}
+            </button>
+          ))}
+        </div>
+
+        {showEmojis ? (
+          <div className="flex items-center justify-between rounded-xl border border-ledger-border bg-ledger-recessed/70 px-2.5 py-1.5">
+            <div className="flex items-center gap-1.5">
+              {QUICK_EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => {
+                    setBody((prev) => `${prev}${emoji}`);
+                    void triggerHaptic("light");
+                    inputRef.current?.focus();
+                  }}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-base transition hover:bg-ledger-surface active:scale-90"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowEmojis(false)}
+              aria-label="Close emoji bar"
+              className="rounded-lg p-1 text-ledger-muted hover:text-ledger-ink"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        ) : null}
+
         <div className="flex items-end gap-2">
-          <div className="flex-1">
+          <div className="relative flex flex-1 items-center">
             <textarea
+              ref={inputRef}
               value={body}
               onChange={(e) => {
                 setBody(e.target.value);
@@ -450,8 +518,20 @@ export function CommentSheet({
                   : "Write a comment..."
               }
               aria-label="Write a comment"
-              className="max-h-24 min-h-[42px] w-full resize-none rounded-2xl border border-ledger-border bg-ledger-recessed/80 px-3.5 py-2.5 text-sm text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
+              className="max-h-24 min-h-[42px] w-full resize-none rounded-2xl border border-ledger-border bg-ledger-recessed/80 pl-3.5 pr-10 py-2.5 text-sm text-ledger-ink outline-none transition placeholder:text-ledger-muted focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
             />
+            <button
+              type="button"
+              onClick={() => setShowEmojis((v) => !v)}
+              aria-label="Toggle quick emojis"
+              className={`absolute right-2 flex h-7 w-7 items-center justify-center rounded-lg transition ${
+                showEmojis
+                  ? "bg-ledger-forest/15 text-ledger-accentInk"
+                  : "text-ledger-muted hover:text-ledger-ink"
+              }`}
+            >
+              <Smile size={16} />
+            </button>
           </div>
           <Button
             type="submit"
@@ -500,6 +580,26 @@ export function CommentSheet({
       footer={composerFooter}
     >
       <div className="space-y-3">
+        {/* Facebook-style Reactions Summary Bar */}
+        {post && post.likeCount > 0 && onOpenLikes ? (
+          <button
+            type="button"
+            onClick={() => onOpenLikes(post)}
+            className="flex w-full items-center justify-between rounded-xl border border-ledger-border/70 bg-ledger-recessed/60 px-3 py-2 text-left transition hover:bg-ledger-recessed active:scale-[0.99]"
+          >
+            <span className="flex items-center gap-2 text-xs font-semibold text-ledger-ink">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ledger-crimson/15 text-ledger-crimson">
+                <Heart size={11} className="fill-ledger-crimson" />
+              </span>
+              <span>
+                {post.likeCount}{" "}
+                {post.likeCount === 1 ? "person liked" : "people liked"} this post
+              </span>
+            </span>
+            <ChevronRight size={15} className="text-ledger-muted" />
+          </button>
+        ) : null}
+
         {/* Sort Controls */}
         <div className="flex items-center justify-between">
           <span className="font-mono text-xs font-semibold tabular-nums text-ledger-muted">
@@ -548,8 +648,12 @@ export function CommentSheet({
                 key={comment.id}
                 comment={comment}
                 viewerId={viewerId}
+                postAuthorId={post?.sellerId}
                 isSuspended={isSuspended || isCommentBanned}
-                onReply={(c) => setReplyTo(c)}
+                onReply={(c) => {
+                  setReplyTo(c);
+                  inputRef.current?.focus();
+                }}
                 onEdit={handleEditComment}
                 onDelete={handleDeleteComment}
                 onToggleLike={handleToggleCommentLike}
