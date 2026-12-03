@@ -63,7 +63,7 @@ export function FeedPostCard({
   const refMax = marketRate?.maxPriceBdt ?? meta.defaultMax;
 
   return (
-    <article className="eco-fade-in rounded-3xl border border-ledger-border bg-ledger-surface p-4 shadow-ledger">
+    <article className="eco-feed-card eco-fade-in rounded-3xl border border-ledger-border bg-ledger-surface p-4 shadow-ledger">
       {/* Header: Seller Avatar, Name, Rating, Area, Relative Time, Category & Status */}
       <header className="flex items-start justify-between gap-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -204,6 +204,7 @@ export function FeedPostCard({
                 src={src}
                 alt={`${post.title} photo ${idx + 1}`}
                 loading="lazy"
+                decoding="async"
                 className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
               />
             </button>

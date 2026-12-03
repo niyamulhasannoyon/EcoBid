@@ -43,9 +43,9 @@ export function MobileAppShell<T extends string>({
 
   return (
     <div className="min-h-[100dvh] bg-ledger-canvas md:flex md:items-center md:justify-center md:bg-ledger-recessed md:px-4 md:py-6">
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-ledger-canvas max-md:rounded-none max-md:border-0 md:h-[min(860px,calc(100dvh-3rem))] md:min-h-0 md:overflow-y-auto md:rounded-3xl md:border md:border-ledger-border md:shadow-elevated">
-        {/* Sticky Translucent App Header */}
-        <header className="sticky top-0 z-30 border-b border-ledger-border/80 bg-ledger-canvas/90 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[430px] flex-col bg-ledger-canvas max-md:rounded-none max-md:border-0 md:h-[min(860px,calc(100dvh-3rem))] md:min-h-0 md:overflow-y-auto md:overscroll-y-contain md:rounded-3xl md:border md:border-ledger-border md:shadow-elevated">
+        {/* Sticky App Header (solid on mobile to avoid WebView backdrop-blur scroll jank) */}
+        <header className="sticky top-0 z-30 border-b border-ledger-border/80 bg-ledger-canvas/95 pt-[env(safe-area-inset-top,0px)] md:bg-ledger-canvas/90 md:backdrop-blur-md">
           <div className="flex h-[58px] items-center justify-between gap-2 px-4">
             <div className="flex min-w-0 items-center gap-2.5">
               <BrandMark size={30} />
@@ -96,15 +96,13 @@ export function MobileAppShell<T extends string>({
 
         {/* Scrollable App Content */}
         <main className="flex-1 px-4 pt-3.5 pb-6" aria-label={title || undefined}>
-          <div key={activeTab} className="eco-fade-in">
-            {children}
-          </div>
+          {children}
         </main>
 
         {/* Native Bottom Tab Bar */}
         <nav
           aria-label="Primary navigation"
-          className="sticky bottom-0 z-30 w-full border-t border-ledger-border/80 bg-ledger-surface/95 pb-[env(safe-area-inset-bottom,0px)] shadow-soft backdrop-blur-md"
+          className="sticky bottom-0 z-30 w-full border-t border-ledger-border/80 bg-ledger-surface pb-[env(safe-area-inset-bottom,0px)] shadow-soft md:bg-ledger-surface/95 md:backdrop-blur-md"
         >
           <div className="grid h-[66px] grid-flow-col auto-cols-fr px-1.5">
             {visibleTabs.map(({ id, label, icon: Icon, badge }) => {

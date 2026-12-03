@@ -203,88 +203,86 @@ export function HouseholdDashboard() {
         </div>
       ) : null}
 
-      {activeTab === "community" ? (
-        <div className="space-y-3">
-          {loading ? (
-            <HeroLedgerSkeleton />
-          ) : (
-            <section
-              aria-label="Summary"
-              className="relative overflow-hidden rounded-3xl bg-hero-gradient p-4 text-white shadow-elevated"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-semibold text-white/80">
-                    Hi, {firstName} · Scrap Ledger
-                  </p>
-                  <p className="mt-0.5 font-mono text-2xl font-extrabold tracking-tight tabular-nums text-white">
-                    ৳{stats.totalEarnedBdt}{" "}
-                    <span className="text-xs font-semibold text-emerald-200">
-                      ({stats.totalRecycledKg} kg)
-                    </span>
-                  </p>
-                </div>
-                <Link
-                  href="/dashboard/household/post"
-                  onClick={() => void triggerHaptic("light")}
-                  className="eco-btn-shimmer inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl bg-white px-3.5 text-xs font-bold text-emerald-950 shadow-soft transition active:scale-[0.98]"
-                >
-                  <PlusCircle size={15} /> Post scrap
-                </Link>
-              </div>
-              {stats.activePostsCount > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("orders")}
-                  className="mt-3 flex w-full items-center justify-between rounded-xl border border-white/15 bg-black/15 px-3 py-2 text-xs font-semibold text-white/95"
-                >
-                  <span>
-                    {stats.activePostsCount} active{" "}
-                    {stats.activePostsCount === 1 ? "post" : "posts"} ·{" "}
-                    {stats.pendingBidsCount} pending{" "}
-                    {stats.pendingBidsCount === 1 ? "bid" : "bids"}
+      <div className={activeTab === "community" ? "space-y-3" : "hidden"}>
+        {loading ? (
+          <HeroLedgerSkeleton />
+        ) : (
+          <section
+            aria-label="Summary"
+            className="relative overflow-hidden rounded-3xl bg-hero-gradient p-4 text-white shadow-elevated"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold text-white/80">
+                  Hi, {firstName} · Scrap Ledger
+                </p>
+                <p className="mt-0.5 font-mono text-2xl font-extrabold tracking-tight tabular-nums text-white">
+                  ৳{stats.totalEarnedBdt}{" "}
+                  <span className="text-xs font-semibold text-emerald-200">
+                    ({stats.totalRecycledKg} kg)
                   </span>
-                  <ChevronRight size={14} />
-                </button>
-              ) : null}
-            </section>
-          )}
-
-          {activeOtpPosts.length > 0 ? (
-            <div className="space-y-3">
-              {activeOtpPosts.map((post) => (
-                <OtpHandoverPassCard
-                  key={post.id}
-                  postId={post.id}
-                  title={post.title}
-                  otp={post.pickupOtp ?? ""}
-                  buyerName={
-                    post.acceptedBid?.recycler?.businessName ??
-                    post.acceptedBid?.recycler?.fullName ??
-                    "Verified buyer"
-                  }
-                  buyerVerified={
-                    post.acceptedBid?.recycler?.verificationStatus === "VERIFIED"
-                  }
-                  buyerPhone={post.acceptedBid?.recycler?.phone}
-                  ratePerKg={post.acceptedBid?.pricePerKg}
-                  eta={post.acceptedBid?.pickupEta}
-                />
-              ))}
+                </p>
+              </div>
+              <Link
+                href="/dashboard/household/post"
+                onClick={() => void triggerHaptic("light")}
+                className="eco-btn-shimmer inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl bg-white px-3.5 text-xs font-bold text-emerald-950 shadow-soft transition active:scale-[0.98]"
+              >
+                <PlusCircle size={15} /> Post scrap
+              </Link>
             </div>
-          ) : null}
-
-          <MarketRatesStrip rates={rates} />
-
-          <section aria-label="Community marketplace feed">
-            <CommunityFeed
-              rates={rates}
-              refreshSignal={communityRefreshKey}
-              onPostCancelled={() => loadData(false)}
-            />
+            {stats.activePostsCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => setActiveTab("orders")}
+                className="mt-3 flex w-full items-center justify-between rounded-xl border border-white/15 bg-black/15 px-3 py-2 text-xs font-semibold text-white/95"
+              >
+                <span>
+                  {stats.activePostsCount} active{" "}
+                  {stats.activePostsCount === 1 ? "post" : "posts"} ·{" "}
+                  {stats.pendingBidsCount} pending{" "}
+                  {stats.pendingBidsCount === 1 ? "bid" : "bids"}
+                </span>
+                <ChevronRight size={14} />
+              </button>
+            ) : null}
           </section>
-        </div>
-      ) : null}
+        )}
+
+        {activeOtpPosts.length > 0 ? (
+          <div className="space-y-3">
+            {activeOtpPosts.map((post) => (
+              <OtpHandoverPassCard
+                key={post.id}
+                postId={post.id}
+                title={post.title}
+                otp={post.pickupOtp ?? ""}
+                buyerName={
+                  post.acceptedBid?.recycler?.businessName ??
+                  post.acceptedBid?.recycler?.fullName ??
+                  "Verified buyer"
+                }
+                buyerVerified={
+                  post.acceptedBid?.recycler?.verificationStatus === "VERIFIED"
+                }
+                buyerPhone={post.acceptedBid?.recycler?.phone}
+                ratePerKg={post.acceptedBid?.pricePerKg}
+                eta={post.acceptedBid?.pickupEta}
+              />
+            ))}
+          </div>
+        ) : null}
+
+        <MarketRatesStrip rates={rates} />
+
+        <section aria-label="Community marketplace feed">
+          <CommunityFeed
+            rates={rates}
+            refreshSignal={communityRefreshKey}
+            onPostCancelled={() => loadData(false)}
+          />
+        </section>
+      </div>
 
       {activeTab === "orders" ? (
         <div className="space-y-4">

@@ -431,13 +431,13 @@ export function RecyclerDashboard() {
         </div>
       ) : null}
 
-      {activeTab === "community" ? (
+      <div className={activeTab === "community" ? "block" : "hidden"}>
         <CommunityFeed
           rates={rates}
           refreshSignal={communityRefreshKey}
           onBidSuccess={() => loadData(false)}
         />
-      ) : null}
+      </div>
 
       {activeTab === "bids" ? (
         <div>

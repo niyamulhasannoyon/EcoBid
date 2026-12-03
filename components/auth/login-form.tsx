@@ -11,6 +11,7 @@ import {
   Mail,
   Recycle,
   Smartphone,
+  UserRound,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -65,19 +66,30 @@ function detectIdentifierMode(value: string): "phone" | "email" | "unknown" {
 function renderIdentifierLeadingIcon(mode: "phone" | "email" | "unknown") {
   if (mode === "phone") return <Smartphone size={17} />;
   if (mode === "email") return <Mail size={17} />;
-  return (
-    <span className="flex items-center gap-1">
-      <Smartphone size={15} />
-      <Mail size={15} />
-    </span>
-  );
+  return <UserRound size={17} />;
 }
 
-function renderIdentifierTrailingBadge(mode: "phone" | "email" | "unknown") {
-  if (mode === "unknown") return undefined;
+function renderIdentifierLabelAction(mode: "phone" | "email" | "unknown") {
+  if (mode === "unknown") {
+    return (
+      <span className="text-[11px] font-medium text-ledger-muted">
+        BD phone or email
+      </span>
+    );
+  }
   return (
-    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-ledger-border bg-ledger-surface px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ledger-secondary">
-      {mode === "phone" ? "Mobile" : "Email"}
+    <span className="inline-flex items-center gap-1 rounded-full border border-ledger-forest/25 bg-ledger-forest/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ledger-accentInk">
+      {mode === "phone" ? (
+        <>
+          <Smartphone size={10} aria-hidden="true" />
+          Mobile
+        </>
+      ) : (
+        <>
+          <Mail size={10} aria-hidden="true" />
+          Email
+        </>
+      )}
     </span>
   );
 }
@@ -237,12 +249,9 @@ export function LoginForm({
       >
         <Field
           label="Mobile number or email"
+          labelAction={renderIdentifierLabelAction(identifierMode)}
           placeholder="017XXXXXXXX or name@email.com"
           leadingIcon={renderIdentifierLeadingIcon(identifierMode)}
-          trailing={renderIdentifierTrailingBadge(identifierMode)}
-          inputClassName={
-            identifierMode === "unknown" ? "pl-14" : "pr-[4.5rem]"
-          }
           inputMode={identifierMode === "phone" ? "tel" : "text"}
           autoComplete="username"
           autoCorrect="off"
@@ -450,12 +459,9 @@ export function LoginForm({
             </p>
             <Field
               label="Registered mobile number or email"
+              labelAction={renderIdentifierLabelAction(resetIdentifierMode)}
               placeholder="017XXXXXXXX or name@email.com"
               leadingIcon={renderIdentifierLeadingIcon(resetIdentifierMode)}
-              trailing={renderIdentifierTrailingBadge(resetIdentifierMode)}
-              inputClassName={
-                resetIdentifierMode === "unknown" ? "pl-14" : "pr-[4.5rem]"
-              }
               inputMode={resetIdentifierMode === "phone" ? "tel" : "text"}
               autoComplete="username"
               autoCorrect="off"

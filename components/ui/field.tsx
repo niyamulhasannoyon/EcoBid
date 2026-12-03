@@ -8,6 +8,7 @@ import type {
 
 interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
+  labelAction?: ReactNode;
   error?: string;
   hint?: string;
   inputClassName?: string;
@@ -17,6 +18,7 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
 
 export function Field({
   label,
+  labelAction,
   error,
   hint,
   id,
@@ -28,12 +30,15 @@ export function Field({
   const fieldId = id ?? props.name;
   return (
     <div className="space-y-1.5">
-      <label
-        htmlFor={fieldId}
-        className="block text-xs font-semibold tracking-tight text-ledger-secondary"
-      >
-        {label}
-      </label>
+      <div className="flex items-center justify-between gap-2">
+        <label
+          htmlFor={fieldId}
+          className="block text-[13px] font-semibold tracking-tight text-ledger-ink/90"
+        >
+          {label}
+        </label>
+        {labelAction}
+      </div>
       <div className="group relative flex items-center">
         {leadingIcon ? (
           <span

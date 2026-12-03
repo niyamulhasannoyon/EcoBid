@@ -63,8 +63,10 @@
 }
 
 html {
+  scroll-behavior: smooth;
   scroll-padding-top: calc(3.5rem + env(safe-area-inset-top, 0px));
   scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -73,7 +75,9 @@ body {
   color: var(--text-primary);
   font-family: var(--font-jakarta), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   overflow-wrap: break-word;
+  overscroll-behavior-y: contain;
 }
 
 ::selection {
@@ -94,8 +98,16 @@ button,
 a,
 summary,
 select,
-label {
+label,
+input,
+textarea {
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.eco-feed-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
 }
 
 input,
