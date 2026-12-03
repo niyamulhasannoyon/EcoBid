@@ -54,9 +54,11 @@ type InfoModalType = "support" | "terms" | "privacy" | null;
 export function WelcomeScreen({
   rates,
   teasers = [],
+  apkVersion = null,
 }: {
   rates: RateRow[];
   teasers?: AnonymizedTeaserItem[];
+  apkVersion?: string | null;
 }) {
   const { user, loading } = useAuth();
   const router = useRouter();
@@ -212,6 +214,11 @@ export function WelcomeScreen({
                 >
                   <Download size={16} aria-hidden="true" />
                   <span>Get Android APK</span>
+                  {apkVersion ? (
+                    <span className="rounded-lg bg-ledger-forest/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-ledger-accentInk">
+                      {apkVersion}
+                    </span>
+                  ) : null}
                 </Link>
               </div>
 

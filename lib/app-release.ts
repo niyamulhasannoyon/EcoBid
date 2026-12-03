@@ -158,11 +158,11 @@ export async function getLatestAppRelease(options?: {
   const manifest = await fetchReleaseManifest(repo, fresh);
 
   if (envDownloadUrl) {
-    const versionName = manifest?.versionName ?? "1.1.0";
+    const versionName = manifest?.versionName ?? "1.2.0";
     const tagName = manifest?.tagName ?? `v${versionName}`;
     return {
       available: true,
-      appName: manifest?.appName ?? "EcoBid",
+      appName: manifest?.appName ?? "ReValue",
       appId: manifest?.appId ?? APP_ID,
       versionName,
       versionCode: manifest?.versionCode ?? null,
@@ -190,7 +190,7 @@ export async function getLatestAppRelease(options?: {
       manifest.fileName || manifest.latestAssetName || "EcoBid-latest.apk";
     return {
       available: true,
-      appName: manifest.appName ?? "EcoBid",
+      appName: manifest.appName ?? "ReValue",
       appId: manifest.appId ?? APP_ID,
       versionName: manifest.versionName,
       versionCode:
@@ -218,10 +218,10 @@ export async function getLatestAppRelease(options?: {
   const bestAsset = pickBestApkAsset(ghRelease?.assets);
   if (ghRelease && bestAsset?.browser_download_url) {
     const tagName = ghRelease.tag_name ?? "latest";
-    const versionName = tagName.replace(/^v/i, "") || "1.1.0";
+    const versionName = tagName.replace(/^v/i, "") || "1.2.0";
     return {
       available: true,
-      appName: "EcoBid",
+      appName: "ReValue",
       appId: APP_ID,
       versionName,
       versionCode: null,
@@ -253,11 +253,11 @@ export async function getLatestAppRelease(options?: {
     if (fileStats.isFile()) {
       return {
         available: true,
-        appName: "EcoBid",
+        appName: "ReValue",
         appId: APP_ID,
-        versionName: "1.1.0",
+        versionName: "1.2.0",
         versionCode: 1,
-        tagName: "v1.1.0",
+        tagName: "v1.2.0",
         fileName: "EcoBid-latest.apk",
         downloadUrl: "/downloads/EcoBid-latest.apk",
         directEndpointPath,
@@ -278,11 +278,11 @@ export async function getLatestAppRelease(options?: {
 
   return {
     available: false,
-    appName: "EcoBid",
+    appName: "ReValue",
     appId: APP_ID,
-    versionName: "1.1.0",
+    versionName: "1.2.0",
     versionCode: null,
-    tagName: "v1.1.0",
+    tagName: "v1.2.0",
     fileName: "EcoBid-latest.apk",
     downloadUrl: null,
     directEndpointPath,
