@@ -197,14 +197,14 @@ export function WelcomeScreen({
             <ThemeToggle />
             <Link
               href="/download"
-              className="hidden min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus sm:inline-flex"
+              className="hidden min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-sm font-semibold text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus sm:inline-flex"
             >
-              <Download size={15} aria-hidden="true" />
+              <Download size={15} aria-hidden="true" className="shrink-0" />
               <span>{t.nav.downloadApk}</span>
             </Link>
             <Link
               href="/login"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl px-3.5 text-sm font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
             >
               {t.common.signIn}
             </Link>
@@ -254,33 +254,33 @@ export function WelcomeScreen({
 
               <div
                 style={{ animationDelay: "210ms" }}
-                className="eco-fade-up mt-7 flex flex-col gap-3 sm:flex-row sm:items-center"
+                className="eco-fade-up mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
               >
                 <Link
                   href="/register"
-                  className="eco-btn-shimmer group inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-ledger-forest px-6 text-[15px] font-semibold text-ledger-forestInk shadow-soft transition-[transform,background-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:bg-ledger-forestHover hover:shadow-glow active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
+                  className="eco-btn-shimmer group inline-flex min-h-[52px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-ledger-forest px-6 text-[15px] font-semibold text-ledger-forestInk shadow-soft transition-[transform,background-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:bg-ledger-forestHover hover:shadow-glow active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
                 >
-                  {t.common.createAccount}
+                  <span>{t.common.createAccount}</span>
                   <ArrowRight
                     size={17}
                     aria-hidden="true"
-                    className="transition-transform duration-150 group-hover:translate-x-0.5"
+                    className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
                   />
                 </Link>
                 <Link
                   href="/login"
-                  className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-ledger-border bg-ledger-surface px-6 text-[15px] font-semibold text-ledger-ink shadow-ledger transition-[transform,background-color,border-color] duration-150 hover:border-ledger-forest/35 hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
+                  className="inline-flex min-h-[52px] shrink-0 items-center justify-center whitespace-nowrap rounded-2xl border border-ledger-border bg-ledger-surface px-6 text-[15px] font-semibold text-ledger-ink shadow-ledger transition-[transform,background-color,border-color] duration-150 hover:border-ledger-forest/35 hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
                 >
                   {t.common.signIn}
                 </Link>
                 <Link
                   href="/download"
-                  className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-ledger-glassBorder bg-ledger-recessed/70 px-5 text-[15px] font-semibold text-ledger-accentInk transition hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
+                  className="inline-flex min-h-[52px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-ledger-glassBorder bg-ledger-recessed/70 px-5 text-[15px] font-semibold text-ledger-accentInk transition hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
                 >
-                  <Download size={16} aria-hidden="true" />
+                  <Download size={16} aria-hidden="true" className="shrink-0" />
                   <span>{t.welcome.downloadApk}</span>
                   {apkVersion ? (
-                    <span className="rounded-lg bg-ledger-forest/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-ledger-accentInk">
+                    <span className="shrink-0 rounded-lg bg-ledger-forest/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-ledger-accentInk">
                       {apkVersion}
                     </span>
                   ) : null}
