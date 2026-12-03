@@ -361,13 +361,19 @@ export function CreateWastePostForm({
       voiceAutoStopRef.current = setTimeout(() => {
         stopVoiceRecording();
       }, 30_000);
-    } catch {
+    } catch (err) {
       cleanupVoiceResources();
       setVoiceState("idle");
+      const errorName = err instanceof DOMException ? err.name : "";
+      const isNoDevice =
+        errorName === "NotFoundError" || errorName === "DevicesNotFoundError";
       setVoiceNotice({
         kind: "warning",
-        text:
-          lang === "bn"
+        text: isNoDevice
+          ? lang === "bn"
+            ? "এই ডিভাইসে কোনো মাইক্রোফোন পাওয়া যায়নি। অনুগ্রহ করে নিজে তথ্য লিখুন।"
+            : "No microphone found on this device. Please fill in manually."
+          : lang === "bn"
             ? "মাইক্রোফোনের অনুমতি পাওয়া যায়নি। সেটিংস থেকে অনুমতি দিন বা নিজে লিখুন।"
             : "Microphone permission denied or unavailable. Please allow access or fill in manually.",
       });
