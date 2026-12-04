@@ -21,7 +21,11 @@ import { apiFetch } from "@/lib/api-client";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
-import { broadcastRealtimeEvent, useRealtimeEvents } from "@/lib/use-realtime";
+import {
+  broadcastRealtimeEvent,
+  isSignalOnlyEvent,
+  useRealtimeEvents,
+} from "@/lib/use-realtime";
 import type {
   CommunityCommentItem,
   CommunityPostItem,
@@ -218,6 +222,15 @@ export function CommunityFeed({
   }, [loading, posts, sort, buildFeedParams]);
 
   const sseConnected = useRealtimeEvents((event) => {
+    if (isSignalOnlyEvent(event)) {
+      if (event.type === "community:post_deleted") {
+        const { postId } = event.payload;
+        setPosts((prev) => prev.filter((p) => p.id !== postId));
+      } else {
+        void syncFeedSnapshot();
+      }
+      return;
+    }
     switch (event.type) {
       case "community:post_liked": {
         const { postId, likeCount, actorId, liked } = event.payload;

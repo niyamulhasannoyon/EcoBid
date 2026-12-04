@@ -21,7 +21,7 @@ import { apiFetch } from "@/lib/api-client";
 import { COMMENT_MAX_LENGTH } from "@/lib/community-config";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
-import { useRealtimeEvents } from "@/lib/use-realtime";
+import { isSignalOnlyEvent, useRealtimeEvents } from "@/lib/use-realtime";
 import type {
   CommentSort,
   CommunityCommentItem,
@@ -134,6 +134,18 @@ export function CommentSheet({
   const sseConnected = useRealtimeEvents(
     (event) => {
       if (!post) return;
+      if (isSignalOnlyEvent(event)) {
+        if (
+          event.payload.postId === post.id &&
+          (event.type === "community:post_commented" ||
+            event.type === "community:comment_updated" ||
+            event.type === "community:comment_deleted" ||
+            event.type === "community:comment_liked")
+        ) {
+          void loadComments(undefined, true);
+        }
+        return;
+      }
       if (
         event.type === "community:post_commented" &&
         event.payload.postId === post.id

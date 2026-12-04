@@ -17,7 +17,7 @@ import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { getDashboardPathForRole } from "@/lib/geo";
 import { useForegroundPolling } from "@/lib/use-polling";
-import { useRealtimeEvents } from "@/lib/use-realtime";
+import { isSignalOnlyEvent, useRealtimeEvents } from "@/lib/use-realtime";
 import type {
   CommunityCommentItem,
   CommunityPostItem,
@@ -99,6 +99,12 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
 
   const sseConnected = useRealtimeEvents(
     (event) => {
+      if (isSignalOnlyEvent(event)) {
+        if (event.payload.postId === postId) {
+          void loadPost(false);
+        }
+        return;
+      }
       if (
         event.type === "community:post_liked" &&
         event.payload.postId === postId

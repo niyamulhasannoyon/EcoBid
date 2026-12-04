@@ -548,6 +548,39 @@ export function registerAppUrlOpenListener(
   };
 }
 
+export function registerAppStateChangeListener(
+  onStateChange: (isActive: boolean) => void,
+): () => void {
+  if (!Capacitor.isNativePlatform()) {
+    return () => {};
+  }
+
+  let removed = false;
+  let listenerHandle: { remove: () => Promise<void> } | null = null;
+
+  void App.addListener("appStateChange", ({ isActive }) => {
+    if (!removed) {
+      onStateChange(isActive);
+    }
+  })
+    .then((handle) => {
+      if (removed) {
+        void handle.remove().catch(() => {});
+      } else {
+        listenerHandle = handle;
+      }
+    })
+    .catch(() => {});
+
+  return () => {
+    removed = true;
+    if (listenerHandle) {
+      void listenerHandle.remove().catch(() => {});
+      listenerHandle = null;
+    }
+  };
+}
+
 export async function saveLanguagePreference(lang: "en" | "bn"): Promise<void> {
   try {
     if (typeof window !== "undefined") {
