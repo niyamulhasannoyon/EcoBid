@@ -11,12 +11,9 @@ import {
   LogOut,
   Mail,
   MapPin,
-  Moon,
   Phone,
-  RefreshCw,
   ShieldCheck,
   Star,
-  Sun,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
@@ -24,11 +21,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
-import { useTheme } from "@/components/theme/theme-provider";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Field, SelectField, TextareaField } from "@/components/ui/field";
-import { LanguageToggle } from "@/components/ui/language-toggle";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { DISPUTE_REASONS, SERVICE_RADII_KM } from "@/lib/constants";
@@ -489,15 +484,13 @@ export function useProfileTabReturnEffect(onOpenProfileTab: () => void) {
   }, [onOpenProfileTab, showToast]);
 }
 
-export function ProfileTab({
-  onRefresh,
-  refreshing = false,
-}: {
-  onRefresh?: () => void;
-  refreshing?: boolean;
-} = {}) {
+export function ProfileTab(
+  _props: {
+    onRefresh?: () => void;
+    refreshing?: boolean;
+  } = {},
+) {
   const { user, setUser, logout } = useAuth();
-  const { theme, setTheme } = useTheme();
   const { lang, t } = useLanguage();
   const { showToast } = useToast();
   const router = useRouter();
@@ -933,83 +926,6 @@ export function ProfileTab({
           )}
         </Button>
       </form>
-
-      {/* Language Card */}
-      <section className="flex items-center justify-between gap-3 rounded-2xl border border-ledger-border bg-ledger-surface px-4 py-3 shadow-ledger">
-        <span className="text-sm font-bold text-ledger-ink">
-          {t.profile.languageLabel}
-        </span>
-        <LanguageToggle size="md" />
-      </section>
-
-      {/* Appearance Card */}
-      <section className="flex items-center justify-between gap-3 rounded-2xl border border-ledger-border bg-ledger-surface px-4 py-3 shadow-ledger">
-        <span className="text-sm font-bold text-ledger-ink">
-          {t.profile.themeLabel}
-        </span>
-        <div
-          role="radiogroup"
-          aria-label={t.profile.themeLabel}
-          className="grid grid-cols-2 gap-1 rounded-xl bg-ledger-recessed p-1"
-        >
-          <button
-            type="button"
-            role="radio"
-            aria-checked={theme === "light"}
-            onClick={() => {
-              void triggerHaptic("light");
-              setTheme("light");
-            }}
-            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
-              theme === "light"
-                ? "bg-ledger-surface text-ledger-ink shadow-sm"
-                : "text-ledger-muted hover:text-ledger-ink"
-            }`}
-          >
-            <Sun size={14} /> {t.common.lightMode}
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={theme === "dark"}
-            onClick={() => {
-              void triggerHaptic("light");
-              setTheme("dark");
-            }}
-            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
-              theme === "dark"
-                ? "bg-ledger-surface text-ledger-ink shadow-sm"
-                : "text-ledger-muted hover:text-ledger-ink"
-            }`}
-          >
-            <Moon size={14} /> {t.common.darkMode}
-          </button>
-        </div>
-      </section>
-
-      {/* Refresh Data (for desktop / non-touch users) */}
-      {onRefresh ? (
-        <section className="flex items-center justify-between gap-3 rounded-2xl border border-ledger-border bg-ledger-surface px-4 py-3 shadow-ledger">
-          <span className="text-sm font-bold text-ledger-ink">
-            {t.common.refresh}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              void triggerHaptic("light");
-              onRefresh();
-            }}
-            disabled={refreshing}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-border/60 active:scale-95 disabled:opacity-50"
-          >
-            <RefreshCw
-              size={14}
-              className={refreshing ? "animate-spin text-ledger-accentInk" : ""}
-            />
-            {refreshing ? t.common.loading : t.common.refresh}
-          </button>
-        </section>
-      ) : null}
 
       {/* Sign out */}
       <div className="pt-1">
