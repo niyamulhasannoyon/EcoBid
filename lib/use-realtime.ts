@@ -15,7 +15,17 @@ export type CommunitySignalEventType = Extract<
 
 export type MarketplaceSignalEventType = Extract<
   RealtimeEvent,
-  { type: `marketplace:${string}` }
+  {
+    type:
+      | "marketplace:bid_created"
+      | "marketplace:bid_accepted"
+      | "marketplace:pickup_updated";
+  }
+>["type"];
+
+export type ChatSignalEventType = Extract<
+  RealtimeEvent,
+  { type: "marketplace:bid_message" | "marketplace:bid_messages_read" }
 >["type"];
 
 export type AdminUpdatedScope = Extract<
@@ -27,6 +37,11 @@ export type RealtimeSignalOnlyEvent =
   | {
       type: CommunitySignalEventType | MarketplaceSignalEventType;
       payload: { postId: string };
+      signalOnly: true;
+    }
+  | {
+      type: ChatSignalEventType;
+      payload: { bidId: string; postId: string };
       signalOnly: true;
     };
 
@@ -56,6 +71,11 @@ const MARKETPLACE_SIGNAL_TYPES = new Set<MarketplaceSignalEventType>([
   "marketplace:bid_created",
   "marketplace:bid_accepted",
   "marketplace:pickup_updated",
+]);
+
+const CHAT_SIGNAL_TYPES = new Set<ChatSignalEventType>([
+  "marketplace:bid_message",
+  "marketplace:bid_messages_read",
 ]);
 
 const ADMIN_SCOPES = new Set<AdminUpdatedScope>([
@@ -103,12 +123,13 @@ let activeUserRole: string | null = null;
 let rtdbConnectedUnsub: (() => void) | null = null;
 let loggedRtdbError = false;
 const rtdbChannels: Record<
-  "community" | "marketplace" | "user" | "admin",
+  "community" | "marketplace" | "user" | "chat" | "admin",
   RtdbChannelState
 > = {
   community: createChannelState(),
   marketplace: createChannelState(),
   user: createChannelState(),
+  chat: createChannelState(),
   admin: createChannelState(),
 };
 
@@ -293,8 +314,23 @@ function syncRtdbSubscriptions() {
         });
       }
     });
+
+    const chatPath = `signals/chats/${encodeURIComponent(userId)}`;
+    subscribeRtdbChannel(db, rtdbChannels.chat, chatPath, (val) => {
+      const type = typeof val.type === "string" ? val.type : "";
+      const bidId = typeof val.bidId === "string" ? val.bidId : "";
+      const postId = typeof val.postId === "string" ? val.postId : "";
+      if (bidId && postId && CHAT_SIGNAL_TYPES.has(type as ChatSignalEventType)) {
+        dispatchRealtimeEvent({
+          type: type as ChatSignalEventType,
+          payload: { bidId, postId },
+          signalOnly: true,
+        });
+      }
+    });
   } else {
     detachChannel(rtdbChannels.user, true);
+    detachChannel(rtdbChannels.chat, true);
   }
 
   if (activeUserRole === "ADMIN") {
@@ -324,6 +360,7 @@ function pauseRtdbSubscriptions(resetBaselines: boolean) {
   detachChannel(rtdbChannels.community, resetBaselines);
   detachChannel(rtdbChannels.marketplace, resetBaselines);
   detachChannel(rtdbChannels.user, resetBaselines);
+  detachChannel(rtdbChannels.chat, resetBaselines);
   detachChannel(rtdbChannels.admin, resetBaselines);
   setConnectionState(false);
 }

@@ -6,6 +6,7 @@ import {
   successResponse,
   validationErrorResponse,
 } from "@/lib/api-response";
+import { getUnreadChatCountsByBidIds } from "@/lib/chat-service";
 import { prisma } from "@/lib/db";
 import { fullPostInclude, serializeWastePost } from "@/lib/post-serializer";
 import { publishRealtimeEvent } from "@/lib/realtime-bus";
@@ -50,11 +51,17 @@ export async function GET(request: NextRequest) {
         orderBy: { createdAt: "desc" },
       });
 
+      const unreadChatMap = await getUnreadChatCountsByBidIds(
+        posts.flatMap((p) => p.bids.map((b) => b.id)),
+        user.id,
+      );
+
       const serialized = posts.map((post) =>
         serializeWastePost(post, {
           userId: user.id,
           lat: user.lat,
           lng: user.lng,
+          unreadChatMap,
         }),
       );
 
@@ -146,11 +153,18 @@ export async function GET(request: NextRequest) {
         ? (pageRows[pageRows.length - 1]?.id ?? null)
         : null;
 
+      const unreadChatMap = await getUnreadChatCountsByBidIds(
+        [...pageRows, ...assignedPosts]
+          .flatMap((p) => p.bids.filter((b) => b.recyclerId === user.id).map((b) => b.id)),
+        user.id,
+      );
+
       const serializeForRecycler = (post: (typeof openPosts)[number]) =>
         serializeWastePost(post, {
           userId: user.id,
           lat: user.lat,
           lng: user.lng,
+          unreadChatMap,
         });
 
       const feedPosts = pageRows.map(serializeForRecycler).filter((post) => {

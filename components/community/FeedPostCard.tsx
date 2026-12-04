@@ -37,6 +37,7 @@ interface FeedPostCardProps {
   onReportPost: (post: CommunityPostItem) => void;
   onInspectPhotos: (images: string[], index: number, title: string) => void;
   onOpenBid?: (post: CommunityPostItem) => void;
+  onOpenBidChat?: (post: CommunityPostItem) => void;
   onCancelPost?: (post: CommunityPostItem) => void;
   cancelBusy?: boolean;
 }
@@ -85,6 +86,7 @@ export function FeedPostCard({
   onReportPost,
   onInspectPhotos,
   onOpenBid,
+  onOpenBidChat,
   onCancelPost,
   cancelBusy = false,
 }: FeedPostCardProps) {
@@ -296,6 +298,7 @@ export function FeedPostCard({
           onOpenLikes={onOpenLikes}
           onShare={onShare}
           onOpenBid={onOpenBid}
+          onOpenBidChat={onOpenBidChat}
           onCancelPost={onCancelPost}
           cancelBusy={cancelBusy}
         />

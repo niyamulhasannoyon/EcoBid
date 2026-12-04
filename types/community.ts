@@ -22,7 +22,8 @@ export type NotificationType =
   | "NEW_BID"
   | "BID_ACCEPTED"
   | "POST_SOLD"
-  | "MODERATION_WARNING";
+  | "MODERATION_WARNING"
+  | "NEW_BID_MESSAGE";
 
 export interface CommunitySellerSummary {
   id: string;
@@ -70,6 +71,7 @@ export interface CommunityCommentItem {
 export interface CommunityBidSummary {
   count: number;
   topPricePerKg: number | null;
+  unreadChatCount?: number;
 }
 
 export interface CommunityMyBid {
@@ -81,6 +83,7 @@ export interface CommunityMyBid {
   status: BidStatus;
   createdAt: string;
   updatedAt: string;
+  unreadChatCount?: number;
 }
 
 export interface CommunityPostItem {
@@ -112,6 +115,7 @@ export interface NotificationItem {
   id: string;
   type: NotificationType;
   postId: string | null;
+  bidId?: string | null;
   commentId: string | null;
   readAt: string | null;
   createdAt: string;

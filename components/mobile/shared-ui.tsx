@@ -11,6 +11,7 @@ import {
   LogOut,
   Mail,
   MapPin,
+  MessageCircle,
   Phone,
   ShieldCheck,
   Star,
@@ -130,6 +131,8 @@ export function OtpHandoverPassCard({
   ratePerKg,
   eta,
   showDetailsLink = true,
+  onOpenChat,
+  unreadChatCount = 0,
 }: {
   postId: string;
   title?: string;
@@ -140,8 +143,18 @@ export function OtpHandoverPassCard({
   ratePerKg?: number | null;
   eta?: string | null;
   showDetailsLink?: boolean;
+  onOpenChat?: () => void;
+  unreadChatCount?: number;
 }) {
   const { lang, t } = useLanguage();
+  const actionCount =
+    (buyerPhone ? 1 : 0) + (onOpenChat ? 1 : 0) + (showDetailsLink ? 1 : 0);
+  const gridColsClass =
+    actionCount >= 3
+      ? "grid-cols-3"
+      : actionCount === 2
+        ? "grid-cols-2"
+        : "grid-cols-1";
   return (
     <section
       aria-label={t.household.pickupOtpTitle}
@@ -198,28 +211,44 @@ export function OtpHandoverPassCard({
           </span>
         </div>
 
-        {buyerPhone || showDetailsLink ? (
-          <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+        {actionCount > 0 ? (
+          <div className={`mt-3.5 grid gap-2 ${gridColsClass}`}>
             {buyerPhone ? (
               <a
                 href={`tel:${buyerPhone}`}
                 onClick={() => void triggerHaptic("light")}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl bg-ledger-forest px-3 text-xs font-semibold text-ledger-forestInk shadow-ledger transition hover:bg-ledger-forestHover active:scale-[0.98] ${
-                  showDetailsLink ? "" : "col-span-2"
-                }`}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl bg-ledger-forest px-2.5 text-xs font-semibold text-ledger-forestInk shadow-ledger transition hover:bg-ledger-forestHover active:scale-[0.98]"
               >
-                <Phone size={14} /> {t.household.callBuyer}
+                <Phone size={14} className="shrink-0" />
+                <span className="truncate">{t.household.callBuyer}</span>
               </a>
+            ) : null}
+            {onOpenChat ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerHaptic("light");
+                  onOpenChat();
+                }}
+                className="relative inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-ledger-glassBorder bg-ledger-forest/10 px-2.5 text-xs font-semibold text-ledger-accentInk transition hover:bg-ledger-forest/15 active:scale-[0.98]"
+              >
+                <MessageCircle size={14} className="shrink-0" />
+                <span className="truncate">{t.chat.chatButton}</span>
+                {unreadChatCount > 0 ? (
+                  <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-forest px-1 font-mono text-[10px] font-bold tabular-nums text-ledger-forestInk">
+                    {unreadChatCount > 9 ? "9+" : unreadChatCount}
+                  </span>
+                ) : null}
+              </button>
             ) : null}
             {showDetailsLink ? (
               <Link
                 href={`/dashboard/household/posts/${postId}`}
                 onClick={() => void triggerHaptic("light")}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-2xl border border-ledger-border bg-ledger-surface px-3 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.98] ${
-                  buyerPhone ? "" : "col-span-2"
-                }`}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-2xl border border-ledger-border bg-ledger-surface px-2.5 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.98]"
               >
-                {t.common.details} <ChevronRight size={14} />
+                <span className="truncate">{t.common.details}</span>
+                <ChevronRight size={14} className="shrink-0" />
               </Link>
             ) : null}
           </div>

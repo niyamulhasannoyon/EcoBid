@@ -3,6 +3,7 @@
 import { Bell, CheckCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,8 @@ function formatNotificationText(item: NotificationItem): string {
       return `Your bid was accepted for ${postTitle}`;
     case "POST_SOLD":
       return `Pickup completed & settled for ${postTitle}`;
+    case "NEW_BID_MESSAGE":
+      return `${actor} sent a message on ${postTitle}`;
     case "MODERATION_WARNING":
       return "ReValue moderation notice: please review community guidelines.";
     default:
@@ -43,6 +46,7 @@ export function NotificationBell({
 }: {
   variant?: "boxed" | "ghost";
 } = {}) {
+  const { user } = useAuth();
   const { lang, t } = useLanguage();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -117,6 +121,20 @@ export function NotificationBell({
       setUnreadCount((c) => Math.max(0, c - 1));
     }
     setOpen(false);
+    if (item.type === "NEW_BID_MESSAGE" && item.bidId) {
+      if (user?.role === "HOUSEHOLD" && item.postId) {
+        router.push(
+          `/dashboard/household/posts/${item.postId}?chatBidId=${encodeURIComponent(item.bidId)}`,
+        );
+        return;
+      }
+      if (user?.role === "RECYCLER") {
+        router.push(
+          `/dashboard/recycler?tab=bids&chatBidId=${encodeURIComponent(item.bidId)}`,
+        );
+        return;
+      }
+    }
     if (item.postId) {
       router.push(`/community/posts/${item.postId}`);
     }

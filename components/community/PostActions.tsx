@@ -28,6 +28,7 @@ interface PostActionsProps {
   onOpenLikes?: (post: CommunityPostItem) => void;
   onShare: (post: CommunityPostItem) => void;
   onOpenBid?: (post: CommunityPostItem) => void;
+  onOpenBidChat?: (post: CommunityPostItem) => void;
   onCancelPost?: (post: CommunityPostItem) => void;
   cancelBusy?: boolean;
 }
@@ -43,6 +44,7 @@ export function PostActions({
   onOpenLikes,
   onShare,
   onOpenBid,
+  onOpenBidChat,
   onCancelPost,
   cancelBusy = false,
 }: PostActionsProps) {
@@ -76,27 +78,90 @@ export function PostActions({
   const isOpen = post.status === "OPEN";
   const showBidButton =
     viewerRole === "RECYCLER" && isOpen && Boolean(onOpenBid);
+  const showPostBidChatOnly =
+    viewerRole === "RECYCLER" &&
+    !isOpen &&
+    Boolean(post.myBid) &&
+    Boolean(onOpenBidChat);
   const showOwnerManage = post.isOwner;
+  const myUnreadCount = post.myBid?.unreadChatCount ?? 0;
+  const ownerUnreadCount = post.bidSummary.unreadChatCount ?? 0;
 
   return (
     <div className="space-y-2">
       {/* Primary Conversion / Owner Controls */}
       {showBidButton ? (
+        post.myBid && onOpenBidChat ? (
+          <div className="flex items-center gap-2">
+            <Button
+              className="flex-1"
+              disabled={!isVerifiedRecycler || isSuspended}
+              variant="secondary"
+              onClick={() => {
+                void triggerHaptic("light");
+                onOpenBid?.(post);
+              }}
+            >
+              <Gavel size={16} aria-hidden="true" />
+              {!isVerifiedRecycler
+                ? t.recycler.pendingBadge
+                : `${t.recycler.updateBid} · ৳${post.myBid.pricePerKg}${t.common.perKg}`}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                void triggerHaptic("light");
+                onOpenBidChat(post);
+              }}
+              className="relative shrink-0 px-4"
+            >
+              <MessageCircle size={16} aria-hidden="true" />
+              <span>{t.chat.chatButton}</span>
+              {myUnreadCount > 0 ? (
+                <span className="ml-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-white px-1.5 font-mono text-[10px] font-extrabold tabular-nums text-emerald-950">
+                  {myUnreadCount > 9 ? "9+" : myUnreadCount}
+                </span>
+              ) : null}
+            </Button>
+          </div>
+        ) : (
+          <Button
+            className="w-full"
+            disabled={!isVerifiedRecycler || isSuspended}
+            variant={post.myBid ? "secondary" : "primary"}
+            onClick={() => {
+              void triggerHaptic("light");
+              onOpenBid?.(post);
+            }}
+          >
+            <Gavel size={16} aria-hidden="true" />
+            {!isVerifiedRecycler
+              ? t.recycler.pendingBadge
+              : post.myBid
+                ? `${t.recycler.updateBid} · ৳${post.myBid.pricePerKg}${t.common.perKg}`
+                : t.recycler.placeBid}
+          </Button>
+        )
+      ) : null}
+
+      {showPostBidChatOnly ? (
         <Button
+          type="button"
+          variant="secondary"
           className="w-full"
-          disabled={!isVerifiedRecycler || isSuspended}
-          variant={post.myBid ? "secondary" : "primary"}
           onClick={() => {
             void triggerHaptic("light");
-            onOpenBid?.(post);
+            onOpenBidChat?.(post);
           }}
         >
-          <Gavel size={16} aria-hidden="true" />
-          {!isVerifiedRecycler
-            ? t.recycler.pendingBadge
-            : post.myBid
-              ? `${t.recycler.updateBid} · ৳${post.myBid.pricePerKg}${t.common.perKg}`
-              : t.recycler.placeBid}
+          <MessageCircle size={16} aria-hidden="true" />
+          <span>{t.chat.chatWithSeller}</span>
+          {myUnreadCount > 0 ? (
+            <span className="ml-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-ledger-forest px-1.5 font-mono text-[10px] font-bold tabular-nums text-ledger-forestInk">
+              {myUnreadCount > 9 ? "9+" : myUnreadCount}
+            </span>
+          ) : null}
         </Button>
       ) : null}
 
@@ -108,7 +173,15 @@ export function PostActions({
             className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-ledger-border bg-ledger-recessed/70 px-3 text-xs font-bold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.98]"
           >
             <Settings2 size={15} aria-hidden="true" />
-            {lang === "bn" ? "অফার দেখুন" : "Manage bids"} ({post.bidSummary.count})
+            <span>
+              {lang === "bn" ? "অফার দেখুন" : "Manage bids"} ({post.bidSummary.count})
+            </span>
+            {ownerUnreadCount > 0 ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-ledger-forest px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-ledger-forestInk">
+                <MessageCircle size={10} />
+                {ownerUnreadCount > 9 ? "9+" : ownerUnreadCount}
+              </span>
+            ) : null}
           </Link>
           {isOpen && onCancelPost && !isSuspended ? (
             <Button

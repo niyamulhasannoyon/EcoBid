@@ -1,6 +1,12 @@
 "use client";
 
-import { LoaderCircle, Minus, Plus } from "lucide-react";
+import {
+  CheckCircle2,
+  LoaderCircle,
+  MessageCircle,
+  Minus,
+  Plus,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
@@ -22,6 +28,7 @@ export interface BidTargetPost {
   estimatedWeightKg: number;
   topPricePerKg?: number | null;
   myBid?: {
+    id?: string;
     pricePerKg: number;
     pickupEta: string | null;
     note: string | null;
@@ -34,6 +41,7 @@ interface BidBottomSheetProps {
   marketRate?: MarketRateItem;
   onClose: () => void;
   onSuccess?: () => Promise<void> | void;
+  onOpenChat?: (bidId: string) => void;
 }
 
 export function BidBottomSheet({
@@ -42,6 +50,7 @@ export function BidBottomSheet({
   marketRate,
   onClose,
   onSuccess,
+  onOpenChat,
 }: BidBottomSheetProps) {
   const { lang, t } = useLanguage();
   const { showToast } = useToast();
@@ -51,6 +60,7 @@ export function BidBottomSheet({
   const [showNote, setShowNote] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [submittedBidId, setSubmittedBidId] = useState<string | null>(null);
 
   const meta = post ? WASTE_CATEGORY_META[post.category] : null;
   const refMin = marketRate?.minPriceBdt ?? meta?.defaultMin ?? 10;
@@ -68,6 +78,7 @@ export function BidBottomSheet({
     setBidNote(post.myBid?.note ?? "");
     setShowNote(Boolean(post.myBid?.note));
     setError("");
+    setSubmittedBidId(null);
   }, [open, post, refMin]);
 
   const quickPrices = useMemo(() => {
@@ -98,7 +109,9 @@ export function BidBottomSheet({
     setBusy(true);
     setError("");
     try {
-      const { response, result } = await apiFetch(`/api/posts/${post.id}/bids`, {
+      const { response, result } = await apiFetch<{
+        bid?: { id: string };
+      }>(`/api/posts/${post.id}/bids`, {
         method: "POST",
         body: JSON.stringify({
           pricePerKg: Number(pricePerKg),
@@ -116,8 +129,14 @@ export function BidBottomSheet({
         title: post.myBid ? "Offer updated" : "Offer sent",
         description: `৳${pricePerKg}/kg · Est. ৳${estimatedTotal}`,
       });
-      onClose();
-      if (onSuccess) await onSuccess();
+      const nextBidId = result.data?.bid?.id ?? post.myBid?.id ?? null;
+      if (onOpenChat && nextBidId) {
+        setSubmittedBidId(nextBidId);
+        if (onSuccess) void onSuccess();
+      } else {
+        onClose();
+        if (onSuccess) await onSuccess();
+      }
     } catch {
       setError("Connection error. Try again.");
       void triggerHaptic("error");
@@ -138,6 +157,46 @@ export function BidBottomSheet({
       }
     >
       {post ? (
+        submittedBidId && onOpenChat ? (
+          <div className="space-y-4 py-2 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-ledger-forest/12 text-ledger-accentInk">
+              <CheckCircle2 size={26} />
+            </div>
+            <div>
+              <h3 className="text-base font-extrabold text-ledger-ink">
+                {t.chat.bidSentChatTitle}
+              </h3>
+              <p className="mt-1 font-mono text-xs font-bold tabular-nums text-ledger-accentInk">
+                ৳{pricePerKg}
+                {t.common.perKg} · Est. ৳{estimatedTotal} · {pickupEta}
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-ledger-secondary">
+                {t.chat.bidSentChatSubtitle}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onClose}
+              >
+                {t.chat.doneBtn}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  const id = submittedBidId;
+                  onClose();
+                  onOpenChat(id);
+                }}
+              >
+                <MessageCircle size={16} />
+                {t.chat.openChatNow}
+              </Button>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Guide & Current Top Bid */}
           <div className="flex items-center justify-between rounded-xl border border-ledger-border bg-ledger-recessed px-3.5 py-2 text-xs">
@@ -287,19 +346,39 @@ export function BidBottomSheet({
             </p>
           ) : null}
 
-          <Button type="submit" disabled={busy} className="w-full">
-            {busy ? (
-              <>
-                <LoaderCircle size={16} className="animate-spin" />{" "}
-                {t.recycler.submittingBid}
-              </>
-            ) : post.myBid ? (
-              `${t.recycler.updateBid} · ৳${estimatedTotal}`
-            ) : (
-              `${t.recycler.submitBid} · ৳${estimatedTotal}`
-            )}
-          </Button>
+          <div className="flex items-center gap-2">
+            {post.myBid?.id && onOpenChat ? (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  const id = post.myBid?.id;
+                  if (!id) return;
+                  onClose();
+                  onOpenChat(id);
+                }}
+                className="shrink-0"
+              >
+                <MessageCircle size={16} />
+                {t.chat.chatButton}
+              </Button>
+            ) : null}
+            <Button type="submit" disabled={busy} className="flex-1">
+              {busy ? (
+                <>
+                  <LoaderCircle size={16} className="animate-spin" />{" "}
+                  {t.recycler.submittingBid}
+                </>
+              ) : post.myBid ? (
+                `${t.recycler.updateBid} · ৳${estimatedTotal}`
+              ) : (
+                `${t.recycler.submitBid} · ৳${estimatedTotal}`
+              )}
+            </Button>
+          </div>
         </form>
+        )
       ) : null}
     </BottomSheet>
   );

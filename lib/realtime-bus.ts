@@ -92,6 +92,25 @@ export type RealtimeEvent =
       };
     }
   | {
+      type: "marketplace:bid_message";
+      payload: {
+        bidId: string;
+        postId: string;
+        senderId: string;
+        recipientId: string;
+        messageId: string;
+      };
+    }
+  | {
+      type: "marketplace:bid_messages_read";
+      payload: {
+        bidId: string;
+        postId: string;
+        readerId: string;
+        recipientId: string;
+      };
+    }
+  | {
       type: "notifications:new";
       payload: {
         userId: string;
@@ -125,6 +144,15 @@ export type RtdbSignalTarget =
   | {
       path: `/signals/users/${string}.json`;
       body: { type: "notifications:new"; ts: number };
+    }
+  | {
+      path: `/signals/chats/${string}.json`;
+      body: {
+        type: "marketplace:bid_message" | "marketplace:bid_messages_read";
+        bidId: string;
+        postId: string;
+        ts: number;
+      };
     }
   | {
       path: "/signals/admin.json";
@@ -300,6 +328,17 @@ export function mapEventToRtdbSignal(
         path: "/signals/marketplace.json",
         body: {
           type: event.type,
+          postId: event.payload.postId,
+          ts,
+        },
+      };
+    case "marketplace:bid_message":
+    case "marketplace:bid_messages_read":
+      return {
+        path: `/signals/chats/${encodeURIComponent(event.payload.recipientId)}.json`,
+        body: {
+          type: event.type,
+          bidId: event.payload.bidId,
           postId: event.payload.postId,
           ts,
         },

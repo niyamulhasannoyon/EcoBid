@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { errorResponse, getErrorMessage, successResponse } from "@/lib/api-response";
+import { getUnreadChatCountsByBidIds } from "@/lib/chat-service";
 import { prisma } from "@/lib/db";
 import { authenticateRequest } from "@/lib/server-auth";
 
@@ -32,6 +33,11 @@ export async function GET(request: NextRequest) {
       orderBy: { updatedAt: "desc" },
     });
 
+    const unreadChatMap = await getUnreadChatCountsByBidIds(
+      bids.map((b) => b.id),
+      auth.user.id,
+    );
+
     const formatted = bids.map((bid) => ({
       id: bid.id,
       postId: bid.postId,
@@ -41,6 +47,7 @@ export async function GET(request: NextRequest) {
       note: bid.note,
       pickupEta: bid.pickupEta,
       status: bid.status,
+      unreadChatCount: unreadChatMap.get(bid.id) ?? 0,
       createdAt: bid.createdAt.toISOString(),
       updatedAt: bid.updatedAt.toISOString(),
       post: {

@@ -6,6 +6,7 @@ import {
   validationErrorResponse,
 } from "@/lib/api-response";
 import { createNotificationRecord } from "@/lib/community-service";
+import { recordBidSystemEvent } from "@/lib/chat-service";
 import { prisma } from "@/lib/db";
 import { sendPushToUser } from "@/lib/push-notifications";
 import { publishRealtimeEvent } from "@/lib/realtime-bus";
@@ -109,10 +110,20 @@ export async function POST(
         },
       });
 
+      const etaPart = parsed.data.pickupEta ? ` · ETA ${parsed.data.pickupEta}` : "";
+      await recordBidSystemEvent(tx, {
+        bidId: savedBid.id,
+        senderId: auth.user.id,
+        body: existingBid
+          ? `Offer updated to ৳${parsed.data.pricePerKg}/kg${etaPart}`
+          : `Offer placed: ৳${parsed.data.pricePerKg}/kg${etaPart}`,
+      });
+
       await createNotificationRecord(tx, {
         userId: post.sellerId,
         type: "NEW_BID",
         postId,
+        bidId: savedBid.id,
         actorId: auth.user.id,
       });
 

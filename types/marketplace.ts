@@ -49,6 +49,12 @@ export interface BidItem {
   status: BidStatus;
   createdAt: string;
   updatedAt: string;
+  unreadChatCount?: number;
+  lastMessagePreview?: {
+    body: string;
+    createdAt: string;
+    senderId: string;
+  } | null;
   recycler?: PartySummary;
 }
 

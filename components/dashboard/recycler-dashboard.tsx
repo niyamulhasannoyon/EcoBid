@@ -5,6 +5,7 @@ import {
   Banknote,
   Gavel,
   LoaderCircle,
+  MessageCircle,
   Minus,
   Navigation,
   Phone,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { BidChatSheet } from "@/components/chat/BidChatSheet";
 import {
   BidBottomSheet,
   type BidTargetPost,
@@ -70,6 +72,7 @@ interface RecyclerBidRecord {
   note: string | null;
   pickupEta: string | null;
   status: BidStatus;
+  unreadChatCount?: number;
   createdAt: string;
   updatedAt: string;
   post: {
@@ -190,6 +193,7 @@ export function RecyclerDashboard() {
   // Action busy for withdraw/start
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [editBidTarget, setEditBidTarget] = useState<BidTargetPost | null>(null);
+  const [chatBidId, setChatBidId] = useState<string | null>(null);
 
   // Rating & Dispute
   const [ratingTarget, setRatingTarget] = useState<{
@@ -233,9 +237,14 @@ export function RecyclerDashboard() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const tab = new URLSearchParams(window.location.search).get("tab");
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
+    const requestedChat = params.get("chatBidId");
     if (tab === "bids" || tab === "pickups" || tab === "profile" || tab === "community") {
       setActiveTab(tab);
+    }
+    if (requestedChat) {
+      setChatBidId(requestedChat);
     }
   }, []);
 
@@ -251,7 +260,9 @@ export function RecyclerDashboard() {
         event.type === "community:post_deleted" ||
         event.type === "marketplace:bid_created" ||
         event.type === "marketplace:bid_accepted" ||
-        event.type === "marketplace:pickup_updated"
+        event.type === "marketplace:pickup_updated" ||
+        event.type === "marketplace:bid_message" ||
+        event.type === "marketplace:bid_messages_read"
       ) {
         void loadData(false);
       }
@@ -503,7 +514,7 @@ export function RecyclerDashboard() {
                       <StatusBadge status={bid.status} />
                     </div>
 
-                    <div className="mt-3.5 flex items-center justify-between border-t border-ledger-border/70 pt-3">
+                    <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-ledger-border/70 pt-3">
                       <div>
                         <p className="font-mono text-sm font-extrabold tabular-nums text-ledger-ink">
                           ৳{bid.pricePerKg}
@@ -513,48 +524,68 @@ export function RecyclerDashboard() {
                           ~৳{bid.estimatedTotalBdt}
                         </p>
                       </div>
-                      {bid.status === "PENDING" ? (
-                        <div className="flex items-center gap-2">
-                          <Button
-                            size="small"
-                            variant="secondary"
-                            onClick={() =>
-                              setEditBidTarget({
-                                id: bid.post.id,
-                                title: bid.post.title,
-                                category: bid.post.category,
-                                estimatedWeightKg: bid.post.estimatedWeightKg,
-                                myBid: {
-                                  pricePerKg: bid.pricePerKg,
-                                  pickupEta: bid.pickupEta,
-                                  note: bid.note,
-                                },
-                              })
-                            }
-                          >
-                            {t.recycler.updateBid}
-                          </Button>
-                          <Button
-                            size="small"
-                            variant="danger"
-                            disabled={actionBusyId === bid.id}
-                            onClick={() => handleWithdrawBid(bid.id)}
-                          >
-                            {actionBusyId === bid.id ? (
-                              <LoaderCircle size={14} className="animate-spin" />
-                            ) : null}
-                            {t.recycler.withdrawBid}
-                          </Button>
-                        </div>
-                      ) : bid.status === "ACCEPTED" ? (
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button
                           size="small"
                           variant="secondary"
-                          onClick={() => setActiveTab("pickups")}
+                          onClick={() => {
+                            void triggerHaptic("light");
+                            setChatBidId(bid.id);
+                          }}
                         >
-                          {t.recycler.pickupsTab}
+                          <MessageCircle size={14} />
+                          <span>{t.chat.chatButton}</span>
+                          {(bid.unreadChatCount ?? 0) > 0 ? (
+                            <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-forest px-1 font-mono text-[10px] font-bold tabular-nums text-ledger-forestInk">
+                              {(bid.unreadChatCount ?? 0) > 9
+                                ? "9+"
+                                : bid.unreadChatCount}
+                            </span>
+                          ) : null}
                         </Button>
-                      ) : null}
+                        {bid.status === "PENDING" ? (
+                          <>
+                            <Button
+                              size="small"
+                              variant="secondary"
+                              onClick={() =>
+                                setEditBidTarget({
+                                  id: bid.post.id,
+                                  title: bid.post.title,
+                                  category: bid.post.category,
+                                  estimatedWeightKg: bid.post.estimatedWeightKg,
+                                  myBid: {
+                                    id: bid.id,
+                                    pricePerKg: bid.pricePerKg,
+                                    pickupEta: bid.pickupEta,
+                                    note: bid.note,
+                                  },
+                                })
+                              }
+                            >
+                              {t.recycler.updateBid}
+                            </Button>
+                            <Button
+                              size="small"
+                              variant="danger"
+                              disabled={actionBusyId === bid.id}
+                              onClick={() => handleWithdrawBid(bid.id)}
+                            >
+                              {actionBusyId === bid.id ? (
+                                <LoaderCircle size={14} className="animate-spin" />
+                              ) : null}
+                              {t.recycler.withdrawBid}
+                            </Button>
+                          </>
+                        ) : bid.status === "ACCEPTED" ? (
+                          <Button
+                            size="small"
+                            onClick={() => setActiveTab("pickups")}
+                          >
+                            {t.recycler.pickupsTab}
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
                   </article>
                 );
@@ -631,14 +662,39 @@ export function RecyclerDashboard() {
 
                     {post.status === "BID_ACCEPTED" ||
                     post.status === "PICKUP_IN_PROGRESS" ? (
-                      <div className="mt-2.5 grid grid-cols-2 gap-2">
+                      <div
+                        className={`mt-2.5 grid gap-2 ${
+                          post.acceptedBid ? "grid-cols-3" : "grid-cols-2"
+                        }`}
+                      >
                         {post.seller?.phone ? (
                           <a
                             href={`tel:${post.seller.phone}`}
-                            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-semibold text-ledger-ink transition active:scale-[0.98]"
+                            className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-ledger-border bg-ledger-surface px-2.5 text-xs font-semibold text-ledger-ink transition active:scale-[0.98]"
                           >
-                            <Phone size={14} /> {t.recycler.callSeller}
+                            <Phone size={14} className="shrink-0" />
+                            <span className="truncate">{t.recycler.callSeller}</span>
                           </a>
+                        ) : null}
+                        {post.acceptedBid ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void triggerHaptic("light");
+                              setChatBidId(post.acceptedBid!.id);
+                            }}
+                            className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-ledger-glassBorder bg-ledger-forest/10 px-2.5 text-xs font-semibold text-ledger-accentInk transition active:scale-[0.98]"
+                          >
+                            <MessageCircle size={14} className="shrink-0" />
+                            <span className="truncate">{t.chat.chatButton}</span>
+                            {(post.acceptedBid.unreadChatCount ?? 0) > 0 ? (
+                              <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-forest px-1 font-mono text-[10px] font-bold tabular-nums text-ledger-forestInk">
+                                {(post.acceptedBid.unreadChatCount ?? 0) > 9
+                                  ? "9+"
+                                  : post.acceptedBid.unreadChatCount}
+                              </span>
+                            ) : null}
+                          </button>
                         ) : null}
                         <a
                           href={
@@ -651,11 +707,12 @@ export function RecyclerDashboard() {
                           }
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-semibold text-ledger-ink transition active:scale-[0.98] ${
-                            post.seller?.phone ? "" : "col-span-2"
+                          className={`inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-ledger-border bg-ledger-surface px-2.5 text-xs font-semibold text-ledger-ink transition active:scale-[0.98] ${
+                            !post.seller?.phone && !post.acceptedBid ? "col-span-2" : ""
                           }`}
                         >
-                          <Navigation size={14} /> {t.recycler.directions}
+                          <Navigation size={14} className="shrink-0" />
+                          <span className="truncate">{t.recycler.directions}</span>
                         </a>
                       </div>
                     ) : null}
@@ -917,6 +974,29 @@ export function RecyclerDashboard() {
         }
         onClose={() => setEditBidTarget(null)}
         onSuccess={() => loadData(false)}
+        onOpenChat={(bidId) => setChatBidId(bidId)}
+      />
+
+      <BidChatSheet
+        open={Boolean(chatBidId)}
+        bidId={chatBidId}
+        onClose={() => setChatBidId(null)}
+        onMessagesRead={() => void loadData(false)}
+        onRequestUpdateBid={(thread) => {
+          setChatBidId(null);
+          setEditBidTarget({
+            id: thread.postId,
+            title: thread.post.title,
+            category: thread.post.category,
+            estimatedWeightKg: thread.post.estimatedWeightKg,
+            myBid: {
+              id: thread.bidId,
+              pricePerKg: thread.pricePerKg,
+              pickupEta: thread.pickupEta,
+              note: thread.bidNote,
+            },
+          });
+        }}
       />
     </MobileAppShell>
   );

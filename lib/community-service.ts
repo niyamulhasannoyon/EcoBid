@@ -21,6 +21,7 @@ import {
   validateCommentContent,
 } from "@/lib/community-moderation";
 import { prisma } from "@/lib/db";
+import { getUnreadChatCountsByBidIds } from "@/lib/chat-service";
 import { haversineDistanceKm } from "@/lib/geo";
 import {
   buildFeedPostSelect,
@@ -102,11 +103,19 @@ export async function createNotificationRecord(
     userId: string;
     type: NotificationType;
     postId?: string | null;
+    bidId?: string | null;
     commentId?: string | null;
     actorId?: string | null;
   },
 ) {
-  const { userId, type, postId = null, commentId = null, actorId = null } = params;
+  const {
+    userId,
+    type,
+    postId = null,
+    bidId = null,
+    commentId = null,
+    actorId = null,
+  } = params;
   if (actorId && actorId === userId) return;
 
   if (type === "POST_LIKED" && postId) {
@@ -135,11 +144,36 @@ export async function createNotificationRecord(
     }
   }
 
+  if (type === "NEW_BID_MESSAGE" && bidId) {
+    const chatBatchSince = new Date(Date.now() - 3 * 60 * 1000);
+    const existing = await tx.notification.findFirst({
+      where: {
+        userId,
+        type: "NEW_BID_MESSAGE",
+        bidId,
+        actorId,
+        readAt: null,
+        createdAt: { gte: chatBatchSince },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    });
+
+    if (existing) {
+      await tx.notification.update({
+        where: { id: existing.id },
+        data: { createdAt: new Date() },
+      });
+      return;
+    }
+  }
+
   await tx.notification.create({
     data: {
       userId,
       type,
       postId,
+      bidId,
       commentId,
       actorId,
     },
@@ -393,9 +427,15 @@ export async function getCommunityFeed(params: {
   }
 
   const sellerMap = new Map(pageRows.map((p) => [p.id, p.sellerId]));
-  const [recentCommentsMap, totalCount] = await Promise.all([
+  const relevantBidIds = pageRows.flatMap((p) =>
+    p.sellerId === viewer.userId
+      ? p.bids.map((b) => b.id)
+      : p.bids.filter((b) => b.recyclerId === viewer.userId).map((b) => b.id),
+  );
+  const [recentCommentsMap, totalCount, unreadChatMap] = await Promise.all([
     fetchRecentCommentsByPostIds(pageRows.map((p) => p.id), viewer, sellerMap),
     totalCountPromise,
+    getUnreadChatCountsByBidIds(relevantBidIds, viewer.userId),
   ]);
 
   const posts = pageRows.map((post) =>
@@ -403,6 +443,7 @@ export async function getCommunityFeed(params: {
       post,
       viewer,
       recentCommentsMap.get(post.id) ?? [],
+      unreadChatMap,
     ),
   );
 
@@ -430,16 +471,25 @@ export async function getCommunityPostById(
     throw new CommunityServiceError("NOT_FOUND", "Community post not found.", 404);
   }
 
-  const recentCommentsMap = await fetchRecentCommentsByPostIds(
-    [post.id],
-    viewer,
-    new Map([[post.id, post.sellerId]]),
-  );
+  const relevantBidIds =
+    post.sellerId === viewer.userId
+      ? post.bids.map((b) => b.id)
+      : post.bids.filter((b) => b.recyclerId === viewer.userId).map((b) => b.id);
+
+  const [recentCommentsMap, unreadChatMap] = await Promise.all([
+    fetchRecentCommentsByPostIds(
+      [post.id],
+      viewer,
+      new Map([[post.id, post.sellerId]]),
+    ),
+    getUnreadChatCountsByBidIds(relevantBidIds, viewer.userId),
+  ]);
 
   return serializeFeedPost(
     post,
     viewer,
     recentCommentsMap.get(post.id) ?? [],
+    unreadChatMap,
   );
 }
 
@@ -1158,6 +1208,7 @@ export async function listUserNotifications(params: {
       id: n.id,
       type: n.type,
       postId: n.postId,
+      bidId: n.bidId ?? null,
       commentId: n.commentId,
       readAt: n.readAt ? n.readAt.toISOString() : null,
       createdAt: n.createdAt.toISOString(),

@@ -3,6 +3,7 @@
 import { ArrowLeft, Moon, Sun } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ChatInboxButton } from "@/components/chat/ChatInboxSheet";
 import { NotificationBell } from "@/components/community/NotificationBell";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { BrandMark } from "@/components/site/brand";
@@ -49,6 +50,7 @@ export function MinimalHeaderActions({
         {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
       </button>
 
+      {showNotifications ? <ChatInboxButton variant="ghost" /> : null}
       {showNotifications ? <NotificationBell variant="ghost" /> : null}
       {extra}
     </div>

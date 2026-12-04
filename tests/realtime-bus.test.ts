@@ -94,6 +94,35 @@ describe("mapEventToRtdbSignal", () => {
     });
   });
 
+  it("maps bid chat signals to /signals/chats/{recipientId}.json without PII", () => {
+    const signal = mapEventToRtdbSignal(
+      {
+        type: "marketplace:bid_message",
+        payload: {
+          bidId: "bid-1",
+          postId: "post-1",
+          senderId: "sender-secret",
+          recipientId: "recipient-123",
+          messageId: "msg-secret",
+        },
+      },
+      1700000002500,
+    );
+
+    expect(signal).toEqual({
+      path: "/signals/chats/recipient-123.json",
+      body: {
+        type: "marketplace:bid_message",
+        bidId: "bid-1",
+        postId: "post-1",
+        ts: 1700000002500,
+      },
+    });
+    const raw = JSON.stringify(signal);
+    expect(raw).not.toContain("sender-secret");
+    expect(raw).not.toContain("msg-secret");
+  });
+
   it("maps admin:updated to /signals/admin.json", () => {
     const signal = mapEventToRtdbSignal(
       {

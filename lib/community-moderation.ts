@@ -100,27 +100,74 @@ export function normalizeForSpamCheck(text: string): string {
     .replace(/\s+/g, " ");
 }
 
-export function validateCommentContent(rawBody: string):
+export const CHAT_CONTACT_LEAK_ERROR_MESSAGE =
+  "Keep phone numbers & external links private until the bid is accepted.";
+
+function moderateTextContent(
+  rawBody: string,
+  options: {
+    allowContactDetails: boolean;
+    preserveNewlines: boolean;
+    contactLeakMessage: string;
+    profanityMessage: string;
+  },
+):
   | { ok: true; cleanBody: string }
   | { ok: false; code: "CONTACT_LEAK" | "PROFANITY"; message: string } {
-  const cleanBody = rawBody.trim().replace(/\s+/g, " ");
+  const cleanBody = options.preserveNewlines
+    ? rawBody
+        .replace(ZERO_WIDTH_REGEX, "")
+        .replace(/\r\n/g, "\n")
+        .split("\n")
+        .map((line) => line.trim().replace(/[ \t]+/g, " "))
+        .filter((line, idx, arr) => line.length > 0 || (idx > 0 && arr[idx - 1] !== ""))
+        .join("\n")
+        .trim()
+    : rawBody.trim().replace(/\s+/g, " ");
 
-  const leak = detectContactLeak(cleanBody);
-  if (leak.leaked) {
-    return {
-      ok: false,
-      code: "CONTACT_LEAK",
-      message: CONTACT_LEAK_ERROR_MESSAGE,
-    };
+  if (!options.allowContactDetails) {
+    const leak = detectContactLeak(cleanBody);
+    if (leak.leaked) {
+      return {
+        ok: false,
+        code: "CONTACT_LEAK",
+        message: options.contactLeakMessage,
+      };
+    }
   }
 
   if (detectProfanity(cleanBody)) {
     return {
       ok: false,
       code: "PROFANITY",
-      message: "Please keep community comments respectful and constructive.",
+      message: options.profanityMessage,
     };
   }
 
   return { ok: true, cleanBody };
+}
+
+export function validateCommentContent(rawBody: string):
+  | { ok: true; cleanBody: string }
+  | { ok: false; code: "CONTACT_LEAK" | "PROFANITY"; message: string } {
+  return moderateTextContent(rawBody, {
+    allowContactDetails: false,
+    preserveNewlines: false,
+    contactLeakMessage: CONTACT_LEAK_ERROR_MESSAGE,
+    profanityMessage: "Please keep community comments respectful and constructive.",
+  });
+}
+
+export function validateChatMessageContent(
+  rawBody: string,
+  allowContactDetails: boolean,
+):
+  | { ok: true; cleanBody: string }
+  | { ok: false; code: "CONTACT_LEAK" | "PROFANITY"; message: string } {
+  return moderateTextContent(rawBody, {
+    allowContactDetails,
+    preserveNewlines: true,
+    contactLeakMessage: CHAT_CONTACT_LEAK_ERROR_MESSAGE,
+    profanityMessage: "Please keep bid chat messages respectful and constructive.",
+  });
 }

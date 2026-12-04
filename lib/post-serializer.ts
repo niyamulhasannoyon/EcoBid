@@ -85,6 +85,11 @@ export function serializeWastePost(
     userId: string;
     lat?: number | null;
     lng?: number | null;
+    unreadChatMap?: Map<string, number>;
+    lastMessageMap?: Map<
+      string,
+      { body: string; createdAt: string; senderId: string }
+    >;
   },
 ): WastePostItem {
   const isSeller = post.sellerId === viewer.userId;
@@ -101,6 +106,12 @@ export function serializeWastePost(
     status: bid.status,
     createdAt: bid.createdAt.toISOString(),
     updatedAt: bid.updatedAt.toISOString(),
+    ...(viewer.unreadChatMap
+      ? { unreadChatCount: viewer.unreadChatMap.get(bid.id) ?? 0 }
+      : {}),
+    ...(viewer.lastMessageMap
+      ? { lastMessagePreview: viewer.lastMessageMap.get(bid.id) ?? null }
+      : {}),
     recycler: {
       id: bid.recycler.id,
       fullName: bid.recycler.fullName,
@@ -342,6 +353,7 @@ export function serializeFeedPost(
     lng?: number | null;
   },
   recentComments: CommunityCommentItem[] = [],
+  unreadChatByBidId?: Map<string, number>,
 ): CommunityPostItem {
   const sellerDisplayName = formatFeedDisplayName(post.seller.fullName);
   const activeBids = post.bids.filter(
@@ -384,6 +396,19 @@ export function serializeFeedPost(
     bidSummary: {
       count: activeBids.length,
       topPricePerKg: topBid ? topBid.pricePerKg : null,
+      ...(unreadChatByBidId
+        ? {
+            unreadChatCount:
+              post.sellerId === viewer.userId
+                ? activeBids.reduce(
+                    (sum, b) => sum + (unreadChatByBidId.get(b.id) ?? 0),
+                    0,
+                  )
+                : viewerBid
+                  ? (unreadChatByBidId.get(viewerBid.id) ?? 0)
+                  : 0,
+          }
+        : {}),
     },
     myBid: viewerBid
       ? {
@@ -395,6 +420,9 @@ export function serializeFeedPost(
           status: viewerBid.status,
           createdAt: viewerBid.createdAt.toISOString(),
           updatedAt: viewerBid.updatedAt.toISOString(),
+          ...(unreadChatByBidId
+            ? { unreadChatCount: unreadChatByBidId.get(viewerBid.id) ?? 0 }
+            : {}),
         }
       : null,
     recentComments,

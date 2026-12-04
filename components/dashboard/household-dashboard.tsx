@@ -2,6 +2,7 @@
 
 import {
   ChevronRight,
+  MessageCircle,
   Package,
   Phone,
   PlusCircle,
@@ -13,6 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { BidChatSheet } from "@/components/chat/BidChatSheet";
 import { CommunityFeed } from "@/components/community/CommunityFeed";
 import { MarketRatesStrip } from "@/components/dashboard/market-rates-strip";
 import { useLanguage } from "@/components/i18n/language-provider";
@@ -83,6 +85,7 @@ export function HouseholdDashboard() {
     postId: string;
     title: string;
   } | null>(null);
+  const [chatBidId, setChatBidId] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -126,7 +129,9 @@ export function HouseholdDashboard() {
         event.type === "community:post_deleted" ||
         event.type === "marketplace:bid_created" ||
         event.type === "marketplace:bid_accepted" ||
-        event.type === "marketplace:pickup_updated"
+        event.type === "marketplace:pickup_updated" ||
+        event.type === "marketplace:bid_message" ||
+        event.type === "marketplace:bid_messages_read"
       ) {
         void loadData(false);
       }
@@ -272,6 +277,12 @@ export function HouseholdDashboard() {
                 buyerPhone={post.acceptedBid?.recycler?.phone}
                 ratePerKg={post.acceptedBid?.pricePerKg}
                 eta={post.acceptedBid?.pickupEta}
+                onOpenChat={
+                  post.acceptedBid
+                    ? () => setChatBidId(post.acceptedBid!.id)
+                    : undefined
+                }
+                unreadChatCount={post.acceptedBid?.unreadChatCount ?? 0}
               />
             ))}
           </div>
@@ -342,6 +353,10 @@ export function HouseholdDashboard() {
                   (b) => b.status === "PENDING",
                 );
                 const topBid = pendingBids[0] ?? post.acceptedBid;
+                const postUnreadChatCount = post.bids.reduce(
+                  (sum, b) => sum + (b.unreadChatCount ?? 0),
+                  0,
+                );
                 const hasRated = post.ratings.some(
                   (r) => r.fromUserId === user?.id,
                 );
@@ -423,6 +438,27 @@ export function HouseholdDashboard() {
 
                     <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-ledger-border/70 pt-3">
                       <div className="flex items-center gap-2">
+                        {post.acceptedBid ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void triggerHaptic("light");
+                              setChatBidId(post.acceptedBid!.id);
+                            }}
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-ledger-glassBorder bg-ledger-forest/10 px-3 text-xs font-semibold text-ledger-accentInk transition active:scale-[0.98]"
+                          >
+                            <MessageCircle size={13} />
+                            <span>{t.chat.chatButton}</span>
+                            {(post.acceptedBid.unreadChatCount ?? 0) > 0 ? (
+                              <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-forest px-1 font-mono text-[10px] font-bold tabular-nums text-ledger-forestInk">
+                                {(post.acceptedBid.unreadChatCount ?? 0) > 9
+                                  ? "9+"
+                                  : post.acceptedBid.unreadChatCount}
+                              </span>
+                            ) : null}
+                          </button>
+                        ) : null}
+
                         {(post.status === "BID_ACCEPTED" ||
                           post.status === "PICKUP_IN_PROGRESS") &&
                         post.acceptedBid?.recycler?.phone ? (
@@ -473,13 +509,18 @@ export function HouseholdDashboard() {
 
                       <Link
                         href={`/dashboard/household/posts/${post.id}`}
-                        className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-bold text-ledger-ink transition active:scale-[0.98]"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-bold text-ledger-ink transition active:scale-[0.98]"
                       >
                         {post.status === "OPEN"
                           ? lang === "bn"
                             ? "অফার দেখুন"
                             : "Bids"
                           : t.common.details}
+                        {postUnreadChatCount > 0 && !post.acceptedBid ? (
+                          <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-forest px-1 font-mono text-[10px] font-bold tabular-nums text-ledger-forestInk">
+                            {postUnreadChatCount > 9 ? "9+" : postUnreadChatCount}
+                          </span>
+                        ) : null}
                         <ChevronRight size={14} />
                       </Link>
                     </div>
@@ -512,6 +553,14 @@ export function HouseholdDashboard() {
         postTitle={disputeTarget?.title ?? ""}
         onClose={() => setDisputeTarget(null)}
         onSubmitted={() => loadData()}
+      />
+
+      <BidChatSheet
+        open={Boolean(chatBidId)}
+        bidId={chatBidId}
+        onClose={() => setChatBidId(null)}
+        onMessagesRead={() => void loadData(false)}
+        onOfferAccepted={() => loadData(false)}
       />
     </MobileAppShell>
   );

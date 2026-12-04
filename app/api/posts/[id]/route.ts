@@ -7,8 +7,10 @@ import {
   validationErrorResponse,
 } from "@/lib/api-response";
 import { prisma } from "@/lib/db";
+import { getUnreadChatCountsByBidIds, recordBidSystemEvent } from "@/lib/chat-service";
 import { fullPostInclude, serializeWastePost } from "@/lib/post-serializer";
 import { sendPushToUser } from "@/lib/push-notifications";
+import { publishRealtimeEvent } from "@/lib/realtime-bus";
 import { authenticateRequest } from "@/lib/server-auth";
 
 const patchPostSchema = z.object({
@@ -53,11 +55,23 @@ export async function GET(
       );
     }
 
+    const relevantBidIds =
+      auth.user.role === "HOUSEHOLD"
+        ? post.bids.map((b) => b.id)
+        : post.bids
+            .filter((b) => b.recyclerId === auth.user.id)
+            .map((b) => b.id);
+    const unreadChatMap = await getUnreadChatCountsByBidIds(
+      relevantBidIds,
+      auth.user.id,
+    );
+
     return successResponse({
       post: serializeWastePost(post, {
         userId: auth.user.id,
         lat: auth.user.lat,
         lng: auth.user.lng,
+        unreadChatMap,
       }),
     });
   } catch (error) {
@@ -156,6 +170,19 @@ export async function PATCH(
       where: { id },
       data: { status: "PICKUP_IN_PROGRESS" },
       include: fullPostInclude,
+    });
+
+    if (existing.acceptedBid) {
+      await recordBidSystemEvent(prisma, {
+        bidId: existing.acceptedBid.id,
+        senderId: auth.user.id,
+        body: "Pickup started — recycler is on the way",
+      });
+    }
+
+    publishRealtimeEvent({
+      type: "marketplace:pickup_updated",
+      payload: { postId: id, status: "PICKUP_IN_PROGRESS" },
     });
 
     if (updated.sellerId !== auth.user.id) {

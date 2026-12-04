@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { BidChatSheet } from "@/components/chat/BidChatSheet";
 import { BidBottomSheet } from "@/components/community/BidBottomSheet";
 import { CommentSheet } from "@/components/community/CommentSheet";
 import { FeedPostCard } from "@/components/community/FeedPostCard";
@@ -50,6 +51,7 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
   } | null>(null);
 
   const [bidOpen, setBidOpen] = useState(false);
+  const [chatBidId, setChatBidId] = useState<string | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
 
   useEffect(() => {
@@ -100,7 +102,11 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
   const sseConnected = useRealtimeEvents(
     (event) => {
       if (isSignalOnlyEvent(event)) {
-        if (event.payload.postId === postId) {
+        if (
+          event.payload.postId === postId ||
+          event.type === "marketplace:bid_message" ||
+          event.type === "marketplace:bid_messages_read"
+        ) {
           void loadPost(false);
         }
         return;
@@ -133,7 +139,9 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
         (event.type === "community:post_updated" ||
           event.type === "marketplace:bid_created" ||
           event.type === "marketplace:bid_accepted" ||
-          event.type === "marketplace:pickup_updated") &&
+          event.type === "marketplace:pickup_updated" ||
+          event.type === "marketplace:bid_message" ||
+          event.type === "marketplace:bid_messages_read") &&
         event.payload.postId === postId
       ) {
         void loadPost(false);
@@ -286,6 +294,9 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
                 setLightboxData({ images, index, title })
               }
               onOpenBid={handleOpenBid}
+              onOpenBidChat={(p) => {
+                if (p.myBid?.id) setChatBidId(p.myBid.id);
+              }}
               onCancelPost={(p) => void handleCancelPost(p)}
               cancelBusy={cancelBusy}
             />
@@ -345,6 +356,7 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
                 topPricePerKg: post.bidSummary.topPricePerKg,
                 myBid: post.myBid
                   ? {
+                      id: post.myBid.id,
                       pricePerKg: post.myBid.pricePerKg,
                       pickupEta: post.myBid.pickupEta,
                       note: post.myBid.note,
@@ -356,6 +368,18 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
         marketRate={matchedRate}
         onClose={() => setBidOpen(false)}
         onSuccess={loadPost}
+        onOpenChat={(bidId) => setChatBidId(bidId)}
+      />
+
+      <BidChatSheet
+        open={Boolean(chatBidId)}
+        bidId={chatBidId}
+        onClose={() => setChatBidId(null)}
+        onMessagesRead={() => void loadPost(false)}
+        onRequestUpdateBid={() => {
+          setChatBidId(null);
+          setBidOpen(true);
+        }}
       />
     </div>
   );

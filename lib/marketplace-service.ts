@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import type { PaymentMethod } from "@prisma/client";
 import { errorResponse } from "@/lib/api-response";
 import { createNotificationRecord } from "@/lib/community-service";
+import { recordBidSystemEvent } from "@/lib/chat-service";
 import { prisma } from "@/lib/db";
 import { fullPostInclude, serializeWastePost } from "@/lib/post-serializer";
 import { sendPushToUser } from "@/lib/push-notifications";
@@ -113,10 +114,17 @@ export async function acceptBidForPost(params: {
       data: { status: "REJECTED" },
     });
 
+    await recordBidSystemEvent(tx, {
+      bidId,
+      senderId: sellerId,
+      body: "Offer accepted · Pickup OTP ready",
+    });
+
     await createNotificationRecord(tx, {
       userId: bid.recyclerId,
       type: "BID_ACCEPTED",
       postId,
+      bidId,
       actorId: sellerId,
     });
 
@@ -310,10 +318,17 @@ export async function completePickupForPost(params: {
       },
     });
 
+    await recordBidSystemEvent(tx, {
+      bidId: post.acceptedBid.id,
+      senderId: recyclerId,
+      body: `Pickup verified & settled (৳${totalAmountBdt})`,
+    });
+
     await createNotificationRecord(tx, {
       userId: post.sellerId,
       type: "POST_SOLD",
       postId: post.id,
+      bidId: post.acceptedBid.id,
       actorId: recyclerId,
     });
 

@@ -3,6 +3,7 @@
 import { ArrowUp, LoaderCircle, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { BidChatSheet } from "@/components/chat/BidChatSheet";
 import {
   BidBottomSheet,
   type BidTargetPost,
@@ -97,8 +98,9 @@ export function CommunityFeed({
     label: string;
   } | null>(null);
 
-  // Bid BottomSheet (for Verified Recyclers)
+  // Bid BottomSheet & Chat (for Verified Recyclers)
   const [bidTarget, setBidTarget] = useState<BidTargetPost | null>(null);
+  const [chatBidId, setChatBidId] = useState<string | null>(null);
   const [cancelBusyId, setCancelBusyId] = useState<string | null>(null);
 
   // Infinite scroll & pull-to-refresh refs
@@ -331,7 +333,9 @@ export function CommunityFeed({
       case "community:post_updated":
       case "marketplace:bid_created":
       case "marketplace:bid_accepted":
-      case "marketplace:pickup_updated": {
+      case "marketplace:pickup_updated":
+      case "marketplace:bid_message":
+      case "marketplace:bid_messages_read": {
         void syncFeedSnapshot();
         break;
       }
@@ -476,6 +480,7 @@ export function CommunityFeed({
       topPricePerKg: post.bidSummary.topPricePerKg,
       myBid: post.myBid
         ? {
+            id: post.myBid.id,
             pricePerKg: post.myBid.pricePerKg,
             pickupEta: post.myBid.pickupEta,
             note: post.myBid.note,
@@ -769,6 +774,9 @@ export function CommunityFeed({
                 setLightboxData({ images, index, title })
               }
               onOpenBid={handleOpenBid}
+              onOpenBidChat={(p) => {
+                if (p.myBid?.id) setChatBidId(p.myBid.id);
+              }}
               onCancelPost={(p) => void handleCancelOwnerPost(p)}
               cancelBusy={cancelBusyId === post.id}
             />
@@ -851,6 +859,29 @@ export function CommunityFeed({
         onSuccess={async () => {
           await loadFeed();
           if (onBidSuccess) await onBidSuccess();
+        }}
+        onOpenChat={(bidId) => setChatBidId(bidId)}
+      />
+
+      <BidChatSheet
+        open={Boolean(chatBidId)}
+        bidId={chatBidId}
+        onClose={() => setChatBidId(null)}
+        onMessagesRead={() => void syncFeedSnapshot()}
+        onRequestUpdateBid={(thread) => {
+          setChatBidId(null);
+          setBidTarget({
+            id: thread.postId,
+            title: thread.post.title,
+            category: thread.post.category,
+            estimatedWeightKg: thread.post.estimatedWeightKg,
+            myBid: {
+              id: thread.bidId,
+              pricePerKg: thread.pricePerKg,
+              pickupEta: thread.pickupEta,
+              note: thread.bidNote,
+            },
+          });
         }}
       />
     </div>

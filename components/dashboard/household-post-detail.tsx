@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   LoaderCircle,
   MapPin,
+  MessageCircle,
   Package,
   Phone,
   PlusCircle,
@@ -20,6 +21,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { BidChatSheet } from "@/components/chat/BidChatSheet";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { MobileAppShell } from "@/components/mobile/app-shell";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
@@ -66,6 +68,17 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
   const [bidAdvice, setBidAdvice] = useState<BidAdviceResponse | null>(null);
   const [bidAdviceBusy, setBidAdviceBusy] = useState(false);
   const [bidAdviceError, setBidAdviceError] = useState("");
+  const [chatBidId, setChatBidId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const requestedChat = new URLSearchParams(window.location.search).get(
+      "chatBidId",
+    );
+    if (requestedChat) {
+      setChatBidId(requestedChat);
+    }
+  }, []);
 
   const loadPost = useCallback(
     async (isRefresh = false) => {
@@ -100,7 +113,9 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
         (event.type === "community:post_updated" ||
           event.type === "marketplace:bid_created" ||
           event.type === "marketplace:bid_accepted" ||
-          event.type === "marketplace:pickup_updated") &&
+          event.type === "marketplace:pickup_updated" ||
+          event.type === "marketplace:bid_message" ||
+          event.type === "marketplace:bid_messages_read") &&
         event.payload.postId === postId
       ) {
         void loadPost(false);
@@ -359,6 +374,12 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                 ratePerKg={post.acceptedBid?.pricePerKg}
                 eta={post.acceptedBid?.pickupEta}
                 showDetailsLink={false}
+                onOpenChat={
+                  post.acceptedBid
+                    ? () => setChatBidId(post.acceptedBid!.id)
+                    : undefined
+                }
+                unreadChatCount={post.acceptedBid?.unreadChatCount ?? 0}
               />
             ) : null}
 
@@ -551,30 +572,51 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
                         </p>
                       ) : null}
 
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-ledger-border/70 pt-3">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ledger-border/70 pt-3">
                         <StatusBadge status={bid.status} />
-                        {post.status === "OPEN" && bid.status === "PENDING" ? (
+                        <div className="flex items-center gap-2">
                           <Button
+                            type="button"
                             size="small"
-                            disabled={actionBusyId === bid.id}
-                            onClick={() => handleAcceptBid(bid.id)}
+                            variant="secondary"
+                            onClick={() => {
+                              void triggerHaptic("light");
+                              setChatBidId(bid.id);
+                            }}
                           >
-                            {actionBusyId === bid.id ? (
-                              <LoaderCircle size={14} className="animate-spin" />
-                            ) : (
-                              <Check size={14} />
-                            )}
-                            {t.household.acceptBid}
+                            <MessageCircle size={13} />
+                            <span>{t.chat.chatButton}</span>
+                            {(bid.unreadChatCount ?? 0) > 0 ? (
+                              <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-forest px-1 font-mono text-[10px] font-bold tabular-nums text-ledger-forestInk">
+                                {(bid.unreadChatCount ?? 0) > 9
+                                  ? "9+"
+                                  : bid.unreadChatCount}
+                              </span>
+                            ) : null}
                           </Button>
-                        ) : bid.status === "ACCEPTED" && bid.recycler?.phone ? (
-                          <a
-                            href={`tel:${bid.recycler.phone}`}
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink"
-                          >
-                            <Phone size={13} />
-                            {bid.recycler.phone}
-                          </a>
-                        ) : null}
+                          {post.status === "OPEN" && bid.status === "PENDING" ? (
+                            <Button
+                              size="small"
+                              disabled={actionBusyId === bid.id}
+                              onClick={() => handleAcceptBid(bid.id)}
+                            >
+                              {actionBusyId === bid.id ? (
+                                <LoaderCircle size={14} className="animate-spin" />
+                              ) : (
+                                <Check size={14} />
+                              )}
+                              {t.household.acceptBid}
+                            </Button>
+                          ) : bid.status === "ACCEPTED" && bid.recycler?.phone ? (
+                            <a
+                              href={`tel:${bid.recycler.phone}`}
+                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink"
+                            >
+                              <Phone size={13} />
+                              {bid.recycler.phone}
+                            </a>
+                          ) : null}
+                        </div>
                       </div>
                     </div>
                     );
@@ -653,6 +695,14 @@ export function HouseholdPostDetail({ postId }: { postId: string }) {
         postTitle={post?.title ?? ""}
         onClose={() => setDisputeOpen(false)}
         onSubmitted={() => loadPost()}
+      />
+
+      <BidChatSheet
+        open={Boolean(chatBidId)}
+        bidId={chatBidId}
+        onClose={() => setChatBidId(null)}
+        onMessagesRead={() => void loadPost(false)}
+        onOfferAccepted={() => loadPost(false)}
       />
     </MobileAppShell>
   );

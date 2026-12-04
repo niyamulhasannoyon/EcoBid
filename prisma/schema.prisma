@@ -93,6 +93,12 @@ enum NotificationType {
   BID_ACCEPTED
   POST_SOLD
   MODERATION_WARNING
+  NEW_BID_MESSAGE
+}
+
+enum BidMessageKind {
+  TEXT
+  SYSTEM
 }
 
 model User {
@@ -125,6 +131,7 @@ model User {
   actedNotifications Notification[]   @relation("NotificationActor")
   adminAuditLogs     AdminAuditLog[]  @relation("AdminAuditActor")
   pushDeviceTokens   PushDeviceToken[]
+  bidMessages        BidMessage[]     @relation("UserBidMessages")
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 
@@ -212,6 +219,8 @@ model Bid {
   acceptedForPost   WastePost?         @relation("AcceptedBid")
   recycler          User               @relation("RecyclerBids", fields: [recyclerId], references: [id], onDelete: Cascade)
   transaction       PickupTransaction?
+  messages          BidMessage[]
+  notifications     Notification[]
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
@@ -357,21 +366,40 @@ model ContentReport {
   @@index([reporterId, targetType, targetId])
 }
 
+model BidMessage {
+  id        String         @id @default(cuid())
+  bidId     String
+  senderId  String
+  body      String
+  kind      BidMessageKind @default(TEXT)
+  readAt    DateTime?
+  createdAt DateTime       @default(now())
+  bid       Bid            @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  sender    User           @relation("UserBidMessages", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([bidId, createdAt])
+  @@index([bidId, senderId, readAt])
+  @@index([senderId, createdAt])
+}
+
 model Notification {
   id        String           @id @default(cuid())
   userId    String
   type      NotificationType
   postId    String?
+  bidId     String?
   commentId String?
   actorId   String?
   readAt    DateTime?
   createdAt DateTime         @default(now())
   user      User             @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
   post      WastePost?       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  bid       Bid?             @relation(fields: [bidId], references: [id], onDelete: Cascade)
   comment   PostComment?     @relation(fields: [commentId], references: [id], onDelete: Cascade)
   actor     User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([userId, readAt, createdAt])
+  @@index([userId, bidId, readAt])
 }
 
 model AdminAuditLog {

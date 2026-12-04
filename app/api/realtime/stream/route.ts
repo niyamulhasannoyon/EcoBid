@@ -53,6 +53,16 @@ export async function GET(request: NextRequest) {
         ) {
           return;
         }
+        if (
+          (event.type === "marketplace:bid_message" &&
+            event.payload.senderId !== auth.userId &&
+            event.payload.recipientId !== auth.userId) ||
+          (event.type === "marketplace:bid_messages_read" &&
+            event.payload.readerId !== auth.userId &&
+            event.payload.recipientId !== auth.userId)
+        ) {
+          return;
+        }
         if (event.type === "admin:updated" && auth.role !== "ADMIN") {
           return;
         }
