@@ -65,16 +65,29 @@ interface CloudinaryConfig {
   folderPrefix: string;
 }
 
+function readEnvValue(name: string): string | undefined {
+  const raw = process.env[name]?.trim();
+  if (!raw) return undefined;
+  if (
+    (raw.startsWith('"') && raw.endsWith('"')) ||
+    (raw.startsWith("'") && raw.endsWith("'"))
+  ) {
+    const unquoted = raw.slice(1, -1).trim();
+    return unquoted || undefined;
+  }
+  return raw;
+}
+
 function getCloudinaryConfig(): CloudinaryConfig | null {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
-  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
-  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+  const cloudName = readEnvValue("CLOUDINARY_CLOUD_NAME");
+  const apiKey = readEnvValue("CLOUDINARY_API_KEY");
+  const apiSecret = readEnvValue("CLOUDINARY_API_SECRET");
 
   if (!cloudName || !apiKey || !apiSecret) {
     return null;
   }
 
-  const rawPrefix = process.env.CLOUDINARY_FOLDER_PREFIX?.trim() ?? "";
+  const rawPrefix = readEnvValue("CLOUDINARY_FOLDER_PREFIX") ?? "";
   const sanitizedPrefix = rawPrefix
     .replace(/^\/+|\/+$/g, "")
     .replace(/[^a-zA-Z0-9_/-]/g, "");
@@ -209,9 +222,9 @@ interface S3Config {
 }
 
 function getS3Config(): S3Config | null {
-  const bucket = process.env.S3_BUCKET?.trim();
-  const accessKeyId = process.env.S3_ACCESS_KEY_ID?.trim();
-  const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY?.trim();
+  const bucket = readEnvValue("S3_BUCKET");
+  const accessKeyId = readEnvValue("S3_ACCESS_KEY_ID");
+  const secretAccessKey = readEnvValue("S3_SECRET_ACCESS_KEY");
 
   if (!bucket || !accessKeyId || !secretAccessKey) {
     return null;
@@ -219,11 +232,11 @@ function getS3Config(): S3Config | null {
 
   return {
     bucket,
-    region: process.env.S3_REGION?.trim() || "auto",
-    endpoint: process.env.S3_ENDPOINT?.trim() || undefined,
+    region: readEnvValue("S3_REGION") || "auto",
+    endpoint: readEnvValue("S3_ENDPOINT"),
     accessKeyId,
     secretAccessKey,
-    publicUrl: process.env.S3_PUBLIC_URL?.trim() || undefined,
+    publicUrl: readEnvValue("S3_PUBLIC_URL"),
   };
 }
 
@@ -279,24 +292,29 @@ async function storeObject(params: {
 }): Promise<string> {
   const s3Config = getS3Config();
   if (s3Config) {
-    const client = getS3Client(s3Config);
-    await client.send(
-      new PutObjectCommand({
-        Bucket: s3Config.bucket,
-        Key: params.key,
-        Body: params.body,
-        ContentType: params.contentType,
-        CacheControl: "public, max-age=31536000, immutable",
-      }),
-    );
+    try {
+      const client = getS3Client(s3Config);
+      await client.send(
+        new PutObjectCommand({
+          Bucket: s3Config.bucket,
+          Key: params.key,
+          Body: params.body,
+          ContentType: params.contentType,
+          CacheControl: "public, max-age=31536000, immutable",
+        }),
+      );
 
-    if (s3Config.publicUrl) {
-      return `${s3Config.publicUrl.replace(/\/$/, "")}/${params.key}`;
+      if (s3Config.publicUrl) {
+        return `${s3Config.publicUrl.replace(/\/$/, "")}/${params.key}`;
+      }
+      if (s3Config.endpoint) {
+        return `${s3Config.endpoint.replace(/\/$/, "")}/${s3Config.bucket}/${params.key}`;
+      }
+      return `https://${s3Config.bucket}.s3.${s3Config.region}.amazonaws.com/${params.key}`;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      console.error("S3 upload failed; falling back to local/database storage:", message);
     }
-    if (s3Config.endpoint) {
-      return `${s3Config.endpoint.replace(/\/$/, "")}/${s3Config.bucket}/${params.key}`;
-    }
-    return `https://${s3Config.bucket}.s3.${s3Config.region}.amazonaws.com/${params.key}`;
   }
 
   // Serverless / production environments (e.g. Vercel) have a read-only filesystem;
@@ -339,13 +357,21 @@ export async function uploadImageAsset(params: {
   // 1. Primary: Cloudinary signed upload with automatic delivery transformations
   const cloudinaryConfig = getCloudinaryConfig();
   if (cloudinaryConfig) {
-    return uploadToCloudinary({
-      config: cloudinaryConfig,
-      bytes: params.bytes,
-      mimeType: params.mimeType,
-      folder: params.folder,
-      userId: params.userId,
-    });
+    try {
+      return await uploadToCloudinary({
+        config: cloudinaryConfig,
+        bytes: params.bytes,
+        mimeType: params.mimeType,
+        folder: params.folder,
+        userId: params.userId,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      console.error(
+        "Cloudinary upload failed; falling back to secondary storage:",
+        message,
+      );
+    }
   }
 
   // 2 & 3. Fallback: S3 or local / Prisma StoredAsset

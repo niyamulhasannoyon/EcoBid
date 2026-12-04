@@ -156,6 +156,75 @@ describe("cloudinary storage integration", () => {
     expect(result.thumbUrl).toBe(result.url);
   });
 
+  it("falls back to Prisma StoredAsset in production when Cloudinary returns an auth or server error", async () => {
+    process.env.VERCEL = "1";
+    process.env.CLOUDINARY_CLOUD_NAME = "demo-cloud";
+    process.env.CLOUDINARY_API_KEY = "123456";
+    process.env.CLOUDINARY_API_SECRET = "wrong-secret";
+
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: { message: "Invalid Signature" },
+        }),
+        { status: 401, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const upsertSpy = vi
+      .spyOn(prisma.storedAsset, "upsert")
+      .mockResolvedValue({} as never);
+
+    const result = await uploadImageAsset({
+      bytes: SAMPLE_JPEG_BYTES,
+      mimeType: "image/jpeg",
+      folder: "posts",
+      userId: "user-42",
+      thumbBytes: SAMPLE_JPEG_BYTES,
+      thumbMimeType: "image/jpeg",
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(consoleSpy).toHaveBeenCalled();
+    expect(upsertSpy).toHaveBeenCalledTimes(2);
+    expect(result.url).toMatch(/^\/api\/uploads\/file\/posts\/user-42\/.+\.jpg$/);
+    expect(result.thumbUrl).toMatch(
+      /^\/api\/uploads\/file\/posts\/user-42\/.+-thumb\.jpg$/,
+    );
+  });
+
+  it("falls back to Prisma StoredAsset in production when Cloudinary throws a network error", async () => {
+    process.env.VERCEL = "1";
+    process.env.CLOUDINARY_CLOUD_NAME = ' "demo-cloud" ';
+    process.env.CLOUDINARY_API_KEY = '"123456"';
+    process.env.CLOUDINARY_API_SECRET = '"super-secret"';
+
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(new Error("connect ETIMEDOUT"));
+    const upsertSpy = vi
+      .spyOn(prisma.storedAsset, "upsert")
+      .mockResolvedValue({} as never);
+
+    const result = await uploadImageAsset({
+      bytes: SAMPLE_JPEG_BYTES,
+      mimeType: "image/jpeg",
+      folder: "posts",
+      userId: "user-99",
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [endpoint] = fetchSpy.mock.calls[0]!;
+    expect(endpoint).toBe(
+      "https://api.cloudinary.com/v1_1/demo-cloud/image/upload",
+    );
+    expect(consoleSpy).toHaveBeenCalled();
+    expect(upsertSpy).toHaveBeenCalledTimes(1);
+    expect(result.url).toMatch(/^\/api\/uploads\/file\/posts\/user-99\/.+\.jpg$/);
+    expect(result.thumbUrl).toBe(result.url);
+  });
+
   it("allows configured Cloudinary HTTPS URLs in resolveStoredImageBytes and blocks untrusted hosts", async () => {
     process.env.CLOUDINARY_CLOUD_NAME = "demo-cloud";
 

@@ -79,6 +79,8 @@ interface PhotoNoticeState {
   text: string;
   rejectedSlotId?: string;
   retryUrl?: string;
+  retrySlotId?: string;
+  retryPair?: { file: File; thumb: File };
 }
 
 interface VoiceNoticeState {
@@ -244,6 +246,7 @@ export function CreateWastePostForm({
             kind: "error",
             text: result.error?.message ?? pf.photoErrorFallback,
             retryUrl: imageUrl,
+            retrySlotId: slotId,
           });
           void triggerHaptic("error");
           return;
@@ -277,6 +280,7 @@ export function CreateWastePostForm({
           kind: "error",
           text: pf.photoErrorFallback,
           retryUrl: imageUrl,
+          retrySlotId: slotId,
         });
         void triggerHaptic("error");
       } finally {
@@ -352,7 +356,7 @@ export function CreateWastePostForm({
         const message =
           err instanceof Error ? err.message : pf.photoErrorFallback;
         if (autoAnalyze) {
-          setPhotoNotice({ kind: "error", text: message });
+          setPhotoNotice({ kind: "error", text: message, retryPair: pair });
         } else {
           setCreateError(message);
         }
@@ -432,15 +436,19 @@ export function CreateWastePostForm({
   };
 
   const handlePhotoRetry = () => {
-    if (!photoNotice) return;
-    const { rejectedSlotId, retryUrl } = photoNotice;
+    if (!photoNotice || anyUploading || aiBusy) return;
+    const { rejectedSlotId, retryUrl, retrySlotId, retryPair } = photoNotice;
     setPhotoNotice(null);
     if (rejectedSlotId) {
       removeSlot(rejectedSlotId);
       return;
     }
+    if (retryPair) {
+      void uploadCompressedPair(retryPair, true);
+      return;
+    }
     if (retryUrl) {
-      void analyzePhotoUrl(retryUrl);
+      void analyzePhotoUrl(retryUrl, retrySlotId);
     }
   };
 
@@ -920,8 +928,9 @@ export function CreateWastePostForm({
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
+                  disabled={anyUploading || aiBusy}
                   onClick={handlePhotoRetry}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-2 text-center text-xs font-bold leading-tight text-ledger-ink transition active:scale-95"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-2 text-center text-xs font-bold leading-tight text-ledger-ink transition active:scale-95 disabled:opacity-50"
                 >
                   <RotateCcw size={14} className="shrink-0" />
                   {pf.retry}
