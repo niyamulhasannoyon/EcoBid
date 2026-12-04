@@ -133,7 +133,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await clearPushToken();
         }
       }
-      await apiFetch("/api/auth/logout", { method: "POST" });
+      await apiFetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    } catch {
+      // Proceed to clear local session state even if network request fails
     } finally {
       await clearSessionToken();
       setUser(null);

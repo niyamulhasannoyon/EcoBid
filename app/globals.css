@@ -182,6 +182,85 @@ dialog.eco-lightbox[open]::backdrop {
   animation: eco-fade-in 160ms var(--ease-eco) both;
 }
 
+.eco-admin-drawer {
+  --drawer-width: min(19rem, 84dvw, calc(100dvw - 24px));
+  --drawer-backdrop: 0;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+
+.eco-admin-drawer::backdrop {
+  background: #000;
+  opacity: calc(var(--drawer-backdrop) * 0.45);
+}
+
+.eco-admin-drawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--drawer-width) 100%;
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .eco-admin-drawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+.eco-admin-drawer-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.eco-admin-drawer-scroller::after {
+  content: "";
+  scroll-snap-align: end;
+  scroll-initial-target: nearest;
+}
+
+.eco-admin-drawer-sheet {
+  height: 100svh;
+  scroll-snap-align: start;
+  overflow: hidden;
+}
+
+@supports (animation-timeline: scroll()) {
+  .eco-admin-drawer {
+    timeline-scope: --eco-drawer-fade;
+    animation: eco-fade-drawer-backdrop linear both;
+    animation-timeline: --eco-drawer-fade;
+  }
+
+  .eco-admin-drawer-scroller {
+    scroll-timeline: --eco-drawer-fade x;
+  }
+
+  @property --drawer-backdrop {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+  }
+
+  @keyframes eco-fade-drawer-backdrop {
+    0% {
+      --drawer-backdrop: 1;
+    }
+    100% {
+      --drawer-backdrop: 0;
+    }
+  }
+}
+
 @keyframes eco-fade-in {
   from {
     opacity: 0;
