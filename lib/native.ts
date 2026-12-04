@@ -12,6 +12,7 @@ import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 
 const TOKEN_STORAGE_KEY = "ecobid_auth_token";
+const PUSH_TOKEN_STORAGE_KEY = "ecobid_push_token";
 const THEME_STORAGE_KEY = "ecobid_theme";
 const LANG_STORAGE_KEY = "revalue_lang";
 
@@ -120,6 +121,53 @@ export async function clearAuthToken(): Promise<void> {
     }
     if (typeof window !== "undefined") {
       window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
+export async function savePushToken(token: string | null): Promise<void> {
+  try {
+    if (!token) {
+      await clearPushToken();
+      return;
+    }
+    if (Capacitor.isNativePlatform()) {
+      await Preferences.set({ key: PUSH_TOKEN_STORAGE_KEY, value: token });
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(PUSH_TOKEN_STORAGE_KEY, token);
+    }
+  } catch {
+    // Ignore storage failures
+  }
+}
+
+export async function getPushToken(): Promise<string | null> {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      const { value } = await Preferences.get({ key: PUSH_TOKEN_STORAGE_KEY });
+      return value ?? null;
+    }
+    if (typeof window !== "undefined") {
+      return window.localStorage.getItem(PUSH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export async function clearPushToken(): Promise<void> {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      await Preferences.remove({ key: PUSH_TOKEN_STORAGE_KEY });
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(PUSH_TOKEN_STORAGE_KEY);
     }
   } catch {
     // Ignore cleanup errors

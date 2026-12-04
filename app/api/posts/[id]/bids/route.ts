@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-response";
 import { createNotificationRecord } from "@/lib/community-service";
 import { prisma } from "@/lib/db";
+import { sendPushToUser } from "@/lib/push-notifications";
 import { publishRealtimeEvent } from "@/lib/realtime-bus";
 import { authenticateRequest } from "@/lib/server-auth";
 import { placeBidSchema } from "@/lib/validations/marketplace";
@@ -56,7 +57,7 @@ export async function POST(
 
   const { id: postId } = await context.params;
   try {
-    const { bid, existed, sellerId } = await prisma.$transaction(async (tx) => {
+    const { bid, existed, sellerId, postTitle } = await prisma.$transaction(async (tx) => {
       const post = await tx.wastePost.findUnique({ where: { id: postId } });
       if (!post || post.isHidden) {
         throw new BidError("NOT_FOUND", "Listing not found.", 404);
@@ -115,7 +116,12 @@ export async function POST(
         actorId: auth.user.id,
       });
 
-      return { bid: savedBid, existed: Boolean(existingBid), sellerId: post.sellerId };
+      return {
+        bid: savedBid,
+        existed: Boolean(existingBid),
+        sellerId: post.sellerId,
+        postTitle: post.title,
+      };
     });
 
     publishRealtimeEvent({
@@ -126,6 +132,13 @@ export async function POST(
       publishRealtimeEvent({
         type: "notifications:new",
         payload: { userId: sellerId },
+      });
+      void sendPushToUser({
+        userId: sellerId,
+        title: "New Bid Received",
+        body: `${auth.user.fullName} bid ৳${parsed.data.pricePerKg}/kg on "${postTitle}"`,
+        url: `/dashboard/household/posts/${postId}`,
+        data: { type: "NEW_BID", postId },
       });
     }
     publishRealtimeEvent({

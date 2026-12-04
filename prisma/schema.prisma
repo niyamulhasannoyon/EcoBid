@@ -124,6 +124,7 @@ model User {
   notifications      Notification[]   @relation("NotificationRecipient")
   actedNotifications Notification[]   @relation("NotificationActor")
   adminAuditLogs     AdminAuditLog[]  @relation("AdminAuditActor")
+  pushDeviceTokens   PushDeviceToken[]
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 
@@ -385,4 +386,16 @@ model AdminAuditLog {
 
   @@index([createdAt])
   @@index([targetType, targetId])
+}
+
+model PushDeviceToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  platform  String   @default("android")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

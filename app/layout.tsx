@@ -7,6 +7,7 @@ import {
 import { FirebaseAnalytics } from "@/components/analytics/firebase-analytics";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { LanguageProvider } from "@/components/i18n/language-provider";
+import { NativePushBridge } from "@/components/native/native-push-bridge";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
@@ -83,6 +84,7 @@ export default function RootLayout({
             <ToastProvider>
               <AuthProvider>
                 <FirebaseAnalytics />
+                <NativePushBridge />
                 {children}
               </AuthProvider>
             </ToastProvider>

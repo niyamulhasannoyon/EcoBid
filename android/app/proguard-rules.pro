@@ -24,3 +24,13 @@
 # AndroidX WebKit & SplashScreen
 -keep class androidx.webkit.** { *; }
 -keep class androidx.core.splashscreen.** { *; }
+
+# Capacitor Push Notifications & Firebase Cloud Messaging
+-keep class com.capacitorjs.plugins.pushnotifications.** { *; }
+-keepclassmembers class com.capacitorjs.plugins.pushnotifications.** { *; }
+-keep class com.google.firebase.messaging.** { *; }
+-keepclassmembers class com.google.firebase.messaging.** { *; }
+-keep class com.google.firebase.iid.** { *; }
+-keep class com.google.android.gms.tasks.** { *; }
+-dontwarn com.google.firebase.**
+-dontwarn com.google.android.gms.**

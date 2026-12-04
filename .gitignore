@@ -11,3 +11,4 @@ public/uploads/*
 !public/uploads/.gitkeep
 *.keystore
 *.jks
+android/app/google-services.json

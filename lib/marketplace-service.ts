@@ -4,6 +4,7 @@ import { errorResponse } from "@/lib/api-response";
 import { createNotificationRecord } from "@/lib/community-service";
 import { prisma } from "@/lib/db";
 import { fullPostInclude, serializeWastePost } from "@/lib/post-serializer";
+import { sendPushToUser } from "@/lib/push-notifications";
 import { publishRealtimeEvent } from "@/lib/realtime-bus";
 import type { WastePostItem } from "@/types/marketplace";
 
@@ -142,6 +143,13 @@ export async function acceptBidForPost(params: {
     publishRealtimeEvent({
       type: "notifications:new",
       payload: { userId: updatedPost.acceptedBid.recyclerId },
+    });
+    void sendPushToUser({
+      userId: updatedPost.acceptedBid.recyclerId,
+      title: "Bid Accepted!",
+      body: `Your ৳${updatedPost.acceptedBid.pricePerKg}/kg offer for "${updatedPost.title}" was accepted. Pickup: ${updatedPost.pickupWindow} (${updatedPost.area}).`,
+      url: "/dashboard/recycler",
+      data: { type: "BID_ACCEPTED", postId },
     });
   }
   publishRealtimeEvent({
@@ -353,6 +361,16 @@ export async function completePickupForPost(params: {
   publishRealtimeEvent({
     type: "notifications:new",
     payload: { userId: outcome.post.sellerId },
+  });
+  const settledAmount = outcome.post.transaction
+    ? ` (৳${outcome.post.transaction.totalAmountBdt})`
+    : "";
+  void sendPushToUser({
+    userId: outcome.post.sellerId,
+    title: "Pickup Completed",
+    body: `Pickup for "${outcome.post.title}" is completed & settled${settledAmount}.`,
+    url: `/dashboard/household/posts/${postId}`,
+    data: { type: "POST_SOLD", postId },
   });
   publishRealtimeEvent({
     type: "admin:updated",

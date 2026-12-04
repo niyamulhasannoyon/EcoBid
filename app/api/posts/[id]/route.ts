@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-response";
 import { prisma } from "@/lib/db";
 import { fullPostInclude, serializeWastePost } from "@/lib/post-serializer";
+import { sendPushToUser } from "@/lib/push-notifications";
 import { authenticateRequest } from "@/lib/server-auth";
 
 const patchPostSchema = z.object({
@@ -156,6 +157,16 @@ export async function PATCH(
       data: { status: "PICKUP_IN_PROGRESS" },
       include: fullPostInclude,
     });
+
+    if (updated.sellerId !== auth.user.id) {
+      void sendPushToUser({
+        userId: updated.sellerId,
+        title: "Pickup In Progress",
+        body: `${auth.user.fullName} is on the way to pick up "${updated.title}".`,
+        url: `/dashboard/household/posts/${id}`,
+        data: { type: "PICKUP_IN_PROGRESS", postId: id },
+      });
+    }
 
     return successResponse({
       post: serializeWastePost(updated, {

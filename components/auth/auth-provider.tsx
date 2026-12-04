@@ -14,8 +14,11 @@ import {
   saveSessionToken,
 } from "@/lib/api-client";
 import {
+  clearPushToken,
   closeExternalBrowser,
+  getPushToken,
   initNativeShell,
+  isNativePlatform,
   registerAppUrlOpenListener,
   registerBackButtonListener,
 } from "@/lib/native";
@@ -120,6 +123,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      if (isNativePlatform()) {
+        const pushToken = await getPushToken();
+        if (pushToken) {
+          await apiFetch("/api/push/register", {
+            method: "DELETE",
+            body: JSON.stringify({ token: pushToken }),
+          }).catch(() => {});
+          await clearPushToken();
+        }
+      }
       await apiFetch("/api/auth/logout", { method: "POST" });
     } finally {
       await clearSessionToken();
