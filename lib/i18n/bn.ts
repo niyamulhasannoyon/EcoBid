@@ -109,6 +109,12 @@ export const bn: TranslationDictionary = {
     evening: "বিকাল (৪টা – ৮টা)",
     flexible: "আজ যেকোনো সময়",
   },
+  pickupWindowsCompact: {
+    morning: "সকাল (৮–১২টা)",
+    afternoon: "দুপুর (১২–৪টা)",
+    evening: "বিকাল (৪–৮টা)",
+    flexible: "আজ যেকোনো সময়",
+  },
   disputeReasons: {
     fakeBid: "ভুয়া বেশি দাম বলা হয়েছে",
     weightMismatch: "ওজনে গরমিল",
@@ -282,6 +288,70 @@ export const bn: TranslationDictionary = {
     finalWeightLabel: "চূড়ান্ত ওজন",
     finalAmountLabel: "মোট প্রাপ্ত টাকা",
     paymentMethodLabel: "পেমেন্ট মাধ্যম",
+    postFlow: {
+      tabPhoto: "📷 ছবি AI",
+      tabVoice: "🎙️ ভয়েস",
+      tabManual: "✍️ ম্যানুয়াল",
+      photoTitle: "বাতিল জিনিসের ছবি তুলুন বা আপলোড করুন",
+      photoSubtitle:
+        "AI ছবি দেখে ধরন, ওজন ও আনুমানিক বাজার দর অটো বসিয়ে দেবে।",
+      cameraAction: "ছবি তুলুন",
+      galleryAction: "গ্যালারি থেকে নিন",
+      uploadingPhoto: "ছবি আপলোড হচ্ছে...",
+      analyzingPhoto: "ছবি বিশ্লেষণ করা হচ্ছে...",
+      photoReadyHint: "এই ছবিটি আপনার পোস্টের সাথে যুক্ত থাকবে।",
+      reanalyzePhoto: "ছবি বিশ্লেষণ করুন",
+      photoLimitReached: "৩/৩টি ছবি যুক্ত হয়েছে",
+      photoNotRecyclableFallback:
+        "এই ছবিতে পুনর্ব্যবহারযোগ্য বর্জ্য শনাক্ত করা যায়নি।",
+      photoErrorFallback:
+        "ছবি বিশ্লেষণ করা যায়নি। আবার চেষ্টা করুন বা ম্যানুয়ালে লিখুন।",
+      voiceTitle: "মুখে বলে পোস্ট তৈরি করুন",
+      voiceSubtitle:
+        "মাইকে ট্যাপ করে বাংলা বা ইংরেজিতে কী বিক্রি করতে চান বলুন।",
+      tapToRecord: "বলতে মাইকে ট্যাপ করুন",
+      recordingNow: "শুনছি... পরিষ্কার করে বলুন",
+      stopAndFill: "থামুন ও পূরণ করুন",
+      processingVoice: "ভয়েস বিশ্লেষণ করা হচ্ছে...",
+      exampleLabel: "উদাহরণ",
+      examplePrompt: "\"১০ কেজি প্লাস্টিক বোতল আছে, কাল সকালে নেবেন\"",
+      voiceNoAudio: "কোনো শব্দ শোনা যায়নি। আবার চেষ্টা করুন।",
+      voiceUnsupported:
+        "এই ডিভাইসে ভয়েস রেকর্ডিং সমর্থিত নয়। অনুগ্রহ করে ম্যানুয়ালে লিখুন।",
+      voiceNoMic:
+        "এই ডিভাইসে কোনো মাইক্রোফোন পাওয়া যায়নি। ম্যানুয়ালে লিখুন।",
+      voicePermissionDenied:
+        "মাইক্রোফোনের অনুমতি পাওয়া যায়নি। সেটিংস থেকে অনুমতি দিন বা ম্যানুয়ালে লিখুন।",
+      voiceRecordFailed:
+        "রেকর্ডিং শুরু করা যায়নি। আবার চেষ্টা করুন বা ম্যানুয়ালে লিখুন।",
+      voiceNotRelevantFallback:
+        "ভয়েস নোটে পুনর্ব্যবহারযোগ্য জিনিসের তথ্য পাওয়া যায়নি।",
+      voiceErrorFallback:
+        "ভয়েস প্রসেস করা যায়নি। আবার চেষ্টা করুন বা ম্যানুয়ালে লিখুন।",
+      retry: "আবার চেষ্টা করুন",
+      switchToManual: "ম্যানুয়ালে যান",
+      aiFilledFromPhoto: "ছবি থেকে AI তথ্য বসিয়েছে — দেখে পোস্ট করুন",
+      aiFilledFromVoice: "ভয়েস থেকে AI তথ্য বসিয়েছে — দেখে পোস্ট করুন",
+      heardLabel: "শোনা হয়েছে:",
+      dismissTranscript: "ট্রান্সক্রিপ্ট সরান",
+      conditionClean: "পরিষ্কার ও বাছাইকৃত",
+      conditionMixed: "মিশ্রিত",
+      conditionNeedsSorting: "বাছাই প্রয়োজন",
+      confidenceHigh: "নিশ্চিত",
+      confidenceMedium: "মোটামুটি নিশ্চিত",
+      confidenceLow: "কম নিশ্চিত",
+      autoFallbackHint: "খালি রাখলে অটো পূরণ হবে",
+      photosTitle: "ছবি",
+      waitUploads: "ছবি আপলোড শেষ হওয়া পর্যন্ত অপেক্ষা করুন।",
+      listingPublishedTitle: "পোস্ট প্রকাশিত হয়েছে",
+      listingPublishedDesc:
+        "কাছাকাছি ভেরিফায়েড রিসাইক্লাররা এখন অফার দিতে পারবেন।",
+      checkFieldsError: "অনুগ্রহ করে প্রয়োজনীয় তথ্যগুলো যাচাই করুন।",
+      gpsError: "জিপিএস লোকেশন পাওয়া যায়নি।",
+      estPrefix: "আনুমানিক",
+      cameraBtn: "ক্যামেরা",
+      galleryBtn: "গ্যালারি",
+    },
   },
   recycler: {
     dashboardTitle: "রিসাইক্লার মার্কেটপ্লেস",

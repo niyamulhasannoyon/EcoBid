@@ -109,6 +109,12 @@ export const en = {
     evening: "Evening (4 PM – 8 PM)",
     flexible: "Flexible Today",
   },
+  pickupWindowsCompact: {
+    morning: "Morning (8–12)",
+    afternoon: "Afternoon (12–4)",
+    evening: "Evening (4–8)",
+    flexible: "Flexible Today",
+  },
   disputeReasons: {
     fakeBid: "Fake high bid",
     weightMismatch: "Weight mismatch",
@@ -281,6 +287,69 @@ export const en = {
     finalWeightLabel: "Final Weight",
     finalAmountLabel: "Total Paid",
     paymentMethodLabel: "Payment Method",
+    postFlow: {
+      tabPhoto: "📷 Photo AI",
+      tabVoice: "🎙️ Voice",
+      tabManual: "✍️ Manual",
+      photoTitle: "Snap or upload recyclables",
+      photoSubtitle:
+        "AI detects material type, weight & fair market range automatically.",
+      cameraAction: "Take Photo",
+      galleryAction: "Choose from Gallery",
+      uploadingPhoto: "Uploading photo...",
+      analyzingPhoto: "Analyzing photo...",
+      photoReadyHint: "Your photo stays attached to this listing.",
+      reanalyzePhoto: "Analyze Photo",
+      photoLimitReached: "3/3 photos attached",
+      photoNotRecyclableFallback:
+        "No recyclable scrap was detected in this photo.",
+      photoErrorFallback:
+        "Could not analyze this photo. Please try again or fill in manually.",
+      voiceTitle: "Speak to create your listing",
+      voiceSubtitle:
+        "Tap the mic and describe your recyclables in Bangla or English.",
+      tapToRecord: "Tap mic to speak",
+      recordingNow: "Listening... speak clearly",
+      stopAndFill: "Stop & Fill",
+      processingVoice: "Understanding your voice...",
+      exampleLabel: "Try saying",
+      examplePrompt: "\"10 kg plastic bottles, morning pickup\"",
+      voiceNoAudio: "No audio captured. Please try again.",
+      voiceUnsupported:
+        "Voice recording is not supported on this device. Please switch to Manual.",
+      voiceNoMic:
+        "No microphone found on this device. Please switch to Manual.",
+      voicePermissionDenied:
+        "Microphone permission was denied. Allow mic access in Settings or switch to Manual.",
+      voiceRecordFailed:
+        "Recording could not start. Please try again or switch to Manual.",
+      voiceNotRelevantFallback:
+        "No recyclable items were detected in the voice note.",
+      voiceErrorFallback:
+        "Could not process voice note. Please try again or switch to Manual.",
+      retry: "Try Again",
+      switchToManual: "Switch to Manual",
+      aiFilledFromPhoto: "AI Filled from Photo — Review & Post",
+      aiFilledFromVoice: "AI Filled from Voice — Review & Post",
+      heardLabel: "Heard:",
+      dismissTranscript: "Dismiss transcript",
+      conditionClean: "Clean & sorted",
+      conditionMixed: "Mixed",
+      conditionNeedsSorting: "Needs sorting",
+      confidenceHigh: "High confidence",
+      confidenceMedium: "Medium confidence",
+      confidenceLow: "Low confidence",
+      autoFallbackHint: "Auto-filled if left blank",
+      photosTitle: "Photos",
+      waitUploads: "Wait for photo uploads to finish.",
+      listingPublishedTitle: "Listing published",
+      listingPublishedDesc: "Nearby verified recyclers can now bid.",
+      checkFieldsError: "Please check the required listing fields.",
+      gpsError: "Could not read GPS location.",
+      estPrefix: "Est.",
+      cameraBtn: "Camera",
+      galleryBtn: "Gallery",
+    },
   },
   recycler: {
     dashboardTitle: "Recycler Marketplace",

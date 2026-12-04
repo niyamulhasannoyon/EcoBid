@@ -105,13 +105,30 @@ export function getPaymentMethodLabel(
 export function getPickupWindowOptions(lang: AppLocale): Array<{
   value: string;
   label: string;
+  shortLabel: string;
 }> {
   const dict = getDictionary(lang);
   return [
-    { value: "Morning (8 AM – 12 PM)", label: dict.pickupWindows.morning },
-    { value: "Afternoon (12 PM – 4 PM)", label: dict.pickupWindows.afternoon },
-    { value: "Evening (4 PM – 8 PM)", label: dict.pickupWindows.evening },
-    { value: "Flexible Today", label: dict.pickupWindows.flexible },
+    {
+      value: "Morning (8 AM – 12 PM)",
+      label: dict.pickupWindows.morning,
+      shortLabel: dict.pickupWindowsCompact.morning,
+    },
+    {
+      value: "Afternoon (12 PM – 4 PM)",
+      label: dict.pickupWindows.afternoon,
+      shortLabel: dict.pickupWindowsCompact.afternoon,
+    },
+    {
+      value: "Evening (4 PM – 8 PM)",
+      label: dict.pickupWindows.evening,
+      shortLabel: dict.pickupWindowsCompact.evening,
+    },
+    {
+      value: "Flexible Today",
+      label: dict.pickupWindows.flexible,
+      shortLabel: dict.pickupWindowsCompact.flexible,
+    },
   ];
 }
 
