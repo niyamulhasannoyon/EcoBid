@@ -242,7 +242,7 @@ export function MobileAppShell<T extends string>({
                     ) : null}
                   </span>
                   <span
-                    className={`text-[11px] leading-none tracking-tight ${
+                    className={`px-0.5 text-center text-[11px] leading-tight tracking-tight ${
                       active ? "font-bold" : "font-medium"
                     }`}
                   >

@@ -44,7 +44,7 @@ import {
 import {
   getCategoryMeta,
   getPaymentMethodLabel,
-  getPickupWindowLabel,
+  getPickupWindowCompactLabel,
 } from "@/lib/i18n";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
@@ -491,12 +491,12 @@ export function RecyclerDashboard() {
                               {bid.post.estimatedWeightKg} {t.common.kg}
                             </span>
                           </p>
-                          <h2 className="mt-0.5 truncate text-sm font-bold text-ledger-ink">
+                          <h2 className="mt-0.5 break-words text-sm font-bold leading-snug text-ledger-ink">
                             {bid.post.title}
                           </h2>
                           <p className="mt-0.5 text-xs text-ledger-secondary">
                             {bid.post.area} ·{" "}
-                            {getPickupWindowLabel(bid.post.pickupWindow, lang)}
+                            {getPickupWindowCompactLabel(bid.post.pickupWindow, lang)}
                           </p>
                         </div>
                       </div>
@@ -681,16 +681,21 @@ export function RecyclerDashboard() {
                             variant="secondary"
                             disabled={actionBusyId === post.id}
                             onClick={() => handleStartPickup(post.id)}
+                            className="px-2 text-center leading-tight"
                           >
                             {actionBusyId === post.id ? (
-                              <LoaderCircle size={14} className="animate-spin" />
+                              <LoaderCircle size={14} className="shrink-0 animate-spin" />
                             ) : (
-                              <Truck size={14} />
+                              <Truck size={14} className="shrink-0" />
                             )}
                             {t.recycler.startPickup}
                           </Button>
-                          <Button size="small" onClick={() => openCompleteModal(post)}>
-                            <Banknote size={14} /> {t.recycler.completePickup}
+                          <Button
+                            size="small"
+                            onClick={() => openCompleteModal(post)}
+                            className="px-2 text-center leading-tight"
+                          >
+                            <Banknote size={14} className="shrink-0" /> {t.recycler.completePickup}
                           </Button>
                         </div>
                       ) : null}

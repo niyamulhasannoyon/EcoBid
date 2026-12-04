@@ -110,10 +110,20 @@ export const en = {
     flexible: "Flexible Today",
   },
   pickupWindowsCompact: {
-    morning: "Morning (8–12)",
-    afternoon: "Afternoon (12–4)",
-    evening: "Evening (4–8)",
-    flexible: "Flexible Today",
+    morning: "Morning · 8–12 AM",
+    afternoon: "Afternoon · 12–4 PM",
+    evening: "Evening · 4–8 PM",
+    flexible: "Flexible · Today",
+  },
+  pickupWindowButtons: {
+    morningTitle: "Morning",
+    morningTime: "8–12 AM",
+    afternoonTitle: "Afternoon",
+    afternoonTime: "12–4 PM",
+    eveningTitle: "Evening",
+    eveningTime: "4–8 PM",
+    flexibleTitle: "Flexible",
+    flexibleTime: "Today",
   },
   disputeReasons: {
     fakeBid: "Fake high bid",
@@ -292,10 +302,9 @@ export const en = {
       tabVoice: "🎙️ Voice",
       tabManual: "✍️ Manual",
       photoTitle: "Snap or upload recyclables",
-      photoSubtitle:
-        "AI detects material type, weight & fair market range automatically.",
+      photoSubtitle: "AI fills material, weight & price.",
       cameraAction: "Take Photo",
-      galleryAction: "Choose from Gallery",
+      galleryAction: "From Gallery",
       uploadingPhoto: "Uploading photo...",
       analyzingPhoto: "Analyzing photo...",
       photoReadyHint: "Your photo stays attached to this listing.",
@@ -306,8 +315,7 @@ export const en = {
       photoErrorFallback:
         "Could not analyze this photo. Please try again or fill in manually.",
       voiceTitle: "Speak to create your listing",
-      voiceSubtitle:
-        "Tap the mic and describe your recyclables in Bangla or English.",
+      voiceSubtitle: "Bangla or English",
       tapToRecord: "Tap mic to speak",
       recordingNow: "Listening... speak clearly",
       stopAndFill: "Stop & Fill",

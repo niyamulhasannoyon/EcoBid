@@ -106,6 +106,8 @@ export function getPickupWindowOptions(lang: AppLocale): Array<{
   value: string;
   label: string;
   shortLabel: string;
+  title: string;
+  time: string;
 }> {
   const dict = getDictionary(lang);
   return [
@@ -113,21 +115,29 @@ export function getPickupWindowOptions(lang: AppLocale): Array<{
       value: "Morning (8 AM – 12 PM)",
       label: dict.pickupWindows.morning,
       shortLabel: dict.pickupWindowsCompact.morning,
+      title: dict.pickupWindowButtons.morningTitle,
+      time: dict.pickupWindowButtons.morningTime,
     },
     {
       value: "Afternoon (12 PM – 4 PM)",
       label: dict.pickupWindows.afternoon,
       shortLabel: dict.pickupWindowsCompact.afternoon,
+      title: dict.pickupWindowButtons.afternoonTitle,
+      time: dict.pickupWindowButtons.afternoonTime,
     },
     {
       value: "Evening (4 PM – 8 PM)",
       label: dict.pickupWindows.evening,
       shortLabel: dict.pickupWindowsCompact.evening,
+      title: dict.pickupWindowButtons.eveningTitle,
+      time: dict.pickupWindowButtons.eveningTime,
     },
     {
       value: "Flexible Today",
       label: dict.pickupWindows.flexible,
       shortLabel: dict.pickupWindowsCompact.flexible,
+      title: dict.pickupWindowButtons.flexibleTitle,
+      time: dict.pickupWindowButtons.flexibleTime,
     },
   ];
 }
@@ -135,6 +145,14 @@ export function getPickupWindowOptions(lang: AppLocale): Array<{
 export function getPickupWindowLabel(value: string, lang: AppLocale): string {
   const match = getPickupWindowOptions(lang).find((o) => o.value === value);
   return match?.label ?? value;
+}
+
+export function getPickupWindowCompactLabel(
+  value: string,
+  lang: AppLocale,
+): string {
+  const match = getPickupWindowOptions(lang).find((o) => o.value === value);
+  return match?.shortLabel ?? value;
 }
 
 export function getDisputeReasonOptions(lang: AppLocale): Array<{

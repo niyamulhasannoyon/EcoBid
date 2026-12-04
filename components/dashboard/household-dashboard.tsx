@@ -37,7 +37,7 @@ import { WASTE_CATEGORY_META } from "@/lib/constants";
 import {
   getCategoryMeta,
   getPaymentMethodLabel,
-  getPickupWindowLabel,
+  getPickupWindowCompactLabel,
 } from "@/lib/i18n";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
@@ -213,7 +213,7 @@ export function HouseholdDashboard() {
             className="relative overflow-hidden rounded-3xl bg-hero-gradient p-4 text-white shadow-elevated"
           >
             <div className="flex items-center justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <p className="text-[11px] font-semibold text-white/80">
                   {t.household.welcomeUser} {firstName}
                 </p>
@@ -227,9 +227,9 @@ export function HouseholdDashboard() {
               <Link
                 href="/dashboard/household/post"
                 onClick={() => void triggerHaptic("light")}
-                className="eco-btn-shimmer inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl bg-white px-3.5 text-xs font-bold text-emerald-950 shadow-soft transition active:scale-[0.98]"
+                className="eco-btn-shimmer inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl bg-white px-3 text-xs font-bold text-emerald-950 shadow-soft transition active:scale-[0.98]"
               >
-                <PlusCircle size={15} /> {t.household.newPostBtn}
+                <PlusCircle size={15} className="shrink-0" /> {t.household.newPostBtn}
               </Link>
             </div>
             {stats.activePostsCount > 0 ? (
@@ -306,7 +306,7 @@ export function HouseholdDashboard() {
                   void triggerHaptic("light");
                   setStatusFilter(key);
                 }}
-                className={`min-h-[38px] rounded-xl px-2 text-xs font-bold transition ${
+                className={`min-h-[44px] rounded-xl px-1 text-center text-[11px] font-bold leading-tight transition sm:text-xs ${
                   statusFilter === key
                     ? "bg-ledger-surface text-ledger-ink shadow-sm"
                     : "text-ledger-secondary hover:text-ledger-ink"
@@ -368,7 +368,7 @@ export function HouseholdDashboard() {
                               {post.estimatedWeightKg} {t.common.kg}
                             </span>
                           </p>
-                          <h2 className="mt-0.5 truncate text-sm font-bold text-ledger-ink">
+                          <h2 className="mt-0.5 break-words text-sm font-bold leading-snug text-ledger-ink">
                             {post.title}
                           </h2>
                         </div>
@@ -377,7 +377,7 @@ export function HouseholdDashboard() {
                     </div>
 
                     <p className="mt-2 text-xs text-ledger-secondary">
-                      {post.area} · {getPickupWindowLabel(post.pickupWindow, lang)}
+                      {post.area} · {getPickupWindowCompactLabel(post.pickupWindow, lang)}
                     </p>
 
                     {post.pickupOtp &&

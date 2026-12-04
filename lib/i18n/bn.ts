@@ -110,10 +110,20 @@ export const bn: TranslationDictionary = {
     flexible: "আজ যেকোনো সময়",
   },
   pickupWindowsCompact: {
-    morning: "সকাল (৮–১২টা)",
-    afternoon: "দুপুর (১২–৪টা)",
-    evening: "বিকাল (৪–৮টা)",
-    flexible: "আজ যেকোনো সময়",
+    morning: "সকাল · ৮–১২টা",
+    afternoon: "দুপুর · ১২–৪টা",
+    evening: "সন্ধ্যা · ৪–৮টা",
+    flexible: "যেকোনো সময় · আজকে",
+  },
+  pickupWindowButtons: {
+    morningTitle: "সকাল",
+    morningTime: "৮–১২টা",
+    afternoonTitle: "দুপুর",
+    afternoonTime: "১২–৪টা",
+    eveningTitle: "সন্ধ্যা",
+    eveningTime: "৪–৮টা",
+    flexibleTitle: "যেকোনো সময়",
+    flexibleTime: "আজকে",
   },
   disputeReasons: {
     fakeBid: "ভুয়া বেশি দাম বলা হয়েছে",
@@ -237,7 +247,7 @@ export const bn: TranslationDictionary = {
   household: {
     dashboardTitle: "বাসাবাড়ি মার্কেটপ্লেস",
     welcomeUser: "আসসালামু আলাইকুম,",
-    newPostBtn: "নতুন পোস্ট দিন",
+    newPostBtn: "নতুন পোস্ট",
     statsOpen: "খোলা পোস্ট",
     statsInProgress: "চলমান পিকআপ",
     statsCompleted: "সম্পন্ন",
@@ -293,10 +303,9 @@ export const bn: TranslationDictionary = {
       tabVoice: "🎙️ ভয়েস",
       tabManual: "✍️ ম্যানুয়াল",
       photoTitle: "বাতিল জিনিসের ছবি তুলুন বা আপলোড করুন",
-      photoSubtitle:
-        "AI ছবি দেখে ধরন, ওজন ও আনুমানিক বাজার দর অটো বসিয়ে দেবে।",
+      photoSubtitle: "AI ছবি দেখে ধরন, ওজন ও দর বসাবে।",
       cameraAction: "ছবি তুলুন",
-      galleryAction: "গ্যালারি থেকে নিন",
+      galleryAction: "গ্যালারি থেকে",
       uploadingPhoto: "ছবি আপলোড হচ্ছে...",
       analyzingPhoto: "ছবি বিশ্লেষণ করা হচ্ছে...",
       photoReadyHint: "এই ছবিটি আপনার পোস্টের সাথে যুক্ত থাকবে।",
@@ -307,8 +316,7 @@ export const bn: TranslationDictionary = {
       photoErrorFallback:
         "ছবি বিশ্লেষণ করা যায়নি। আবার চেষ্টা করুন বা ম্যানুয়ালে লিখুন।",
       voiceTitle: "মুখে বলে পোস্ট তৈরি করুন",
-      voiceSubtitle:
-        "মাইকে ট্যাপ করে বাংলা বা ইংরেজিতে কী বিক্রি করতে চান বলুন।",
+      voiceSubtitle: "বাংলা বা ইংরেজি",
       tapToRecord: "বলতে মাইকে ট্যাপ করুন",
       recordingNow: "শুনছি... পরিষ্কার করে বলুন",
       stopAndFill: "থামুন ও পূরণ করুন",

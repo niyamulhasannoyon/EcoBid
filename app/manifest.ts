@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Hyperlocal BDT/kg recyclable waste marketplace for households and verified recyclers in Bangladesh.",
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#065f46",
+    background_color: "#F6F4EE",
+    theme_color: "#14532D",
     icons: [
       {
         src: "/icon-192.png",

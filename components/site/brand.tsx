@@ -10,7 +10,7 @@ export function BrandMark({ size = 34 }: { size?: number }) {
     <svg
       width={size}
       height={size}
-      viewBox="0 0 36 36"
+      viewBox="0 0 512 512"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
@@ -19,64 +19,45 @@ export function BrandMark({ size = 34 }: { size?: number }) {
       <defs>
         <linearGradient
           id={gradId}
-          x1="2"
-          y1="2"
-          x2="34"
-          y2="34"
+          x1="0"
+          y1="0"
+          x2="512"
+          y2="512"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0%" stopColor="var(--accent-primary)" />
-          <stop offset="100%" stopColor="var(--accent-emerald)" />
+          <stop offset="0%" stopColor="#14532D" />
+          <stop offset="100%" stopColor="#056644" />
         </linearGradient>
       </defs>
-      <rect
-        x="2"
-        y="2"
-        width="32"
-        height="32"
-        rx="10"
-        fill={`url(#${gradId})`}
-      />
-      <rect
-        x="2.6"
-        y="2.6"
-        width="30.8"
-        height="30.8"
-        rx="9.4"
-        stroke="rgba(255,255,255,0.22)"
-        strokeWidth="1.2"
-      />
-      {/* Circular ReValue renewal loop */}
+      <rect width="512" height="512" rx="112" fill={`url(#${gradId})`} />
+      <polygon points="256,196 308,256 256,316 204,256" fill="#FFFFFF" />
       <path
-        d="M25.5 14.5A8.5 8.5 0 0 0 10.6 12.6"
-        stroke="var(--accent-primary-fg)"
-        strokeWidth="2.1"
+        d="M168 198 A106 106 0 0 1 344 198"
+        stroke="#FFFFFF"
+        strokeWidth="28"
         strokeLinecap="round"
       />
+      <circle cx="145" cy="204" r="16" fill="#FFFFFF" />
       <path
-        d="M23 14.8H26.2V11.6"
-        stroke="var(--accent-primary-fg)"
-        strokeWidth="2.1"
+        d="M324 210 H364 V170"
+        stroke="#FFFFFF"
+        strokeWidth="28"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
-        d="M10.5 21.5A8.5 8.5 0 0 0 25.4 23.4"
-        stroke="var(--accent-primary-fg)"
-        strokeWidth="2.1"
+        d="M344 314 A106 106 0 0 1 168 314"
+        stroke="#FFFFFF"
+        strokeWidth="28"
         strokeLinecap="round"
       />
+      <circle cx="367" cy="308" r="16" fill="#FFFFFF" />
       <path
-        d="M13 21.2H9.8V24.4"
-        stroke="var(--accent-primary-fg)"
-        strokeWidth="2.1"
+        d="M188 302 H148 V342"
+        stroke="#FFFFFF"
+        strokeWidth="28"
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
-      {/* Inner value diamond */}
-      <path
-        d="M18 14.2L21.4 18L18 21.8L14.6 18L18 14.2Z"
-        fill="var(--accent-primary-fg)"
       />
     </svg>
   );

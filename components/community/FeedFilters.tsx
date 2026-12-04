@@ -59,7 +59,11 @@ export function FeedFilters({
     shortLabel: string;
   }> = [
     { value: "newest", label: t.recycler.sortNewest, shortLabel: t.recycler.sortNewest },
-    { value: "nearby", label: t.recycler.sortNearest, shortLabel: t.recycler.sortNearest },
+    {
+      value: "nearby",
+      label: t.recycler.sortNearest,
+      shortLabel: lang === "bn" ? "কাছে" : t.recycler.sortNearest,
+    },
     {
       value: "engaged",
       label: lang === "bn" ? "সর্বাধিক সক্রিয়" : "Most engaged",

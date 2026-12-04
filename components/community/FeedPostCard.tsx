@@ -16,7 +16,7 @@ import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph"
 import { StatusBadge } from "@/components/mobile/shared-ui";
 import { formatRelativeTime } from "@/lib/community-config";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
-import { getCategoryMeta } from "@/lib/i18n";
+import { getCategoryMeta, getPickupWindowCompactLabel } from "@/lib/i18n";
 import type { UserRole } from "@/types/auth";
 import type { CommunityPostItem } from "@/types/community";
 import type { MarketRateItem } from "@/types/marketplace";
@@ -227,9 +227,9 @@ export function FeedPostCard({
             <Scale size={13} className="shrink-0 text-ledger-accentInk" />
             {post.estimatedWeightKg} kg
           </p>
-          <p className="flex items-center gap-1.5 truncate text-[11px] text-ledger-secondary">
-            <Clock size={12} className="shrink-0 text-ledger-muted" />
-            <span className="truncate">{post.pickupWindow}</span>
+          <p className="flex items-start gap-1.5 text-[11px] leading-tight text-ledger-secondary">
+            <Clock size={12} className="mt-0.5 shrink-0 text-ledger-muted" />
+            <span>{getPickupWindowCompactLabel(post.pickupWindow, lang)}</span>
           </p>
         </div>
 

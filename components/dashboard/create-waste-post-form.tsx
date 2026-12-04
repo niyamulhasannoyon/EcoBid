@@ -812,7 +812,7 @@ export function CreateWastePostForm({
               role="tab"
               aria-selected={active}
               onClick={() => switchTab(tab.id)}
-              className={`flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl px-1.5 text-[11px] font-bold transition sm:text-xs ${
+              className={`flex min-h-[44px] items-center justify-center rounded-xl px-1.5 py-1 text-center text-[11px] font-bold leading-tight transition sm:text-xs ${
                 active
                   ? "bg-ledger-forest text-ledger-forestInk shadow-sm"
                   : "text-ledger-secondary hover:text-ledger-ink"
@@ -921,15 +921,15 @@ export function CreateWastePostForm({
                 <button
                   type="button"
                   onClick={handlePhotoRetry}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-bold text-ledger-ink transition active:scale-95"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-2 text-center text-xs font-bold leading-tight text-ledger-ink transition active:scale-95"
                 >
-                  <RotateCcw size={14} />
+                  <RotateCcw size={14} className="shrink-0" />
                   {pf.retry}
                 </button>
                 <button
                   type="button"
                   onClick={() => switchTab("manual")}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-ledger-forest px-3 text-xs font-bold text-ledger-forestInk transition active:scale-95"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-ledger-forest px-2 text-center text-xs font-bold leading-tight text-ledger-forestInk transition active:scale-95"
                 >
                   {pf.switchToManual}
                 </button>
@@ -954,37 +954,37 @@ export function CreateWastePostForm({
           {/* Large, Tap-Friendly Camera / Gallery Capture Area */}
           {photoSlots.length < 3 ? (
             nativeMode ? (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={anyUploading || aiBusy}
                   onClick={() => void handleNativePhoto("camera", true)}
-                  className="flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-ledger-forest/45 bg-ledger-recessed/80 px-4 py-3 text-ledger-ink transition hover:border-ledger-forest hover:bg-ledger-recessed active:scale-[0.98] disabled:opacity-50"
+                  className="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-ledger-forest/45 bg-ledger-recessed/80 px-2.5 py-3 text-center text-ledger-ink transition hover:border-ledger-forest hover:bg-ledger-recessed active:scale-[0.98] disabled:opacity-50"
                 >
                   <Camera size={22} className="text-ledger-accentInk" />
-                  <span className="text-xs font-bold">{pf.cameraAction}</span>
+                  <span className="text-xs font-bold leading-tight">{pf.cameraAction}</span>
                 </button>
                 <button
                   type="button"
                   disabled={anyUploading || aiBusy}
                   onClick={() => void handleNativePhoto("gallery", true)}
-                  className="flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-ledger-border bg-ledger-recessed px-4 py-3 text-ledger-ink transition hover:border-ledger-forest/60 active:scale-[0.98] disabled:opacity-50"
+                  className="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-ledger-border bg-ledger-recessed px-2.5 py-3 text-center text-ledger-ink transition hover:border-ledger-forest/60 active:scale-[0.98] disabled:opacity-50"
                 >
                   <ImagePlus size={22} className="text-ledger-accentInk" />
-                  <span className="text-xs font-bold">{pf.galleryAction}</span>
+                  <span className="text-xs font-bold leading-tight">{pf.galleryAction}</span>
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-2">
                 <label
-                  className={`flex min-h-[72px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-ledger-forest/45 bg-ledger-recessed/80 px-4 py-3 text-ledger-ink transition hover:border-ledger-forest hover:bg-ledger-recessed active:scale-[0.98] ${
+                  className={`flex min-h-[76px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-ledger-forest/45 bg-ledger-recessed/80 px-2.5 py-3 text-center text-ledger-ink transition hover:border-ledger-forest hover:bg-ledger-recessed active:scale-[0.98] ${
                     anyUploading || aiBusy
                       ? "pointer-events-none opacity-50"
                       : ""
                   }`}
                 >
                   <Camera size={22} className="text-ledger-accentInk" />
-                  <span className="text-xs font-bold">{pf.cameraAction}</span>
+                  <span className="text-xs font-bold leading-tight">{pf.cameraAction}</span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/*"
@@ -995,14 +995,14 @@ export function CreateWastePostForm({
                   />
                 </label>
                 <label
-                  className={`flex min-h-[72px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-ledger-border bg-ledger-recessed px-4 py-3 text-ledger-ink transition hover:border-ledger-forest/60 active:scale-[0.98] ${
+                  className={`flex min-h-[76px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-ledger-border bg-ledger-recessed px-2.5 py-3 text-center text-ledger-ink transition hover:border-ledger-forest/60 active:scale-[0.98] ${
                     anyUploading || aiBusy
                       ? "pointer-events-none opacity-50"
                       : ""
                   }`}
                 >
                   <ImagePlus size={22} className="text-ledger-accentInk" />
-                  <span className="text-xs font-bold">{pf.galleryAction}</span>
+                  <span className="text-xs font-bold leading-tight">{pf.galleryAction}</span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/*"
@@ -1131,15 +1131,15 @@ export function CreateWastePostForm({
                     setVoiceNotice(null);
                     void startVoiceRecording();
                   }}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-bold text-ledger-ink transition active:scale-95"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-2 text-center text-xs font-bold leading-tight text-ledger-ink transition active:scale-95"
                 >
-                  <RotateCcw size={14} />
+                  <RotateCcw size={14} className="shrink-0" />
                   {pf.retry}
                 </button>
                 <button
                   type="button"
                   onClick={() => switchTab("manual")}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-ledger-forest px-3 text-xs font-bold text-ledger-forestInk transition active:scale-95"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-ledger-forest px-2 text-center text-xs font-bold leading-tight text-ledger-forestInk transition active:scale-95"
                 >
                   {pf.switchToManual}
                 </button>
@@ -1358,11 +1358,11 @@ export function CreateWastePostForm({
                   type="button"
                   onClick={() => adjustWeight(-1)}
                   aria-label="Decrease weight by 1 kg"
-                  className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-canvas active:scale-95"
+                  className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-ledger-border bg-ledger-recessed px-2.5 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-canvas active:scale-95"
                 >
                   <Minus size={13} /> 1
                 </button>
-                <div className="relative flex items-center">
+                <div className="relative flex min-w-0 items-center">
                   <input
                     id="post-weight"
                     name="estimatedWeightKg"
@@ -1373,7 +1373,7 @@ export function CreateWastePostForm({
                     inputMode="decimal"
                     value={estimatedWeightKg}
                     onChange={(e) => setEstimatedWeightKg(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-ledger-border bg-ledger-recessed/70 pl-3 pr-10 font-mono text-sm font-bold tabular-nums text-ledger-ink outline-none transition focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
+                    className="h-11 w-full min-w-0 rounded-xl border border-ledger-border bg-ledger-recessed/70 pl-3 pr-10 font-mono text-sm font-bold tabular-nums text-ledger-ink outline-none transition focus:border-ledger-forest focus:bg-ledger-surface focus:ring-2 focus:ring-ledger-ringFocus"
                   />
                   <span className="pointer-events-none absolute right-2.5 text-xs font-medium text-ledger-muted">
                     {t.common.kg}
@@ -1383,7 +1383,7 @@ export function CreateWastePostForm({
                   type="button"
                   onClick={() => adjustWeight(1)}
                   aria-label="Increase weight by 1 kg"
-                  className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-canvas active:scale-95"
+                  className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-ledger-border bg-ledger-recessed px-2.5 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-canvas active:scale-95"
                 >
                   <Plus size={13} /> 1
                 </button>
@@ -1391,7 +1391,7 @@ export function CreateWastePostForm({
                   type="button"
                   onClick={() => adjustWeight(5)}
                   aria-label="Increase weight by 5 kg"
-                  className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-canvas active:scale-95"
+                  className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-ledger-border bg-ledger-recessed px-2.5 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-canvas active:scale-95"
                 >
                   <Plus size={13} /> 5
                 </button>
@@ -1422,16 +1422,31 @@ export function CreateWastePostForm({
                         setPickupWindow(opt.value);
                         void triggerHaptic("light");
                       }}
-                      className={`flex min-h-[44px] items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left text-[11px] font-semibold leading-snug transition-[transform,border-color,background-color] duration-150 active:scale-95 sm:text-xs ${
+                      className={`flex min-h-[52px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-[transform,border-color,background-color] duration-150 active:scale-95 ${
                         selected
                           ? "border-ledger-forest bg-ledger-forest text-ledger-forestInk"
                           : "border-ledger-border bg-ledger-recessed text-ledger-ink hover:bg-ledger-canvas"
                       }`}
                     >
-                      <span>{opt.shortLabel}</span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-xs font-bold leading-tight">
+                          {opt.title}
+                        </span>
+                        <span
+                          className={`mt-0.5 text-[11px] font-medium leading-tight ${
+                            selected
+                              ? "text-ledger-forestInk/85"
+                              : "text-ledger-secondary"
+                          }`}
+                        >
+                          {opt.time}
+                        </span>
+                      </span>
                       {selected ? (
-                        <Check size={13} className="shrink-0" />
-                      ) : null}
+                        <Check size={14} className="shrink-0" />
+                      ) : (
+                        <span className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      )}
                     </button>
                   );
                 })}
@@ -1561,7 +1576,7 @@ export function CreateWastePostForm({
                     type="button"
                     disabled={anyUploading}
                     onClick={() => void handleNativePhoto("camera", false)}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-canvas active:scale-95 disabled:opacity-50"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed px-2.5 text-center text-xs font-semibold leading-tight text-ledger-ink transition hover:bg-ledger-canvas active:scale-95 disabled:opacity-50"
                   >
                     {anyUploading ? (
                       <LoaderCircle
@@ -1569,7 +1584,7 @@ export function CreateWastePostForm({
                         className="animate-spin text-ledger-accentInk"
                       />
                     ) : (
-                      <Camera size={14} className="text-ledger-accentInk" />
+                      <Camera size={14} className="shrink-0 text-ledger-accentInk" />
                     )}
                     {pf.cameraBtn}
                   </button>
@@ -1577,16 +1592,16 @@ export function CreateWastePostForm({
                     type="button"
                     disabled={anyUploading}
                     onClick={() => void handleNativePhoto("gallery", false)}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink transition hover:bg-ledger-canvas active:scale-95 disabled:opacity-50"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed px-2.5 text-center text-xs font-semibold leading-tight text-ledger-ink transition hover:bg-ledger-canvas active:scale-95 disabled:opacity-50"
                   >
-                    <ImagePlus size={14} className="text-ledger-accentInk" />
+                    <ImagePlus size={14} className="shrink-0 text-ledger-accentInk" />
                     {pf.galleryBtn}
                   </button>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-1.5">
-                  <label className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-secondary transition hover:border-ledger-forest/60 hover:text-ledger-ink active:scale-[0.98]">
-                    <Camera size={14} className="text-ledger-accentInk" />
+                  <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-ledger-border bg-ledger-recessed px-2.5 text-center text-xs font-semibold leading-tight text-ledger-secondary transition hover:border-ledger-forest/60 hover:text-ledger-ink active:scale-[0.98]">
+                    <Camera size={14} className="shrink-0 text-ledger-accentInk" />
                     {pf.cameraBtn}
                     <input
                       type="file"
@@ -1596,8 +1611,8 @@ export function CreateWastePostForm({
                       className="sr-only"
                     />
                   </label>
-                  <label className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-secondary transition hover:border-ledger-forest/60 hover:text-ledger-ink active:scale-[0.98]">
-                    <ImagePlus size={14} className="text-ledger-accentInk" />
+                  <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-ledger-border bg-ledger-recessed px-2.5 text-center text-xs font-semibold leading-tight text-ledger-secondary transition hover:border-ledger-forest/60 hover:text-ledger-ink active:scale-[0.98]">
+                    <ImagePlus size={14} className="shrink-0 text-ledger-accentInk" />
                     {pf.galleryBtn}
                     <input
                       type="file"
