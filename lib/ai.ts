@@ -66,11 +66,49 @@ export interface ResolvedImageBytes {
   mimeType: AllowedImageMime;
 }
 
+async function fetchTrustedRemoteImage(
+  targetUrl: URL,
+  headers?: Record<string, string>,
+): Promise<ResolvedImageBytes> {
+  let response: Response;
+  try {
+    response = await fetch(targetUrl.toString(), {
+      method: "GET",
+      redirect: "error",
+      headers,
+      signal: AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS),
+    });
+  } catch {
+    throw new InvalidImageSourceError("Unable to load stored image.");
+  }
+
+  if (!response.ok) {
+    throw new InvalidImageSourceError("Stored image could not be retrieved.");
+  }
+
+  const contentLength = Number(response.headers.get("content-length") ?? "0");
+  if (contentLength > MAX_IMAGE_UPLOAD_BYTES) {
+    throw new InvalidImageSourceError("Stored image exceeds allowed size.");
+  }
+
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length === 0 || bytes.length > MAX_IMAGE_UPLOAD_BYTES) {
+    throw new InvalidImageSourceError("Stored image exceeds allowed size.");
+  }
+
+  const mimeType = detectImageMimeType(bytes);
+  if (!mimeType) {
+    throw new InvalidImageSourceError("Stored file is not a supported image.");
+  }
+  return { bytes, mimeType };
+}
+
 /**
  * Resolves image bytes ONLY from trusted internal storage locations:
  * 1. PostgreSQL `StoredAsset` via `/api/uploads/file/...`
  * 2. Local `public/uploads/...` with strict path-traversal protection
- * 3. Configured `S3_PUBLIC_URL` origin prefix (no arbitrary external URLs)
+ * 3. Configured Cloudinary delivery URLs (`https://res.cloudinary.com/<cloudName>/...`)
+ * 4. Configured `S3_PUBLIC_URL` origin prefix (no arbitrary external URLs)
  */
 export async function resolveStoredImageBytes(
   imageUrl: string,
@@ -144,7 +182,33 @@ export async function resolveStoredImageBytes(
     return { bytes, mimeType };
   }
 
-  // 3. Configured S3_PUBLIC_URL origin only
+  // 3. Configured Cloudinary delivery URL (https://res.cloudinary.com/<cloudName>/...)
+  const cloudinaryCloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+  if (cloudinaryCloudName && /^[a-zA-Z0-9_-]+$/.test(cloudinaryCloudName)) {
+    let targetParsed: URL;
+    try {
+      targetParsed = new URL(trimmed);
+    } catch {
+      throw new InvalidImageSourceError("Invalid image URL.");
+    }
+
+    const expectedPrefix = `/${cloudinaryCloudName}/`;
+    if (
+      targetParsed.protocol === "https:" &&
+      targetParsed.origin === "https://res.cloudinary.com" &&
+      targetParsed.username === "" &&
+      targetParsed.password === "" &&
+      targetParsed.pathname.startsWith(expectedPrefix) &&
+      !targetParsed.pathname.includes("..")
+    ) {
+      return fetchTrustedRemoteImage(targetParsed, {
+        // Restrict negotiation to formats supported by detectImageMimeType (no AVIF).
+        Accept: "image/jpeg,image/png,image/webp;q=0.9,*/*;q=0.8",
+      });
+    }
+  }
+
+  // 4. Configured S3_PUBLIC_URL origin only
   const s3PublicUrl = process.env.S3_PUBLIC_URL?.trim();
   if (s3PublicUrl) {
     let baseParsed: URL;
@@ -167,36 +231,7 @@ export async function resolveStoredImageBytes(
       (targetParsed.protocol === "https:" || targetParsed.protocol === "http:") &&
       matchesPrefix
     ) {
-      let response: Response;
-      try {
-        response = await fetch(targetParsed.toString(), {
-          method: "GET",
-          redirect: "error",
-          signal: AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS),
-        });
-      } catch {
-        throw new InvalidImageSourceError("Unable to load stored image.");
-      }
-
-      if (!response.ok) {
-        throw new InvalidImageSourceError("Stored image could not be retrieved.");
-      }
-
-      const contentLength = Number(response.headers.get("content-length") ?? "0");
-      if (contentLength > MAX_IMAGE_UPLOAD_BYTES) {
-        throw new InvalidImageSourceError("Stored image exceeds allowed size.");
-      }
-
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.length === 0 || bytes.length > MAX_IMAGE_UPLOAD_BYTES) {
-        throw new InvalidImageSourceError("Stored image exceeds allowed size.");
-      }
-
-      const mimeType = detectImageMimeType(bytes);
-      if (!mimeType) {
-        throw new InvalidImageSourceError("Stored file is not a supported image.");
-      }
-      return { bytes, mimeType };
+      return fetchTrustedRemoteImage(targetParsed);
     }
   }
 

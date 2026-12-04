@@ -1,10 +1,11 @@
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { prisma } from "@/lib/db";
 
 export const MAX_IMAGE_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
+const CLOUDINARY_UPLOAD_TIMEOUT_MS = 15_000;
 
 export type AllowedImageMime = "image/jpeg" | "image/png" | "image/webp";
 
@@ -55,6 +56,147 @@ export function detectImageMimeType(bytes: Uint8Array): AllowedImageMime | null 
   }
 
   return null;
+}
+
+interface CloudinaryConfig {
+  cloudName: string;
+  apiKey: string;
+  apiSecret: string;
+  folderPrefix: string;
+}
+
+function getCloudinaryConfig(): CloudinaryConfig | null {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+
+  if (!cloudName || !apiKey || !apiSecret) {
+    return null;
+  }
+
+  const rawPrefix = process.env.CLOUDINARY_FOLDER_PREFIX?.trim() ?? "";
+  const sanitizedPrefix = rawPrefix
+    .replace(/^\/+|\/+$/g, "")
+    .replace(/[^a-zA-Z0-9_/-]/g, "");
+  const folderPrefix = sanitizedPrefix || "revalue";
+
+  return {
+    cloudName,
+    apiKey,
+    apiSecret,
+    folderPrefix,
+  };
+}
+
+/**
+ * Generates Cloudinary's SHA-1 signature over sorted non-empty request params
+ * followed by the API secret.
+ */
+export function signCloudinaryParams(
+  params: Record<string, string>,
+  apiSecret: string,
+): string {
+  const toSign = Object.keys(params)
+    .sort()
+    .filter((key) => params[key] !== undefined && params[key] !== "")
+    .map((key) => `${key}=${params[key]}`)
+    .join("&");
+
+  return createHash("sha1")
+    .update(`${toSign}${apiSecret}`)
+    .digest("hex");
+}
+
+/**
+ * Inserts Cloudinary automatic format/quality and thumbnail transformation
+ * segments directly into the delivery URL without extra upload requests.
+ */
+export function buildCloudinaryDeliveryUrls(secureUrl: string): {
+  url: string;
+  thumbUrl: string;
+} {
+  const parsed = new URL(secureUrl);
+  const marker = "/image/upload/";
+  const idx = parsed.pathname.indexOf(marker);
+  if (idx === -1) {
+    return { url: secureUrl, thumbUrl: secureUrl };
+  }
+
+  const before = parsed.pathname.slice(0, idx + marker.length);
+  const after = parsed.pathname.slice(idx + marker.length);
+
+  const mainUrl = new URL(parsed.toString());
+  mainUrl.pathname = `${before}f_auto,q_auto/${after}`;
+
+  const thumbUrl = new URL(parsed.toString());
+  thumbUrl.pathname = `${before}c_fill,w_480,f_auto,q_auto/${after}`;
+
+  return {
+    url: mainUrl.toString(),
+    thumbUrl: thumbUrl.toString(),
+  };
+}
+
+async function uploadToCloudinary(params: {
+  config: CloudinaryConfig;
+  bytes: Uint8Array;
+  mimeType: AllowedImageMime;
+  folder: "posts" | "nid" | "avatars";
+  userId: string;
+}): Promise<{ url: string; thumbUrl: string }> {
+  const ext = MIME_TO_EXT[params.mimeType];
+  const safeUserId = params.userId.replace(/[^a-zA-Z0-9_-]/g, "");
+  const randomSuffix = randomBytes(4).toString("hex");
+  const publicId = safeUserId
+    ? `${safeUserId}-${Date.now()}-${randomSuffix}`
+    : `${Date.now()}-${randomSuffix}`;
+  const cloudinaryFolder = `${params.config.folderPrefix}/${params.folder}`;
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+
+  const signature = signCloudinaryParams(
+    {
+      folder: cloudinaryFolder,
+      public_id: publicId,
+      timestamp,
+    },
+    params.config.apiSecret,
+  );
+
+  const formData = new FormData();
+  formData.append(
+    "file",
+    new Blob([Uint8Array.from(params.bytes)], { type: params.mimeType }),
+    `${publicId}.${ext}`,
+  );
+  formData.append("api_key", params.config.apiKey);
+  formData.append("timestamp", timestamp);
+  formData.append("folder", cloudinaryFolder);
+  formData.append("public_id", publicId);
+  formData.append("signature", signature);
+
+  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(params.config.cloudName)}/image/upload`;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    body: formData,
+    signal: AbortSignal.timeout(CLOUDINARY_UPLOAD_TIMEOUT_MS),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => "");
+    throw new Error(
+      `Cloudinary upload failed (${response.status}): ${errText.slice(0, 200)}`,
+    );
+  }
+
+  const payload = (await response.json()) as { secure_url?: unknown };
+  if (
+    typeof payload.secure_url !== "string" ||
+    !payload.secure_url.startsWith("https://")
+  ) {
+    throw new Error("Cloudinary upload did not return a valid secure_url.");
+  }
+
+  return buildCloudinaryDeliveryUrls(payload.secure_url);
 }
 
 interface S3Config {
@@ -194,6 +336,19 @@ export async function uploadImageAsset(params: {
   thumbBytes?: Uint8Array | null;
   thumbMimeType?: AllowedImageMime | null;
 }): Promise<{ url: string; thumbUrl: string }> {
+  // 1. Primary: Cloudinary signed upload with automatic delivery transformations
+  const cloudinaryConfig = getCloudinaryConfig();
+  if (cloudinaryConfig) {
+    return uploadToCloudinary({
+      config: cloudinaryConfig,
+      bytes: params.bytes,
+      mimeType: params.mimeType,
+      folder: params.folder,
+      userId: params.userId,
+    });
+  }
+
+  // 2 & 3. Fallback: S3 or local / Prisma StoredAsset
   const ext = MIME_TO_EXT[params.mimeType];
   const id = randomUUID();
   const safeUserId = params.userId.replace(/[^a-zA-Z0-9_-]/g, "");
