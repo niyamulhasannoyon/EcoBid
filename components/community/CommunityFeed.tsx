@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, LoaderCircle, RefreshCw } from "lucide-react";
+import { ArrowUp, LoaderCircle, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
@@ -13,12 +13,14 @@ import { FeedPostCard } from "@/components/community/FeedPostCard";
 import { FeedSkeleton } from "@/components/community/FeedSkeleton";
 import { LikesSheet } from "@/components/community/LikesSheet";
 import { ReportSheet } from "@/components/community/ReportSheet";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
+import { formatNumber, getCategoryMeta } from "@/lib/i18n";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
 import {
@@ -30,6 +32,7 @@ import type {
   CommunityCommentItem,
   CommunityPostItem,
   FeedSort,
+  FeedStatusFilter,
   ReportTargetType,
 } from "@/types/community";
 import type { MarketRateItem, WasteCategory } from "@/types/marketplace";
@@ -48,10 +51,14 @@ export function CommunityFeed({
   refreshSignal = 0,
 }: CommunityFeedProps) {
   const { user } = useAuth();
+  const { lang, t } = useLanguage();
   const { showToast } = useToast();
+
+  const defaultStatus: FeedStatusFilter = user?.role === "RECYCLER" ? "OPEN" : "ALL";
 
   const [posts, setPosts] = useState<CommunityPostItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [totalCount, setTotalCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pullRefreshing, setPullRefreshing] = useState(false);
@@ -62,15 +69,17 @@ export function CommunityFeed({
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [category, setCategory] = useState<WasteCategory | "ALL">("ALL");
   const [sort, setSort] = useState<FeedSort>("newest");
-  const [myAreaOnly, setMyAreaOnly] = useState(false);
-  const [onlyOpen, setOnlyOpen] = useState(user?.role === "RECYCLER");
+  const [selectedArea, setSelectedArea] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<FeedStatusFilter>(defaultStatus);
   const [savedOnly, setSavedOnly] = useState(false);
   const recyclerDefaultAppliedRef = useRef(user?.role === "RECYCLER");
+  const requestSeqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!recyclerDefaultAppliedRef.current && user?.role === "RECYCLER") {
       recyclerDefaultAppliedRef.current = true;
-      setOnlyOpen(true);
+      setStatusFilter("OPEN");
     }
   }, [user?.role]);
 
@@ -98,11 +107,27 @@ export function CommunityFeed({
   const [pullDistance, setPullDistance] = useState(0);
 
   useEffect(() => {
+    const trimmed = searchQuery.trim();
     const id = window.setTimeout(() => {
-      setDebouncedQuery(searchQuery.trim());
+      setDebouncedQuery(trimmed);
+      setSort((prev) => {
+        if (trimmed && prev === "newest") return "relevance";
+        if (!trimmed && prev === "relevance") return "newest";
+        return prev;
+      });
     }, 280);
     return () => window.clearTimeout(id);
   }, [searchQuery]);
+
+  const handleSearchSubmit = useCallback((value: string) => {
+    const trimmed = value.trim();
+    setDebouncedQuery(trimmed);
+    setSort((prev) => {
+      if (trimmed && prev === "newest") return "relevance";
+      if (!trimmed && prev === "relevance") return "newest";
+      return prev;
+    });
+  }, []);
 
   const rateByCategory = useMemo(() => {
     const map = new Map<WasteCategory, MarketRateItem>();
@@ -115,38 +140,64 @@ export function CommunityFeed({
       const params = new URLSearchParams();
       params.set("limit", String(limit));
       params.set("sort", sort);
-      params.set("status", onlyOpen ? "OPEN" : "ALL");
+      params.set("status", statusFilter);
       if (category !== "ALL") params.set("category", category);
       if (debouncedQuery) params.set("q", debouncedQuery);
-      if (myAreaOnly && user?.area) params.set("area", user.area);
+      if (selectedArea) params.set("area", selectedArea);
       if (savedOnly) params.set("saved", "true");
       if (cursor) params.set("cursor", cursor);
       return params.toString();
     },
-    [sort, onlyOpen, category, debouncedQuery, myAreaOnly, user?.area, savedOnly],
+    [sort, statusFilter, category, debouncedQuery, selectedArea, savedOnly],
   );
 
   const loadFeed = useCallback(
     async (opts?: { isRefresh?: boolean }) => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const reqId = ++requestSeqRef.current;
+
       if (opts?.isRefresh) setPullRefreshing(true);
       try {
         const { response, result } = await apiFetch<{
           posts: CommunityPostItem[];
           nextCursor: string | null;
-        }>(`/api/community/posts?${buildFeedParams()}`);
+          totalCount?: number;
+        }>(`/api/community/posts?${buildFeedParams()}`, {
+          signal: controller.signal,
+        });
 
+        if (reqId !== requestSeqRef.current) return;
         if (response.ok && result.success && result.data) {
           setPosts(result.data.posts);
           setNextCursor(result.data.nextCursor);
+          setTotalCount(
+            typeof result.data.totalCount === "number"
+              ? result.data.totalCount
+              : result.data.posts.length,
+          );
           setNewPostsAvailable(0);
         }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
       } finally {
-        setLoading(false);
-        setPullRefreshing(false);
+        if (reqId === requestSeqRef.current) {
+          setLoading(false);
+          setPullRefreshing(false);
+        }
       }
     },
     [buildFeedParams],
   );
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -498,18 +549,105 @@ export function CommunityFeed({
       <FeedFilters
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        onSearchSubmit={handleSearchSubmit}
+        isSearching={
+          searchQuery.trim() !== debouncedQuery ||
+          (loading && debouncedQuery.length > 0)
+        }
         category={category}
         onCategoryChange={setCategory}
         sort={sort}
         onSortChange={setSort}
-        myAreaOnly={myAreaOnly}
-        onToggleMyArea={() => setMyAreaOnly((v) => !v)}
-        onlyOpen={onlyOpen}
-        onToggleOnlyOpen={() => setOnlyOpen((v) => !v)}
+        selectedArea={selectedArea}
+        onAreaChange={setSelectedArea}
+        statusFilter={statusFilter}
+        onStatusChange={setStatusFilter}
         savedOnly={savedOnly}
         onToggleSaved={() => setSavedOnly((v) => !v)}
         userArea={user?.area}
+        defaultStatus={defaultStatus}
       />
+
+      {/* Active Search / Filter Summary Bar */}
+      {debouncedQuery ||
+      category !== "ALL" ||
+      selectedArea ||
+      savedOnly ||
+      statusFilter !== defaultStatus ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ledger-border/80 bg-ledger-recessed/65 px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {totalCount !== null && !loading ? (
+              <span className="font-bold text-ledger-ink">
+                {debouncedQuery
+                  ? lang === "bn"
+                    ? `“${debouncedQuery}”-এর জন্য ${formatNumber(totalCount, lang)}টি ফলাফল`
+                    : `${formatNumber(totalCount, lang)} ${totalCount === 1 ? "result" : "results"} for “${debouncedQuery}”`
+                  : lang === "bn"
+                    ? `${formatNumber(totalCount, lang)}টি পোস্ট পাওয়া গেছে`
+                    : `${formatNumber(totalCount, lang)} matching ${totalCount === 1 ? "listing" : "listings"}`}
+              </span>
+            ) : (
+              <span className="font-semibold text-ledger-secondary">
+                {lang === "bn" ? "খোঁজা হচ্ছে..." : "Searching..."}
+              </span>
+            )}
+
+            {category !== "ALL" ? (
+              <button
+                type="button"
+                onClick={() => setCategory("ALL")}
+                className="inline-flex items-center gap-1 rounded-full border border-ledger-border bg-ledger-surface px-2 py-0.5 text-[11px] font-semibold text-ledger-ink hover:border-ledger-forest/40"
+              >
+                {getCategoryMeta(category, lang).short}
+                <X size={10} />
+              </button>
+            ) : null}
+
+            {selectedArea ? (
+              <button
+                type="button"
+                onClick={() => setSelectedArea(null)}
+                className="inline-flex items-center gap-1 rounded-full border border-ledger-border bg-ledger-surface px-2 py-0.5 text-[11px] font-semibold text-ledger-ink hover:border-ledger-forest/40"
+              >
+                {selectedArea}
+                <X size={10} />
+              </button>
+            ) : null}
+
+            {statusFilter !== defaultStatus ? (
+              <button
+                type="button"
+                onClick={() => setStatusFilter(defaultStatus)}
+                className="inline-flex items-center gap-1 rounded-full border border-ledger-border bg-ledger-surface px-2 py-0.5 text-[11px] font-semibold text-ledger-ink hover:border-ledger-forest/40"
+              >
+                {statusFilter === "ALL"
+                  ? t.community.filterAll
+                  : statusFilter === "OPEN"
+                    ? t.community.filterOpen
+                    : t.community.filterSold}
+                <X size={10} />
+              </button>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              void triggerHaptic("light");
+              setSearchQuery("");
+              setDebouncedQuery("");
+              setCategory("ALL");
+              setSelectedArea(null);
+              setStatusFilter(defaultStatus);
+              setSavedOnly(false);
+              setSort("newest");
+            }}
+            className="shrink-0 text-[11px] font-bold text-ledger-accentInk hover:underline"
+          >
+            {lang === "bn" ? "সব মুছুন" : "Clear all"}
+          </button>
+        </div>
+      ) : null}
 
       {/* "N new posts" floating pill */}
       {newPostsAvailable > 0 ? (
@@ -534,11 +672,74 @@ export function CommunityFeed({
         <FeedSkeleton />
       ) : posts.length === 0 ? (
         <EmptyState
-          title={savedOnly ? "No saved listings" : "No listings found"}
+          title={
+            savedOnly
+              ? lang === "bn"
+                ? "কোনো সেভ করা পোস্ট নেই"
+                : "No saved listings"
+              : debouncedQuery
+                ? lang === "bn"
+                  ? `“${debouncedQuery}”-এর কোনো পোস্ট পাওয়া যায়নি`
+                  : `No matches for “${debouncedQuery}”`
+                : lang === "bn"
+                  ? "কোনো পোস্ট পাওয়া যায়নি"
+                  : "No listings found"
+          }
           description={
             savedOnly
-              ? "Tap Save on any listing."
-              : "Try another filter or category."
+              ? lang === "bn"
+                ? "যেকোনো পোস্টে সেভ বাটনে ট্যাপ করুন।"
+                : "Tap Save on any listing."
+              : debouncedQuery
+                ? lang === "bn"
+                  ? "বানান ঠিক আছে কিনা দেখুন অথবা ফিল্টার বদলে আবার খুঁজুন।"
+                  : "Try fewer words, another material/area, or broaden your filters."
+                : lang === "bn"
+                  ? "অন্য ক্যাটাগরি বা ফিল্টার দিয়ে দেখুন।"
+                  : "Try another filter or category."
+          }
+          action={
+            debouncedQuery ||
+            category !== "ALL" ||
+            selectedArea ||
+            savedOnly ||
+            statusFilter === "OPEN" ? (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {statusFilter === "OPEN" ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => setStatusFilter("ALL")}
+                  >
+                    {lang === "bn"
+                      ? "বিক্রিত পোস্টসহ খুঁজুন"
+                      : "Include sold listings"}
+                  </Button>
+                ) : null}
+                {debouncedQuery ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setDebouncedQuery("");
+                      if (sort === "relevance") setSort("newest");
+                    }}
+                  >
+                    {lang === "bn" ? "খোঁজা মুছুন" : "Clear search"}
+                  </Button>
+                ) : null}
+                {category !== "ALL" || selectedArea || savedOnly ? (
+                  <Button
+                    onClick={() => {
+                      setCategory("ALL");
+                      setSelectedArea(null);
+                      setSavedOnly(false);
+                    }}
+                  >
+                    {lang === "bn" ? "সব ফিল্টার রিসেট" : "Reset filters"}
+                  </Button>
+                ) : null}
+              </div>
+            ) : undefined
           }
         />
       ) : (
@@ -547,6 +748,7 @@ export function CommunityFeed({
             <FeedPostCard
               key={post.id}
               post={post}
+              searchQuery={debouncedQuery}
               viewerRole={user?.role ?? "HOUSEHOLD"}
               isVerifiedRecycler={isVerifiedRecycler}
               isSuspended={Boolean(user?.isSuspended)}

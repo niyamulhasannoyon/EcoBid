@@ -2,6 +2,7 @@ import { PostStatus, Prisma, WasteCategory } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { errorResponse, getErrorMessage, successResponse } from "@/lib/api-response";
 import { prisma } from "@/lib/db";
+import { buildWastePostSearchWhere } from "@/lib/search";
 import { authenticateRequest } from "@/lib/server-auth";
 
 const VALID_STATUSES: PostStatus[] = [
@@ -50,12 +51,12 @@ export async function GET(request: NextRequest) {
     }
 
     if (query) {
-      where.OR = [
-        { title: { contains: query, mode: "insensitive" } },
-        { area: { contains: query, mode: "insensitive" } },
-        { seller: { fullName: { contains: query, mode: "insensitive" } } },
-        { seller: { phone: { contains: query, mode: "insensitive" } } },
-      ];
+      const searchWhere = buildWastePostSearchWhere(query, {
+        includeSellerPhone: true,
+      });
+      if (searchWhere) {
+        where.AND = [searchWhere];
+      }
     }
 
     const [total, posts] = await Promise.all([

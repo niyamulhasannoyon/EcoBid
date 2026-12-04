@@ -1,7 +1,7 @@
 import type { UserRole } from "@/types/auth";
 import type { BidStatus, PostStatus, WasteCategory } from "@/types/marketplace";
 
-export type FeedSort = "newest" | "nearby" | "engaged" | "weight";
+export type FeedSort = "newest" | "relevance" | "nearby" | "engaged" | "weight";
 export type FeedStatusFilter = "ALL" | "OPEN" | "SOLD";
 export type CommentSort = "newest" | "top";
 export type CommentStatus = "VISIBLE" | "HIDDEN" | "DELETED";

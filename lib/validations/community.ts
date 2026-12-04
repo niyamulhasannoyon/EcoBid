@@ -5,6 +5,7 @@ import { wasteCategorySchema } from "@/lib/validations/marketplace";
 
 export const feedSortSchema = z.enum([
   "newest",
+  "relevance",
   "nearby",
   "engaged",
   "weight",

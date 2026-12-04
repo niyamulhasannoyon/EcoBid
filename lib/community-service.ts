@@ -28,6 +28,11 @@ import {
   serializeFeedComment,
   serializeFeedPost,
 } from "@/lib/post-serializer";
+import {
+  buildAreaFilterWhere,
+  buildWastePostSearchWhere,
+  scoreWastePostSearchMatch,
+} from "@/lib/search";
 import type {
   CommentSort,
   CommunityCommentItem,
@@ -220,7 +225,7 @@ export async function getCommunityFeed(params: {
   area?: string;
   saved?: boolean;
   status: FeedStatusFilter;
-}): Promise<{ posts: CommunityPostItem[]; nextCursor: string | null }> {
+}): Promise<{ posts: CommunityPostItem[]; nextCursor: string | null; totalCount: number }> {
   const { viewer, cursor, limit, category, sort, q, area, saved, status } = params;
   const soldCutoff = new Date(
     Date.now() - SOLD_POST_LOOKBACK_DAYS * 24 * 60 * 60 * 1000,
@@ -246,25 +251,18 @@ export async function getCommunityFeed(params: {
             ],
           };
 
+  const searchWhere = q ? buildWastePostSearchWhere(q) : null;
+  const areaWhere = area ? buildAreaFilterWhere(area) : null;
+
   const where: Prisma.WastePostWhereInput = {
     AND: [
       { isHidden: false },
       { seller: { isSuspended: false } },
       statusFilter,
       ...(category ? [{ category }] : []),
-      ...(area ? [{ area: { contains: area, mode: "insensitive" as const } }] : []),
+      ...(areaWhere ? [areaWhere] : []),
       ...(saved ? [{ saves: { some: { userId: viewer.userId } } }] : []),
-      ...(q
-        ? [
-            {
-              OR: [
-                { title: { contains: q, mode: "insensitive" as const } },
-                { description: { contains: q, mode: "insensitive" as const } },
-                { area: { contains: q, mode: "insensitive" as const } },
-              ],
-            },
-          ]
-        : []),
+      ...(searchWhere ? [searchWhere] : []),
     ],
   };
 
@@ -275,7 +273,56 @@ export async function getCommunityFeed(params: {
   const hasViewerCoords =
     typeof viewer.lat === "number" && typeof viewer.lng === "number";
 
-  if (sort === "nearby" && hasViewerCoords) {
+  const totalCountPromise = prisma.wastePost.count({ where });
+
+  if (sort === "relevance" && q && q.trim().length > 0) {
+    const candidates = await prisma.wastePost.findMany({
+      where,
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        area: true,
+        category: true,
+        pickupWindow: true,
+        createdAt: true,
+        seller: { select: { fullName: true } },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 300,
+    });
+
+    const scored = candidates.map((c) => ({
+      id: c.id,
+      score: scoreWastePostSearchMatch(c, q),
+      createdAtMs: c.createdAt.getTime(),
+    }));
+
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.createdAtMs !== a.createdAtMs) return b.createdAtMs - a.createdAtMs;
+      return b.id.localeCompare(a.id);
+    });
+
+    const startIdx = cursor
+      ? Math.max(0, scored.findIndex((item) => item.id === cursor) + 1)
+      : 0;
+    const slice = scored.slice(startIdx, startIdx + limit + 1);
+    const hasMore = slice.length > limit;
+    const pageIds = (hasMore ? slice.slice(0, limit) : slice).map((s) => s.id);
+    nextCursor = hasMore ? (pageIds[pageIds.length - 1] ?? null) : null;
+
+    if (pageIds.length > 0) {
+      const hydrated = await prisma.wastePost.findMany({
+        where: { id: { in: pageIds } },
+        select: feedSelect,
+      });
+      const byId = new Map(hydrated.map((p) => [p.id, p]));
+      pageRows = pageIds
+        .map((id) => byId.get(id))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p));
+    }
+  } else if (sort === "nearby" && hasViewerCoords) {
     const candidates = await prisma.wastePost.findMany({
       where,
       select: { id: true, lat: true, lng: true, createdAt: true },
@@ -346,11 +393,10 @@ export async function getCommunityFeed(params: {
   }
 
   const sellerMap = new Map(pageRows.map((p) => [p.id, p.sellerId]));
-  const recentCommentsMap = await fetchRecentCommentsByPostIds(
-    pageRows.map((p) => p.id),
-    viewer,
-    sellerMap,
-  );
+  const [recentCommentsMap, totalCount] = await Promise.all([
+    fetchRecentCommentsByPostIds(pageRows.map((p) => p.id), viewer, sellerMap),
+    totalCountPromise,
+  ]);
 
   const posts = pageRows.map((post) =>
     serializeFeedPost(
@@ -360,7 +406,7 @@ export async function getCommunityFeed(params: {
     ),
   );
 
-  return { posts, nextCursor };
+  return { posts, nextCursor, totalCount };
 }
 
 export async function getCommunityPostById(

@@ -17,12 +17,14 @@ import { StatusBadge } from "@/components/mobile/shared-ui";
 import { formatRelativeTime } from "@/lib/community-config";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
 import { getCategoryMeta, getPickupWindowCompactLabel } from "@/lib/i18n";
+import { splitTextForHighlight } from "@/lib/search";
 import type { UserRole } from "@/types/auth";
 import type { CommunityPostItem } from "@/types/community";
 import type { MarketRateItem } from "@/types/marketplace";
 
 interface FeedPostCardProps {
   post: CommunityPostItem;
+  searchQuery?: string;
   viewerRole: UserRole;
   isVerifiedRecycler: boolean;
   isSuspended?: boolean;
@@ -39,8 +41,38 @@ interface FeedPostCardProps {
   cancelBusy?: boolean;
 }
 
+function HighlightedText({
+  text,
+  query,
+}: {
+  text: string;
+  query?: string;
+}) {
+  if (!query || !query.trim()) {
+    return <>{text}</>;
+  }
+  const segments = splitTextForHighlight(text, query);
+  return (
+    <>
+      {segments.map((seg, idx) =>
+        seg.highlighted ? (
+          <mark
+            key={idx}
+            className="rounded bg-ledger-forest/18 px-0.5 font-semibold text-ledger-ink"
+          >
+            {seg.text}
+          </mark>
+        ) : (
+          <span key={idx}>{seg.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
 export function FeedPostCard({
   post,
+  searchQuery,
   viewerRole,
   isVerifiedRecycler,
   isSuspended = false,
@@ -81,7 +113,7 @@ export function FeedPostCard({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="truncate text-sm font-bold text-ledger-ink">
-                {post.seller.displayName}
+                <HighlightedText text={post.seller.displayName} query={searchQuery} />
               </span>
               <span className="inline-flex items-center gap-0.5 rounded-full bg-ledger-recessed px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-ledger-ink">
                 <Star
@@ -97,7 +129,9 @@ export function FeedPostCard({
             <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-ledger-muted">
               <span className="inline-flex items-center gap-0.5 truncate text-ledger-secondary">
                 <MapPin size={11} className="shrink-0 text-ledger-accentInk" />
-                <span className="truncate">{post.area}</span>
+                <span className="truncate">
+                  <HighlightedText text={post.area} query={searchQuery} />
+                </span>
               </span>
               <span aria-hidden="true">·</span>
               <span>{formatRelativeTime(post.createdAt)}</span>
@@ -161,7 +195,7 @@ export function FeedPostCard({
         </div>
 
         <h2 className="mt-2 text-[15px] font-extrabold leading-snug tracking-tight text-ledger-ink">
-          {post.title}
+          <HighlightedText text={post.title} query={searchQuery} />
         </h2>
 
         <p
@@ -169,7 +203,7 @@ export function FeedPostCard({
             !expanded && isLongDescription ? "line-clamp-3" : ""
           }`}
         >
-          {post.description}
+          <HighlightedText text={post.description} query={searchQuery} />
         </p>
         {isLongDescription ? (
           <button

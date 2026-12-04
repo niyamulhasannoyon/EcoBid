@@ -9,6 +9,7 @@ import {
 import { prisma } from "@/lib/db";
 import { fullPostInclude, serializeWastePost } from "@/lib/post-serializer";
 import { publishRealtimeEvent } from "@/lib/realtime-bus";
+import { buildWastePostSearchWhere } from "@/lib/search";
 import { authenticateRequest } from "@/lib/server-auth";
 import {
   createWastePostSchema,
@@ -111,15 +112,7 @@ export async function GET(request: NextRequest) {
           })()
         : {};
 
-      const searchFilter: Prisma.WastePostWhereInput = searchParam
-        ? {
-            OR: [
-              { title: { contains: searchParam, mode: "insensitive" } },
-              { description: { contains: searchParam, mode: "insensitive" } },
-              { area: { contains: searchParam, mode: "insensitive" } },
-            ],
-          }
-        : {};
+      const searchFilter = buildWastePostSearchWhere(searchParam);
 
       const [openPosts, assignedPosts] = await Promise.all([
         prisma.wastePost.findMany({
@@ -128,7 +121,7 @@ export async function GET(request: NextRequest) {
               { status: "OPEN", isHidden: false },
               ...(categoryFilter ? [{ category: categoryFilter }] : []),
               boundingBoxFilter,
-              searchFilter,
+              ...(searchFilter ? [searchFilter] : []),
             ],
           },
           include: fullPostInclude,
