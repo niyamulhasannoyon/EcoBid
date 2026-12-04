@@ -8,11 +8,13 @@ import {
   type AllowedImageMime,
 } from "@/lib/storage";
 
+const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
+const OPENROUTER_CHAT_COMPLETIONS_URL = "https://openrouter.ai/api/v1/chat/completions";
 const DEFAULT_MISTRAL_MODEL = "mistral-small-latest";
 const DEFAULT_MISTRAL_AUDIO_MODEL = "voxtral-mini-latest";
 const MISTRAL_CHAT_COMPLETIONS_URL = "https://api.mistral.ai/v1/chat/completions";
 const MISTRAL_AUDIO_TRANSCRIPTIONS_URL = "https://api.mistral.ai/v1/audio/transcriptions";
-const AI_TIMEOUT_MS = 15_000;
+const AI_TIMEOUT_MS = 25_000;
 const ASSET_FETCH_TIMEOUT_MS = 10_000;
 
 export class AiUnavailableError extends Error {
@@ -39,12 +41,20 @@ export class InvalidImageSourceError extends Error {
   }
 }
 
-function getApiKey(): string {
+function getOpenRouterApiKey(): string {
+  return process.env.OPENROUTER_API_KEY?.trim() ?? "";
+}
+
+function getMistralApiKey(): string {
   return process.env.MISTRAL_API_KEY?.trim() ?? "";
 }
 
 export function isAiConfigured(): boolean {
-  return getApiKey().length > 0;
+  return getOpenRouterApiKey().length > 0 || getMistralApiKey().length > 0;
+}
+
+export function getOpenRouterModel(): string {
+  return process.env.OPENROUTER_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL;
 }
 
 export function getMistralModel(): string {
@@ -193,7 +203,7 @@ export async function resolveStoredImageBytes(
   throw new InvalidImageSourceError("Image source is not from trusted storage.");
 }
 
-interface MistralChatCompletionResponse {
+interface ChatCompletionResponse {
   choices?: Array<{
     message?: {
       content?: string | Array<{ type?: string; text?: string }>;
@@ -201,27 +211,58 @@ interface MistralChatCompletionResponse {
   }>;
 }
 
-async function callMistralStructuredJson<T>(params: {
+function stripMarkdownJsonFence(raw: string): string {
+  const trimmed = raw.trim();
+  const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return match ? match[1]!.trim() : trimmed;
+}
+
+async function callStructuredJson<T>(params: {
   systemPrompt: string;
-  userContent: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: string }>;
+  textPrompt: string;
+  imageDataUri?: string;
   zodSchema: z.ZodType<T>;
   temperature?: number;
 }): Promise<T> {
-  const apiKey = getApiKey();
-  if (!apiKey) {
-    throw new AiUnavailableError("MISTRAL_API_KEY is not configured.");
+  const openRouterKey = getOpenRouterApiKey();
+  const mistralKey = getMistralApiKey();
+
+  if (!openRouterKey && !mistralKey) {
+    throw new AiUnavailableError("No AI API key is configured.");
+  }
+
+  const useOpenRouter = openRouterKey.length > 0;
+  const url = useOpenRouter
+    ? OPENROUTER_CHAT_COMPLETIONS_URL
+    : MISTRAL_CHAT_COMPLETIONS_URL;
+  const apiKey = useOpenRouter ? openRouterKey : mistralKey;
+  const model = useOpenRouter ? getOpenRouterModel() : getMistralModel();
+
+  const userContent = params.imageDataUri
+    ? [
+        { type: "text" as const, text: params.textPrompt },
+        useOpenRouter
+          ? { type: "image_url" as const, image_url: { url: params.imageDataUri } }
+          : { type: "image_url" as const, image_url: params.imageDataUri },
+      ]
+    : params.textPrompt;
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${apiKey}`,
+    "Content-Type": "application/json",
+  };
+  if (useOpenRouter) {
+    headers["HTTP-Referer"] = process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://ecobid.local";
+    headers["X-Title"] = "EcoBid";
   }
 
   let response: Response;
   try {
-    response = await fetch(MISTRAL_CHAT_COMPLETIONS_URL, {
+    response = await fetch(url, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
+      headers,
       body: JSON.stringify({
-        model: getMistralModel(),
+        model,
         temperature: params.temperature ?? 0.2,
         response_format: { type: "json_object" },
         messages: [
@@ -231,26 +272,28 @@ async function callMistralStructuredJson<T>(params: {
           },
           {
             role: "user",
-            content: params.userContent,
+            content: userContent,
           },
         ],
       }),
       signal: AbortSignal.timeout(AI_TIMEOUT_MS),
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Mistral request failed";
-    console.error("Mistral API error:", msg);
+    const msg = err instanceof Error ? err.message : "AI request failed";
+    console.error(`${useOpenRouter ? "OpenRouter" : "Mistral"} API error:`, msg);
     throw new AiUnavailableError("AI service is temporarily unavailable.");
   }
 
   if (!response.ok) {
-    console.error(`Mistral API returned status ${response.status}`);
+    console.error(
+      `${useOpenRouter ? "OpenRouter" : "Mistral"} API returned status ${response.status}`,
+    );
     throw new AiUnavailableError("AI service is temporarily unavailable.");
   }
 
-  let payload: MistralChatCompletionResponse;
+  let payload: ChatCompletionResponse;
   try {
-    payload = (await response.json()) as MistralChatCompletionResponse;
+    payload = (await response.json()) as ChatCompletionResponse;
   } catch {
     throw new AiParseError("AI returned an unreadable response.");
   }
@@ -265,13 +308,14 @@ async function callMistralStructuredJson<T>(params: {
             .join("")
         : "";
 
-  if (!rawText.trim()) {
+  const cleanedText = stripMarkdownJsonFence(rawText);
+  if (!cleanedText) {
     throw new AiParseError("AI returned an empty response.");
   }
 
   let jsonValue: unknown;
   try {
-    jsonValue = JSON.parse(rawText);
+    jsonValue = JSON.parse(cleanedText);
   } catch {
     throw new AiParseError("AI returned malformed JSON.");
   }
@@ -294,13 +338,11 @@ export async function generateStructuredJsonFromImage<T>(params: {
   const base64Data = Buffer.from(params.imageBytes).toString("base64");
   const dataUri = `data:${params.mimeType};base64,${base64Data}`;
 
-  return callMistralStructuredJson({
+  return callStructuredJson({
     systemPrompt:
       "You are a precise vision-to-JSON API. Always respond with a single valid JSON object matching the exact requested keys and types, with no markdown fences or extra text.",
-    userContent: [
-      { type: "text", text: params.prompt },
-      { type: "image_url", image_url: dataUri },
-    ],
+    textPrompt: params.prompt,
+    imageDataUri: dataUri,
     zodSchema: params.zodSchema,
     temperature: params.temperature,
   });
@@ -311,10 +353,10 @@ export async function generateStructuredJsonFromText<T>(params: {
   zodSchema: z.ZodType<T>;
   temperature?: number;
 }): Promise<T> {
-  return callMistralStructuredJson({
+  return callStructuredJson({
     systemPrompt:
       "You are a precise JSON API. Always respond with a single valid JSON object matching the exact requested keys and types, with no markdown fences or extra text.",
-    userContent: params.prompt,
+    textPrompt: params.prompt,
     zodSchema: params.zodSchema,
     temperature: params.temperature,
   });
@@ -324,9 +366,9 @@ export async function transcribeAudioWithMistral(params: {
   audioBytes: Uint8Array;
   mimeType: string;
 }): Promise<string> {
-  const apiKey = getApiKey();
+  const apiKey = getMistralApiKey();
   if (!apiKey) {
-    throw new AiUnavailableError("MISTRAL_API_KEY is not configured.");
+    throw new AiUnavailableError("MISTRAL_API_KEY is not configured for voice transcription.");
   }
 
   const ext = params.mimeType.includes("mp4")
