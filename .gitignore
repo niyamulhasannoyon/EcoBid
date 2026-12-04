@@ -12,3 +12,4 @@ public/uploads/*
 *.keystore
 *.jks
 android/app/google-services.json
+.vercel
