@@ -52,24 +52,83 @@ export const nidOcrAiOutputSchema = z.object({
 
 export type NidOcrAiOutput = z.infer<typeof nidOcrAiOutputSchema>;
 
-export const voiceToPostResponseSchema = z.object({
-  transcript: z.string().trim().max(1000),
-  isRelevant: z.boolean(),
-  rejectionReason: z.string().trim().max(300).nullable(),
-  category: wasteCategorySchema,
-  title: z.string().trim().max(120),
-  description: z.string().trim().max(600),
-  estimatedWeightKg: z
-    .number()
-    .finite()
-    .nullable()
+function normalizeAiWasteCategory(raw: unknown): unknown {
+  if (typeof raw !== "string") return raw;
+  const upper = raw.trim().toUpperCase().replace(/[\s-]+/g, "_");
+  if (
+    upper === "PLASTIC" ||
+    upper === "PAPER_CARDBOARD" ||
+    upper === "METAL_IRON" ||
+    upper === "GLASS" ||
+    upper === "E_WASTE"
+  ) {
+    return upper;
+  }
+  if (upper.includes("PLASTIC") || upper.includes("PET")) return "PLASTIC";
+  if (upper.includes("PAPER") || upper.includes("CARDBOARD") || upper.includes("CARTON")) {
+    return "PAPER_CARDBOARD";
+  }
+  if (upper.includes("METAL") || upper.includes("IRON") || upper.includes("STEEL") || upper.includes("ALUMINUM")) {
+    return "METAL_IRON";
+  }
+  if (upper.includes("GLASS")) return "GLASS";
+  if (upper.includes("E_WASTE") || upper.includes("EWASTE") || upper.includes("ELECTRONIC")) {
+    return "E_WASTE";
+  }
+  return upper;
+}
+
+function normalizeOptionalNullableString(maxLen: number) {
+  return z
+    .union([z.string(), z.null()])
+    .optional()
     .transform((val) => {
-      if (val === null) return null;
-      const rounded = Math.round(val * 2) / 2;
-      return Math.max(0.5, Math.min(500, rounded));
+      if (typeof val !== "string") return null;
+      const trimmed = val.trim();
+      return trimmed.length > 0 ? trimmed.slice(0, maxLen) : null;
+    });
+}
+
+function normalizeEstimatedWeightKg(raw: unknown): number | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  const num = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw.trim()) : NaN;
+  if (!Number.isFinite(num) || num <= 0) return null;
+  const rounded = Math.round(num * 2) / 2;
+  return Math.max(0.5, Math.min(500, rounded));
+}
+
+export const voiceToPostResponseSchema = z.object({
+  spokenLanguage: z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((val): "bn" | "en" | undefined => {
+      if (typeof val !== "string") return undefined;
+      const lower = val.trim().toLowerCase();
+      if (lower === "bn" || lower === "bangla" || lower === "bengali") return "bn";
+      if (lower === "en" || lower === "english") return "en";
+      return undefined;
     }),
-  pickupWindow: z.string().trim().max(80).nullable(),
-  areaHint: z.string().trim().max(120).nullable(),
+  transcript: z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((val) => (typeof val === "string" ? val.trim().slice(0, 1000) : "")),
+  isRelevant: z.boolean(),
+  rejectionReason: normalizeOptionalNullableString(300),
+  category: z.preprocess(normalizeAiWasteCategory, wasteCategorySchema),
+  title: z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((val) => (typeof val === "string" ? val.trim().slice(0, 120) : "")),
+  description: z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((val) => (typeof val === "string" ? val.trim().slice(0, 600) : "")),
+  estimatedWeightKg: z
+    .unknown()
+    .optional()
+    .transform(normalizeEstimatedWeightKg),
+  pickupWindow: normalizeOptionalNullableString(80),
+  areaHint: normalizeOptionalNullableString(120),
 });
 
 export type VoiceToPostResponse = z.infer<typeof voiceToPostResponseSchema>;

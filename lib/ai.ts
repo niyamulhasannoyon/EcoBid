@@ -12,6 +12,7 @@ const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 const OPENROUTER_CHAT_COMPLETIONS_URL = "https://openrouter.ai/api/v1/chat/completions";
 const DEFAULT_MISTRAL_MODEL = "mistral-small-latest";
 const DEFAULT_MISTRAL_AUDIO_MODEL = "voxtral-mini-latest";
+const DEFAULT_MISTRAL_AUDIO_CHAT_MODEL = "voxtral-small-latest";
 const MISTRAL_CHAT_COMPLETIONS_URL = "https://api.mistral.ai/v1/chat/completions";
 const MISTRAL_AUDIO_TRANSCRIPTIONS_URL = "https://api.mistral.ai/v1/audio/transcriptions";
 const AI_TIMEOUT_MS = 25_000;
@@ -51,6 +52,10 @@ function getMistralApiKey(): string {
 
 export function isAiConfigured(): boolean {
   return getOpenRouterApiKey().length > 0 || getMistralApiKey().length > 0;
+}
+
+export function isMistralConfigured(): boolean {
+  return getMistralApiKey().length > 0;
 }
 
 export function getOpenRouterModel(): string {
@@ -246,31 +251,80 @@ interface ChatCompletionResponse {
   }>;
 }
 
-function stripMarkdownJsonFence(raw: string): string {
-  const trimmed = raw.trim();
-  const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  return match ? match[1]!.trim() : trimmed;
+function extractJsonText(raw: string): string {
+  const withoutThink = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const fenceMatch = withoutThink.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const candidate = fenceMatch ? fenceMatch[1]!.trim() : withoutThink;
+  if (candidate.startsWith("{") && candidate.endsWith("}")) {
+    return candidate;
+  }
+  const firstBrace = candidate.indexOf("{");
+  const lastBrace = candidate.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return candidate.slice(firstBrace, lastBrace + 1).trim();
+  }
+  return candidate;
 }
 
-async function callStructuredJson<T>(params: {
-  systemPrompt: string;
-  textPrompt: string;
-  imageDataUri?: string;
-  zodSchema: z.ZodType<T>;
-  temperature?: number;
-}): Promise<T> {
-  const openRouterKey = getOpenRouterApiKey();
-  const mistralKey = getMistralApiKey();
+function parseAiStructuredResponse<T>(
+  rawContent: string | Array<{ type?: string; text?: string }> | undefined,
+  zodSchema: z.ZodType<T>,
+  providerLabel: string,
+): T {
+  const rawText =
+    typeof rawContent === "string"
+      ? rawContent
+      : Array.isArray(rawContent)
+        ? rawContent
+            .map((part) => (typeof part.text === "string" ? part.text : ""))
+            .join("")
+        : "";
 
-  if (!openRouterKey && !mistralKey) {
+  const cleanedText = extractJsonText(rawText);
+  if (!cleanedText) {
+    throw new AiParseError("AI returned an empty response.");
+  }
+
+  let jsonValue: unknown;
+  try {
+    jsonValue = JSON.parse(cleanedText);
+  } catch {
+    console.error(`${providerLabel} returned malformed JSON.`);
+    throw new AiParseError("AI returned malformed JSON.");
+  }
+
+  const parsed = zodSchema.safeParse(jsonValue);
+  if (!parsed.success) {
+    console.error(
+      `${providerLabel} response failed schema validation:`,
+      parsed.error.issues[0]?.path?.join("."),
+      parsed.error.issues[0]?.message,
+    );
+    throw new AiParseError("AI response failed schema validation.");
+  }
+
+  return parsed.data;
+}
+
+async function callProviderStructuredJson<T>(
+  provider: "openrouter" | "mistral",
+  params: {
+    systemPrompt: string;
+    textPrompt: string;
+    imageDataUri?: string;
+    zodSchema: z.ZodType<T>;
+    temperature?: number;
+  },
+): Promise<T> {
+  const useOpenRouter = provider === "openrouter";
+  const apiKey = useOpenRouter ? getOpenRouterApiKey() : getMistralApiKey();
+  if (!apiKey) {
     throw new AiUnavailableError("No AI API key is configured.");
   }
 
-  const useOpenRouter = openRouterKey.length > 0;
   const url = useOpenRouter
     ? OPENROUTER_CHAT_COMPLETIONS_URL
     : MISTRAL_CHAT_COMPLETIONS_URL;
-  const apiKey = useOpenRouter ? openRouterKey : mistralKey;
   const model = useOpenRouter ? getOpenRouterModel() : getMistralModel();
 
   const userContent = params.imageDataUri
@@ -333,34 +387,48 @@ async function callStructuredJson<T>(params: {
     throw new AiParseError("AI returned an unreadable response.");
   }
 
-  const rawContent = payload.choices?.[0]?.message?.content;
-  const rawText =
-    typeof rawContent === "string"
-      ? rawContent
-      : Array.isArray(rawContent)
-        ? rawContent
-            .map((part) => (typeof part.text === "string" ? part.text : ""))
-            .join("")
-        : "";
+  return parseAiStructuredResponse(
+    payload.choices?.[0]?.message?.content,
+    params.zodSchema,
+    useOpenRouter ? "OpenRouter" : "Mistral",
+  );
+}
 
-  const cleanedText = stripMarkdownJsonFence(rawText);
-  if (!cleanedText) {
-    throw new AiParseError("AI returned an empty response.");
+async function callStructuredJson<T>(params: {
+  systemPrompt: string;
+  textPrompt: string;
+  imageDataUri?: string;
+  zodSchema: z.ZodType<T>;
+  temperature?: number;
+  preferMistral?: boolean;
+}): Promise<T> {
+  const hasOpenRouter = getOpenRouterApiKey().length > 0;
+  const hasMistral = getMistralApiKey().length > 0;
+
+  if (!hasOpenRouter && !hasMistral) {
+    throw new AiUnavailableError("No AI API key is configured.");
   }
 
-  let jsonValue: unknown;
-  try {
-    jsonValue = JSON.parse(cleanedText);
-  } catch {
-    throw new AiParseError("AI returned malformed JSON.");
+  const providers: Array<"openrouter" | "mistral"> = params.preferMistral
+    ? [
+        ...(hasMistral ? (["mistral"] as const) : []),
+        ...(hasOpenRouter ? (["openrouter"] as const) : []),
+      ]
+    : [
+        ...(hasOpenRouter ? (["openrouter"] as const) : []),
+        ...(hasMistral ? (["mistral"] as const) : []),
+      ];
+
+  let lastError: unknown;
+  for (const provider of providers) {
+    try {
+      return await callProviderStructuredJson(provider, params);
+    } catch (err) {
+      lastError = err;
+    }
   }
 
-  const parsed = params.zodSchema.safeParse(jsonValue);
-  if (!parsed.success) {
-    throw new AiParseError("AI response failed schema validation.");
-  }
-
-  return parsed.data;
+  throw lastError;
 }
 
 export async function generateStructuredJsonFromImage<T>(params: {
@@ -387,6 +455,7 @@ export async function generateStructuredJsonFromText<T>(params: {
   prompt: string;
   zodSchema: z.ZodType<T>;
   temperature?: number;
+  preferMistral?: boolean;
 }): Promise<T> {
   return callStructuredJson({
     systemPrompt:
@@ -394,7 +463,85 @@ export async function generateStructuredJsonFromText<T>(params: {
     textPrompt: params.prompt,
     zodSchema: params.zodSchema,
     temperature: params.temperature,
+    preferMistral: params.preferMistral ?? true,
   });
+}
+
+export function isMistralAudioChatSupportedMime(mimeType: string): boolean {
+  return mimeType === "audio/wav" || mimeType === "audio/mpeg";
+}
+
+export async function analyzeAudioToJsonWithMistral<T>(params: {
+  audioBytes: Uint8Array;
+  mimeType: string;
+  prompt: string;
+  zodSchema: z.ZodType<T>;
+  temperature?: number;
+}): Promise<T> {
+  const apiKey = getMistralApiKey();
+  if (!apiKey) {
+    throw new AiUnavailableError("MISTRAL_API_KEY is not configured for voice analysis.");
+  }
+  if (!isMistralAudioChatSupportedMime(params.mimeType)) {
+    throw new AiParseError("Direct audio analysis requires WAV or MP3 audio.");
+  }
+
+  const base64Audio = Buffer.from(params.audioBytes).toString("base64");
+  const model =
+    process.env.MISTRAL_AUDIO_CHAT_MODEL?.trim() || DEFAULT_MISTRAL_AUDIO_CHAT_MODEL;
+
+  let response: Response;
+  try {
+    response = await fetch(MISTRAL_CHAT_COMPLETIONS_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        temperature: params.temperature ?? 0.1,
+        response_format: { type: "json_object" },
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are a precise audio-to-JSON API. Always respond with a single valid JSON object matching the exact requested keys and types, with no markdown fences or extra text.",
+          },
+          {
+            role: "user",
+            content: [
+              { type: "input_audio", input_audio: base64Audio },
+              { type: "text", text: params.prompt },
+            ],
+          },
+        ],
+      }),
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Mistral audio chat failed";
+    console.error("Mistral audio chat API error:", msg);
+    throw new AiUnavailableError("Voice analysis service is temporarily unavailable.");
+  }
+
+  if (!response.ok) {
+    console.error(`Mistral audio chat API returned status ${response.status}`);
+    throw new AiUnavailableError("Voice analysis service is temporarily unavailable.");
+  }
+
+  let payload: ChatCompletionResponse;
+  try {
+    payload = (await response.json()) as ChatCompletionResponse;
+  } catch {
+    throw new AiParseError("Voice analysis returned an unreadable response.");
+  }
+
+  return parseAiStructuredResponse(
+    payload.choices?.[0]?.message?.content,
+    params.zodSchema,
+    "MistralAudioChat",
+  );
 }
 
 export async function transcribeAudioWithMistral(params: {

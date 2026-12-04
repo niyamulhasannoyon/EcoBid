@@ -29,6 +29,7 @@ import { useLanguage } from "@/components/i18n/language-provider";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
+import { prepareVoiceUploadBlob } from "@/lib/audio";
 import {
   PICKUP_WINDOWS,
   WASTE_CATEGORIES,
@@ -469,19 +470,16 @@ export function CreateWastePostForm({
       setVoiceNotice(null);
 
       try {
-        const ext = mimeType.includes("mp4")
-          ? "mp4"
-          : mimeType.includes("ogg")
-            ? "ogg"
-            : "webm";
-        const file = new File([blob], `voice-note.${ext}`, {
-          type: mimeType || "audio/webm",
+        const prepared = await prepareVoiceUploadBlob(blob, mimeType);
+        const file = new File([prepared.blob], `voice-note.${prepared.ext}`, {
+          type: prepared.mimeType,
         });
         const formData = new FormData();
         formData.append("audio", file);
         formData.append("lang", lang);
 
         const { response, result } = await apiFetch<{
+          spokenLanguage?: "bn" | "en";
           transcript: string;
           isRelevant: boolean;
           rejectionReason: string | null;
