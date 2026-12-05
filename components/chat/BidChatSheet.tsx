@@ -25,7 +25,6 @@ import { SkeletonBlock } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { BID_CHAT_MAX_LENGTH } from "@/lib/chat-constants";
-import { WASTE_CATEGORY_META } from "@/lib/constants";
 import { getCategoryMeta } from "@/lib/i18n";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
@@ -540,13 +539,6 @@ export function BidChatSheet({
                     ) : null}
                   </div>
                   <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ledger-muted">
-                    <span
-                      className="inline-block h-1.5 w-1.5 rounded-full"
-                      style={{
-                        backgroundColor:
-                          WASTE_CATEGORY_META[thread.post.category].swatchColor,
-                      }}
-                    />
                     <span>{getCategoryMeta(thread.post.category, lang).short}</span>
                     <span>·</span>
                     <span className="inline-flex items-center gap-0.5">

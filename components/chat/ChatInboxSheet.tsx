@@ -11,7 +11,6 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { SkeletonBlock } from "@/components/ui/skeleton";
 import { apiFetch } from "@/lib/api-client";
 import { formatRelativeTime } from "@/lib/community-config";
-import { WASTE_CATEGORY_META } from "@/lib/constants";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
 import { isSignalOnlyEvent, useRealtimeEvents } from "@/lib/use-realtime";
@@ -165,7 +164,6 @@ export function ChatInboxButton({
           ) : (
             threads.map((thread) => {
               const hasUnread = thread.unreadCount > 0;
-              const catMeta = WASTE_CATEGORY_META[thread.post.category];
               return (
                 <button
                   key={thread.bidId}
@@ -208,10 +206,6 @@ export function ChatInboxButton({
                     </div>
 
                     <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ledger-secondary">
-                      <span
-                        className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: catMeta.swatchColor }}
-                      />
                       <span className="truncate font-medium">
                         {thread.post.title}
                       </span>

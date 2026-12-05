@@ -12,7 +12,6 @@ import {
   Recycle,
   Scale,
   ShieldCheck,
-  Sparkles,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
@@ -222,7 +221,6 @@ export function WelcomeScreen({
                 style={{ animationDelay: "0ms" }}
                 className="eco-fade-up inline-flex items-center gap-2 rounded-full border border-ledger-glassBorder bg-ledger-surface px-3.5 py-1.5 text-xs font-semibold text-ledger-accentInk shadow-ledger"
               >
-                <Sparkles size={13} aria-hidden="true" />
                 <span>{t.welcome.badge}</span>
               </div>
 
@@ -388,11 +386,6 @@ export function WelcomeScreen({
                         >
                           <WasteCategoryGlyph category={rate.category} size={20} />
                         </span>
-                        <span
-                          aria-hidden="true"
-                          className="h-2.5 w-2.5 rounded-full"
-                          style={{ backgroundColor: meta.swatchColor }}
-                        />
                       </div>
 
                       <h3 className="mt-3.5 text-sm font-bold tracking-tight text-ledger-ink">

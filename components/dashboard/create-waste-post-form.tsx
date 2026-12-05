@@ -11,7 +11,6 @@ import {
   Plus,
   RotateCcw,
   ScanLine,
-  Sparkles,
   Square,
   X,
 } from "lucide-react";
@@ -1176,10 +1175,6 @@ export function CreateWastePostForm({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-start gap-2">
-                  <Sparkles
-                    size={16}
-                    className="mt-0.5 shrink-0 text-ledger-accentInk"
-                  />
                   <div className="min-w-0 space-y-1">
                     <p className="text-xs font-bold text-ledger-ink">
                       {aiBanner.source === "photo"
@@ -1271,11 +1266,6 @@ export function CreateWastePostForm({
                         : "border-ledger-border bg-ledger-recessed text-ledger-ink hover:bg-ledger-canvas"
                     }`}
                   >
-                    <span
-                      aria-hidden="true"
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: meta.swatchColor }}
-                    />
                     <span className="text-xs font-semibold leading-none">
                       {locMeta.short}
                     </span>

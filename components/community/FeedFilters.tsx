@@ -9,7 +9,6 @@ import {
   MapPin,
   Search,
   SlidersHorizontal,
-  Sparkles,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,7 +17,6 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import {
   DHAKA_AREA_PRESETS,
   WASTE_CATEGORIES,
-  WASTE_CATEGORY_META,
 } from "@/lib/constants";
 import { getCategoryMeta } from "@/lib/i18n";
 import { triggerHaptic } from "@/lib/native";
@@ -444,9 +442,6 @@ export function FeedFilters({
                           lang === "bn"
                             ? preset.labelBn.split(",")[0]!
                             : preset.query;
-                        const swatch = preset.category
-                          ? WASTE_CATEGORY_META[preset.category].swatchColor
-                          : undefined;
                         return (
                           <button
                             key={`${preset.kind}-${preset.query}`}
@@ -454,19 +449,13 @@ export function FeedFilters({
                             onClick={() => handleSelectSuggestion(queryToUse)}
                             className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-ledger-border bg-ledger-recessed/70 px-2.5 py-1 text-xs font-semibold text-ledger-ink transition hover:border-ledger-forest/40 hover:bg-ledger-forest/10 active:scale-[0.98]"
                           >
-                            {swatch ? (
-                              <span
-                                aria-hidden="true"
-                                className="h-2 w-2 rounded-full"
-                                style={{ backgroundColor: swatch }}
-                              />
-                            ) : (
+                            {!preset.category ? (
                               <MapPin
                                 size={11}
                                 className="text-ledger-accentInk"
                                 aria-hidden="true"
                               />
-                            )}
+                            ) : null}
                             <span>{label}</span>
                           </button>
                         );
@@ -543,7 +532,6 @@ export function FeedFilters({
                 : "border-ledger-border bg-ledger-surface text-ledger-secondary"
             }`}
           >
-            <Sparkles size={11} aria-hidden="true" />
             {t.common.open}
           </button>
 
@@ -581,7 +569,6 @@ export function FeedFilters({
             {t.common.all}
           </button>
           {WASTE_CATEGORIES.map((cat) => {
-            const meta = WASTE_CATEGORY_META[cat];
             const locMeta = getCategoryMeta(cat, lang);
             const selected = category === cat;
             return (
@@ -598,13 +585,6 @@ export function FeedFilters({
                     : "border-ledger-border bg-ledger-surface text-ledger-secondary"
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{
-                    backgroundColor: selected ? "#FFFFFF" : meta.swatchColor,
-                  }}
-                />
                 {locMeta.short}
               </button>
             );

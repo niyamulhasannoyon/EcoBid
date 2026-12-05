@@ -37,7 +37,6 @@ export function MarketRatesStrip({ rates }: MarketRatesStripProps) {
 
           <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
             {rates.map((rate) => {
-              const meta = WASTE_CATEGORY_META[rate.category];
               const locMeta = getCategoryMeta(rate.category, lang);
               return (
                 <button
@@ -49,11 +48,6 @@ export function MarketRatesStrip({ rates }: MarketRatesStripProps) {
                   }}
                   className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-ledger-recessed/80 px-2 py-1 text-[11px] transition active:scale-[0.98]"
                 >
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: meta.swatchColor }}
-                    aria-hidden="true"
-                  />
                   <span className="font-semibold text-ledger-ink">
                     {locMeta.short}
                   </span>
