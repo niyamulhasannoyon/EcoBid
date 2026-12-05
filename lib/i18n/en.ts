@@ -4,6 +4,7 @@ export const en = {
   brand: {
     name: "ReValue",
     tagline: "Fair value for recyclables",
+    networkSubtitle: "Dhaka Recyclables Network",
     cityLabel: "Dhaka, Bangladesh",
   },
   common: {
@@ -147,6 +148,7 @@ export const en = {
     community: "Community",
     admin: "Admin",
     downloadApk: "Get Android App",
+    howItWorks: "How it works",
   },
   welcome: {
     badge: "Dhaka's Live Recyclables Market",

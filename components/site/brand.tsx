@@ -91,7 +91,7 @@ export function Brand({
         </span>
         {subtitle ? (
           <span
-            className={`mt-1 text-[10px] font-medium leading-none tracking-wide ${
+            className={`mt-1 text-[11px] font-medium leading-none ${
               inverted ? "text-white/75" : "text-ledger-muted"
             }`}
           >

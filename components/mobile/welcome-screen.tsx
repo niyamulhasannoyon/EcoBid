@@ -129,11 +129,19 @@ export function WelcomeScreen({
           <NativeWelcomeSkeleton />
         </div>
         <div className="hidden min-h-[100dvh] bg-ledger-canvas md:block">
-          <div className="mx-auto flex min-h-[100dvh] w-full max-w-6xl flex-col px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:px-6 lg:px-8">
-            <header className="flex items-center justify-between py-2">
-              <Brand />
-              <SkeletonBlock className="h-9 w-28 rounded-full" />
-            </header>
+          <header className="border-b border-ledger-border/80 bg-ledger-surface/90">
+            <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6 lg:px-8">
+              <Brand subtitle={t.brand.networkSubtitle} />
+              <div className="flex items-center gap-2">
+                <SkeletonBlock className="h-9 w-9 rounded-full" />
+                <SkeletonBlock className="h-9 w-9 rounded-full" />
+                <SkeletonBlock className="hidden h-9 w-24 rounded-xl lg:block" />
+                <SkeletonBlock className="hidden h-9 w-40 rounded-xl sm:block" />
+                <SkeletonBlock className="h-9 w-20 rounded-xl" />
+              </div>
+            </div>
+          </header>
+          <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-6xl flex-col px-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:px-6 lg:px-8">
             <div className="my-auto grid grid-cols-1 gap-8 py-10 lg:grid-cols-12 lg:items-center">
               <div className="space-y-4 lg:col-span-7">
                 <SkeletonBlock className="h-6 w-48 rounded-full" />
@@ -174,40 +182,47 @@ export function WelcomeScreen({
         <GradientBlob variant="hero" />
 
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-ledger-border/80 bg-ledger-canvas/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Brand />
-            <span className="hidden items-center gap-2 rounded-full border border-ledger-glassBorder bg-ledger-surface px-3 py-1 text-[11px] font-semibold text-ledger-secondary shadow-ledger sm:inline-flex">
-              <span className="relative flex h-2 w-2" aria-hidden="true">
-                <span className="eco-pulse-paused absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
-              <span>Dhaka · BDT/kg</span>
-            </span>
-          </div>
+      <header className="sticky top-0 z-30 border-b border-ledger-border/80 bg-ledger-surface/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6 lg:px-8">
+          <Brand subtitle={t.brand.networkSubtitle} />
 
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-ledger-border bg-ledger-surface px-2.5 py-1 text-[11px] font-semibold text-ledger-secondary sm:hidden">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-              {lang === "bn" ? "ঢাকা · ৳/কেজি" : "Dhaka · ৳/kg"}
-            </span>
-            <LanguageToggle />
-            <ThemeToggle />
+          <nav
+            aria-label="Primary"
+            className="flex items-center gap-2 sm:gap-2.5"
+          >
+            <div className="flex items-center gap-1.5">
+              <LanguageToggle variant="pill" />
+              <ThemeToggle variant="ghost" />
+            </div>
+            <a
+              href="#how-it-works"
+              className="hidden h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-xl px-3 text-[13px] font-medium text-ledger-secondary transition hover:bg-ledger-recessed/70 hover:text-ledger-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus lg:inline-flex"
+            >
+              {t.nav.howItWorks}
+            </a>
             <Link
               href="/download"
-              className="hidden min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-sm font-semibold text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus sm:inline-flex"
+              className="hidden h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-ledger-border bg-ledger-surface px-3.5 text-[13px] font-semibold text-ledger-ink shadow-ledger transition-[transform,background-color,border-color,box-shadow] duration-150 hover:border-ledger-forest/35 hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus sm:inline-flex"
             >
-              <Download size={15} aria-hidden="true" className="shrink-0" />
+              <Download
+                size={14}
+                aria-hidden="true"
+                className="shrink-0 text-ledger-secondary"
+              />
               <span>{t.nav.downloadApk}</span>
+              {apkVersion ? (
+                <span className="font-mono text-[12px] font-bold tracking-tight text-ledger-ink">
+                  {apkVersion}
+                </span>
+              ) : null}
             </Link>
             <Link
               href="/login"
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold text-ledger-ink transition hover:bg-ledger-recessed active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
+              className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-ledger-forest px-4 text-[13px] font-semibold text-ledger-forestInk shadow-sm transition-[transform,background-color,box-shadow] duration-150 hover:bg-ledger-forestHover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
             >
               {t.common.signIn}
             </Link>
-          </div>
+          </nav>
         </div>
       </header>
 

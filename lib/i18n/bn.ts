@@ -4,6 +4,7 @@ export const bn: TranslationDictionary = {
   brand: {
     name: "ReValue",
     tagline: "বাতিল জিনিসের ন্যায্য দাম",
+    networkSubtitle: "ঢাকা রিসাইক্লিং নেটওয়ার্ক",
     cityLabel: "ঢাকা, বাংলাদেশ",
   },
   common: {
@@ -147,6 +148,7 @@ export const bn: TranslationDictionary = {
     community: "কমিউনিটি",
     admin: "অ্যাডমিন",
     downloadApk: "অ্যান্ড্রয়েড অ্যাপ",
+    howItWorks: "যেভাবে কাজ করে",
   },
   welcome: {
     badge: "ঢাকার লাইভ রিসাইক্লিং মার্কেট",
