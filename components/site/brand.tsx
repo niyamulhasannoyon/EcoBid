@@ -1,65 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useId } from "react";
 
 export function BrandMark({ size = 34 }: { size?: number }) {
-  const gradId = `revalue-mark-grad-${useId()}`;
-
   return (
-    <svg
+    <img
+      src="/brand/icon.png"
+      alt=""
       width={size}
       height={size}
-      viewBox="0 0 512 512"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
-      className="shrink-0"
-    >
-      <defs>
-        <linearGradient
-          id={gradId}
-          x1="0"
-          y1="0"
-          x2="512"
-          y2="512"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="#14532D" />
-          <stop offset="100%" stopColor="#056644" />
-        </linearGradient>
-      </defs>
-      <rect width="512" height="512" rx="112" fill={`url(#${gradId})`} />
-      <polygon points="256,196 308,256 256,316 204,256" fill="#FFFFFF" />
-      <path
-        d="M168 198 A106 106 0 0 1 344 198"
-        stroke="#FFFFFF"
-        strokeWidth="28"
-        strokeLinecap="round"
-      />
-      <circle cx="145" cy="204" r="16" fill="#FFFFFF" />
-      <path
-        d="M324 210 H364 V170"
-        stroke="#FFFFFF"
-        strokeWidth="28"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M344 314 A106 106 0 0 1 168 314"
-        stroke="#FFFFFF"
-        strokeWidth="28"
-        strokeLinecap="round"
-      />
-      <circle cx="367" cy="308" r="16" fill="#FFFFFF" />
-      <path
-        d="M188 302 H148 V342"
-        stroke="#FFFFFF"
-        strokeWidth="28"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+      className="shrink-0 object-contain select-none"
+    />
   );
 }
 
@@ -82,12 +34,13 @@ export function Brand({
     >
       <BrandMark size={compact ? 30 : 34} />
       <span className="flex flex-col">
-        <span
-          className={`text-[17px] font-extrabold leading-none tracking-[-0.03em] ${
-            inverted ? "text-white" : "text-ledger-ink"
-          }`}
-        >
-          ReValue
+        <span className="text-[17px] font-extrabold leading-none tracking-[-0.03em]">
+          <span className={inverted ? "text-white" : "text-[#0E4B23] dark:text-[#4ADE80]"}>
+            Re
+          </span>
+          <span className={inverted ? "text-[#FBBF24]" : "text-[#E89B0C]"}>
+            Value
+          </span>
         </span>
         {subtitle ? (
           <span

@@ -1,67 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="288dp"
-    android:height="288dp"
-    android:viewportWidth="288"
-    android:viewportHeight="288">
-    <!-- ReValue rounded badge centered inside Android 12+ splash safe circle -->
-    <group
-        android:translateX="80"
-        android:translateY="80"
-        android:scaleX="0.25"
-        android:scaleY="0.25">
-        <path android:pathData="M112,0 H400 A112,112 0 0,1 512,112 V400 A112,112 0 0,1 400,512 H112 A112,112 0 0,1 0,400 V112 A112,112 0 0,1 112,0 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:endX="512"
-                    android:endY="512"
-                    android:startX="0"
-                    android:startY="0"
-                    android:type="linear">
-                    <item
-                        android:color="#14532D"
-                        android:offset="0.0" />
-                    <item
-                        android:color="#056644"
-                        android:offset="1.0" />
-                </gradient>
-            </aapt:attr>
-        </path>
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M256,196 L308,256 L256,316 L204,256 Z" />
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M168,198 A106,106 0 0,1 344,198"
-            android:strokeWidth="28"
-            android:strokeColor="#FFFFFF"
-            android:strokeLineCap="round" />
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M145,204 m-16,0 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0" />
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M324,210 H364 V170"
-            android:strokeWidth="28"
-            android:strokeColor="#FFFFFF"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M344,314 A106,106 0 0,1 168,314"
-            android:strokeWidth="28"
-            android:strokeColor="#FFFFFF"
-            android:strokeLineCap="round" />
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M367,308 m-16,0 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0" />
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M188,302 H148 V342"
-            android:strokeWidth="28"
-            android:strokeColor="#FFFFFF"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-    </group>
-</vector>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/splash_logo" />
+    </item>
+</layer-list>
