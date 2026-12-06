@@ -22,11 +22,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
+import { ApkDownloadCard } from "@/components/mobile/apk-download-card";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Field, SelectField, TextareaField } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
+import type { ApkReleaseSummary } from "@/lib/app-release-shared";
 import { DISPUTE_REASONS, SERVICE_RADII_KM } from "@/lib/constants";
 import { getCurrentLocation } from "@/lib/device";
 import {
@@ -542,6 +544,27 @@ export function ProfileTab(
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [showWebAppCard, setShowWebAppCard] = useState(false);
+  const [apkRelease, setApkRelease] = useState<ApkReleaseSummary | null>(null);
+
+  useEffect(() => {
+    const isWeb = !isNativePlatform();
+    setShowWebAppCard(isWeb);
+    if (!isWeb) return;
+
+    let cancelled = false;
+    void apiFetch<{ release: ApkReleaseSummary }>("/api/app-release")
+      .then(({ response, result }) => {
+        if (!cancelled && response.ok && result.success && result.data?.release) {
+          setApkRelease(result.data.release);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -955,6 +978,11 @@ export function ProfileTab(
           )}
         </Button>
       </form>
+
+      {/* Android APK Download Card (Web only) */}
+      {showWebAppCard ? (
+        <ApkDownloadCard release={apkRelease} variant="compact" />
+      ) : null}
 
       {/* Sign out */}
       <div className="pt-1">

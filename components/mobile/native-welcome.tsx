@@ -1,9 +1,11 @@
 "use client";
 
-import { ArrowRight, Home, Recycle } from "lucide-react";
+import { ArrowRight, Download, Home, Recycle } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/components/i18n/language-provider";
+import { ApkDownloadCard } from "@/components/mobile/apk-download-card";
 import { SmartMinimalHeader } from "@/components/mobile/minimal-header";
+import type { ApkReleaseSummary } from "@/lib/app-release-shared";
 import { triggerHaptic } from "@/lib/native";
 import type { WasteCategory } from "@/types/marketplace";
 
@@ -13,7 +15,15 @@ interface RateRow {
   maxPriceBdt: number;
 }
 
-export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
+export function NativeWelcome({
+  rates: _rates,
+  apkRelease = null,
+  showApkDownload = false,
+}: {
+  rates?: RateRow[];
+  apkRelease?: ApkReleaseSummary | null;
+  showApkDownload?: boolean;
+}) {
   void _rates;
   const { lang, t } = useLanguage();
 
@@ -41,10 +51,23 @@ export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
             {lang === "bn" ? "ঢাকা · লাইভ" : "Dhaka · Live"}
           </span>
         }
+        extraRight={
+          showApkDownload ? (
+            <Link
+              href="/download"
+              onClick={() => void triggerHaptic("light")}
+              aria-label={t.nav.downloadApk}
+              className="ml-0.5 inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ledger-glassBorder bg-ledger-forest/10 px-2.5 text-xs font-bold text-ledger-accentInk transition hover:bg-ledger-forest/15 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
+            >
+              <Download size={13} aria-hidden="true" className="shrink-0" />
+              <span>{t.download.headerApkPill}</span>
+            </Link>
+          ) : null
+        }
       />
 
       {/* Centered Animated Hero Statement */}
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-5 py-6 text-center">
         <div
           aria-hidden="true"
           className="eco-float pointer-events-none absolute h-48 w-48 rounded-full opacity-25 blur-3xl"
@@ -53,8 +76,8 @@ export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
               "radial-gradient(circle, rgba(16,185,129,0.32) 0%, transparent 70%)",
           }}
         />
-        <div className="relative mx-auto flex w-full max-w-[340px] flex-col items-center">
-          <h1 className="text-[34px] font-extrabold leading-[1.12] tracking-[-0.035em] text-balance sm:text-[38px]">
+        <div className="relative mx-auto flex w-full max-w-[360px] flex-col items-center">
+          <h1 className="text-[32px] font-extrabold leading-[1.12] tracking-[-0.035em] text-balance sm:text-[38px]">
             {lang === "bn" ? (
               <>
                 <span
@@ -90,8 +113,17 @@ export function NativeWelcome({ rates: _rates }: { rates?: RateRow[] }) {
           <span
             aria-hidden="true"
             style={{ animationDelay: "300ms" }}
-            className="eco-line-expand mt-5 h-1 w-14 rounded-full bg-gradient-to-r from-emerald-700 via-emerald-500 to-emerald-400"
+            className="eco-line-expand mt-4 h-1 w-14 rounded-full bg-gradient-to-r from-emerald-700 via-emerald-500 to-emerald-400"
           />
+
+          {showApkDownload ? (
+            <div
+              style={{ animationDelay: "340ms" }}
+              className="eco-fade-up mt-6 flex w-full justify-center"
+            >
+              <ApkDownloadCard release={apkRelease} variant="hero" />
+            </div>
+          ) : null}
         </div>
       </main>
 

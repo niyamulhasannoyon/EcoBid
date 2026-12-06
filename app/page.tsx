@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { WelcomeScreen } from "@/components/mobile/welcome-screen";
 import { getLatestAppRelease } from "@/lib/app-release";
+import { toApkReleaseSummary } from "@/lib/app-release-shared";
 import { WASTE_CATEGORIES, WASTE_CATEGORY_META } from "@/lib/constants";
 import { prisma } from "@/lib/db";
 import { getDashboardPathForRole } from "@/lib/geo";
@@ -93,11 +94,14 @@ export default async function HomePage() {
     getLatestAppRelease().catch(() => null),
   ]);
 
+  const apkRelease = latestRelease ? toApkReleaseSummary(latestRelease) : null;
+
   return (
     <WelcomeScreen
       rates={rates}
       teasers={teasers}
       apkVersion={latestRelease?.available ? latestRelease.tagName : null}
+      apkRelease={apkRelease}
     />
   );
 }

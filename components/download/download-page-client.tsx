@@ -15,16 +15,14 @@ import { CopyChecksumButton } from "@/components/download/copy-checksum-button";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { GradientBlob } from "@/components/marketing/gradient-blob";
 import { SmartMinimalHeader } from "@/components/mobile/minimal-header";
+import { useToast } from "@/components/ui/toast";
 import type { AppReleaseInfo } from "@/lib/app-release";
-
-function formatBytes(bytes: number | null): string {
-  if (!bytes || bytes <= 0) return "—";
-  const mb = bytes / (1024 * 1024);
-  return `${mb.toFixed(1)} MB`;
-}
+import { formatApkBytes } from "@/lib/app-release-shared";
+import { triggerHaptic } from "@/lib/native";
 
 export function DownloadPageClient({ release }: { release: AppReleaseInfo }) {
   const { lang, t, formatDate } = useLanguage();
+  const { showToast } = useToast();
 
   const releasedText = release.publishedAt
     ? formatDate(release.publishedAt)
@@ -91,15 +89,26 @@ export function DownloadPageClient({ release }: { release: AppReleaseInfo }) {
                 {release.available ? (
                   <a
                     href={release.directEndpointPath}
-                    className="eco-btn-shimmer group inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl bg-ledger-forest px-6 text-[15px] font-semibold text-ledger-forestInk shadow-soft transition-[transform,background-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:bg-ledger-forestHover hover:shadow-glow active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
+                    download={release.fileName}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      void triggerHaptic("medium");
+                      showToast({
+                        title: t.download.toastStarted,
+                        description: t.download.toastStartedDesc,
+                        tone: "success",
+                      });
+                    }}
+                    className="eco-btn-shimmer group inline-flex min-h-[52px] flex-wrap items-center justify-center gap-2 rounded-2xl bg-ledger-forest px-4 py-2.5 text-center text-[15px] font-semibold text-ledger-forestInk shadow-soft transition-[transform,background-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:bg-ledger-forestHover hover:shadow-glow active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus sm:px-6"
                   >
-                    <Download size={18} aria-hidden="true" />
+                    <Download size={18} aria-hidden="true" className="shrink-0" />
                     <span>
                       {t.download.downloadBtn} ({release.tagName})
                     </span>
                     {release.sizeBytes ? (
-                      <span className="rounded-lg bg-white/15 px-2 py-0.5 font-mono text-xs font-medium">
-                        {formatBytes(release.sizeBytes)}
+                      <span className="shrink-0 rounded-lg bg-white/15 px-2 py-0.5 font-mono text-xs font-medium">
+                        {formatApkBytes(release.sizeBytes)}
                       </span>
                     ) : null}
                   </a>
@@ -157,7 +166,7 @@ export function DownloadPageClient({ release }: { release: AppReleaseInfo }) {
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-ledger-secondary">{t.download.sizeLabel}</dt>
                   <dd className="font-mono font-semibold text-ledger-ink">
-                    {formatBytes(release.sizeBytes)}
+                    {formatApkBytes(release.sizeBytes)}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-2">

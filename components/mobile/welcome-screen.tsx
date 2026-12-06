@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
+import type { ApkReleaseSummary } from "@/lib/app-release-shared";
 import { getCategoryMeta, getPickupWindowLabel } from "@/lib/i18n";
 import { getDashboardPathForRole } from "@/lib/geo";
 import { isNativePlatform } from "@/lib/native";
@@ -96,10 +97,12 @@ export function WelcomeScreen({
   rates,
   teasers = [],
   apkVersion = null,
+  apkRelease = null,
 }: {
   rates: RateRow[];
   teasers?: AnonymizedTeaserItem[];
   apkVersion?: string | null;
+  apkRelease?: ApkReleaseSummary | null;
 }) {
   const { user, loading } = useAuth();
   const { lang, t } = useLanguage();
@@ -163,8 +166,11 @@ export function WelcomeScreen({
     );
   }
 
+  const resolvedApkVersion =
+    apkVersion ?? (apkRelease?.available ? apkRelease.tagName : null);
+
   if (isNative) {
-    return <NativeWelcome rates={rates} />;
+    return <NativeWelcome rates={rates} showApkDownload={false} />;
   }
 
   const ceilingPrice = Math.max(
@@ -176,7 +182,11 @@ export function WelcomeScreen({
     <>
       <TabVisibilityWatcher />
       <div className="md:hidden">
-        <NativeWelcome rates={rates} />
+        <NativeWelcome
+          rates={rates}
+          apkRelease={apkRelease}
+          showApkDownload={!isNative}
+        />
       </div>
       <div className="relative hidden min-h-[100dvh] overflow-x-clip bg-ledger-canvas text-ledger-ink md:block">
         <GradientBlob variant="hero" />
@@ -210,9 +220,9 @@ export function WelcomeScreen({
                 className="shrink-0 text-ledger-secondary"
               />
               <span>{t.nav.downloadApk}</span>
-              {apkVersion ? (
+              {resolvedApkVersion ? (
                 <span className="font-mono text-[12px] font-bold tracking-tight text-ledger-ink">
-                  {apkVersion}
+                  {resolvedApkVersion}
                 </span>
               ) : null}
             </Link>
@@ -292,9 +302,9 @@ export function WelcomeScreen({
                 >
                   <Download size={16} aria-hidden="true" className="shrink-0" />
                   <span>{t.welcome.downloadApk}</span>
-                  {apkVersion ? (
+                  {resolvedApkVersion ? (
                     <span className="shrink-0 rounded-lg bg-ledger-forest/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-ledger-accentInk">
-                      {apkVersion}
+                      {resolvedApkVersion}
                     </span>
                   ) : null}
                 </Link>
