@@ -7,7 +7,6 @@ import {
   Coins,
   Gift,
   History,
-  Sparkles,
   Wallet,
   XCircle,
 } from "lucide-react";
@@ -20,7 +19,13 @@ import { ListingCardSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { formatRelativeTime } from "@/lib/community-config";
+import { formatNumber } from "@/lib/i18n";
 import { triggerHaptic } from "@/lib/native";
+import {
+  computeNextRewardProgress,
+  formatDeduplicatedValue,
+  getBenefitCardState,
+} from "@/lib/rewards-view";
 import { useRealtimeEvents } from "@/lib/use-realtime";
 import type {
   BenefitType,
@@ -98,21 +103,19 @@ export function RewardsPanel({
     }
   }, true);
 
-  const nextUnlockable = useMemo(() => {
+  const nextProgress = useMemo(() => {
     if (!data) return null;
-    const locked = data.benefits
-      .filter((b) => b.pointsRequired > data.rewardPoints && (b.stock === null || b.stock > 0))
-      .sort((a, b) => a.pointsRequired - b.pointsRequired);
-    return locked[0] ?? null;
-  }, [data]);
-
-  const progressPct = useMemo(() => {
-    if (!data || !nextUnlockable) return 100;
-    return Math.min(
-      100,
-      Math.max(4, Math.round((data.rewardPoints / nextUnlockable.pointsRequired) * 100)),
+    return computeNextRewardProgress(
+      data.rewardPoints,
+      data.benefits.map((b) => ({
+        id: b.id,
+        title: lang === "bn" ? b.titleBn : b.titleEn,
+        pointsRequired: b.pointsRequired,
+        isActive: b.isActive,
+        stock: b.stock,
+      })),
     );
-  }, [data, nextUnlockable]);
+  }, [data, lang]);
 
   const handleConfirmRedeem = async () => {
     if (!selectedBenefit) return;
@@ -161,64 +164,55 @@ export function RewardsPanel({
   }
 
   const points = data?.rewardPoints ?? 0;
-  const lifetime = data?.lifetimePointsEarned ?? 0;
 
   return (
     <div className="space-y-4">
       {/* Points Balance Hero Card */}
       <section className="relative overflow-hidden rounded-3xl border border-ledger-forest/20 bg-gradient-to-br from-ledger-forest to-emerald-900 p-5 text-white shadow-ledger">
-        <div className="flex items-start justify-between gap-3">
-          <div>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-200/90">
               {t.rewards.balanceTitle}
             </p>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="font-mono text-4xl font-extrabold tracking-tight tabular-nums">
-                {points.toLocaleString()}
+                {formatNumber(points, lang)}
               </span>
               <span className="text-sm font-semibold text-emerald-200">
                 {t.rewards.pointsUnit}
               </span>
             </div>
-            <p className="mt-1.5 text-xs text-emerald-100/80">
-              {t.rewards.lifetimeEarned}:{" "}
-              <span className="font-mono font-bold tabular-nums">
-                {lifetime.toLocaleString()} {t.rewards.pointsUnit}
-              </span>
-            </p>
-            <p className="mt-1 text-[11px] font-medium text-emerald-200/90">
-              {t.rewards.rateRuleHint}
-            </p>
           </div>
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-sm">
-            <Award size={26} className="text-amber-300" />
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-sm">
+            <Award size={24} className="text-amber-300" />
           </div>
         </div>
 
         {/* Next unlockable benefit progress bar */}
-        <div className="mt-4 rounded-2xl bg-black/20 p-3">
-          <div className="flex items-center justify-between text-[11px] font-semibold">
-            <span className="flex items-center gap-1.5 text-emerald-100">
-              <Sparkles size={13} className="text-amber-300" />
-              {t.rewards.nextBenefitProgress}
-            </span>
-            <span className="font-mono text-amber-200 tabular-nums">
-              {nextUnlockable
-                ? `${Math.max(0, nextUnlockable.pointsRequired - points)} ${t.rewards.pointsAway} ${lang === "bn" ? nextUnlockable.titleBn : nextUnlockable.titleEn}`
-                : t.rewards.allUnlocked}
-            </span>
+        {nextProgress ? (
+          <div className="mt-4 rounded-2xl bg-black/20 p-3">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+              <span className="min-w-0 truncate text-emerald-100">
+                {nextProgress.isUnlocked
+                  ? t.rewards.allUnlocked
+                  : `${t.rewards.nextPrefix} ${nextProgress.targetTitle}`}
+              </span>
+              <span className="shrink-0 font-mono text-amber-200 tabular-nums">
+                {formatNumber(nextProgress.remainingPoints, lang)} {t.rewards.pointsLeft}
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="h-full rounded-full bg-amber-300 transition-all duration-500"
+                style={{ width: `${nextProgress.progressPercent}%` }}
+              />
+            </div>
           </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/15">
-            <div
-              className="h-full rounded-full bg-amber-300 transition-all duration-500"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-        </div>
+        ) : null}
       </section>
 
       {/* Sub-tabs */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-ledger-border bg-ledger-surface p-1">
+      <div className="flex gap-1 rounded-2xl border border-ledger-border bg-ledger-surface p-1">
         {(
           [
             { id: "catalog", label: t.rewards.benefitsCatalog, icon: Gift },
@@ -236,14 +230,14 @@ export function RewardsPanel({
                 void triggerHaptic("light");
                 setSubTab(tab.id);
               }}
-              className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-bold transition ${
+              className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-2 text-xs font-bold transition ${
                 active
                   ? "bg-ledger-forest text-white shadow-sm"
                   : "text-ledger-secondary hover:text-ledger-ink"
               }`}
             >
-              <Icon size={13} />
-              <span className="truncate">{tab.label}</span>
+              <Icon size={13} className="shrink-0" />
+              <span className="whitespace-nowrap">{tab.label}</span>
             </button>
           );
         })}
@@ -258,51 +252,59 @@ export function RewardsPanel({
             </div>
           ) : (
             data.benefits.map((benefit) => {
-              const outOfStock = benefit.stock !== null && benefit.stock <= 0;
-              const canAfford = points >= benefit.pointsRequired;
-              const disabled = outOfStock || !canAfford;
+              const title = lang === "bn" ? benefit.titleBn : benefit.titleEn;
+              const deduplicatedValue = formatDeduplicatedValue(
+                title,
+                benefit.monetaryValueBdt,
+              );
+              const cardState = getBenefitCardState({
+                userPoints: points,
+                pointsRequired: benefit.pointsRequired,
+                stock: benefit.stock,
+              });
+              const disabled = cardState.ctaState !== "REDEEM";
 
               return (
                 <div
                   key={benefit.id}
-                  className="flex flex-col justify-between rounded-2xl border border-ledger-border bg-ledger-surface p-4 shadow-ledger"
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-ledger-border bg-ledger-surface p-4 shadow-ledger"
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-ledger-accent-tint px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ledger-accentInk">
-                        <Wallet size={11} />
-                        {t.rewards.benefitTypes[benefit.benefitType]}
+                  {/* Element 1: Compact category pill + concise title */}
+                  <div className="min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full bg-ledger-accent-tint px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ledger-accentInk">
+                        <Wallet size={11} className="shrink-0" />
+                        <span className="truncate">
+                          {t.rewards.benefitTypes[benefit.benefitType]}
+                        </span>
                       </span>
-                      {benefit.monetaryValueBdt ? (
-                        <span className="font-mono text-xs font-extrabold text-ledger-forest tabular-nums">
-                          ৳{benefit.monetaryValueBdt}
+                      {deduplicatedValue ? (
+                        <span className="shrink-0 font-mono text-xs font-extrabold text-ledger-forest tabular-nums">
+                          {deduplicatedValue}
                         </span>
                       ) : null}
                     </div>
-                    <h3 className="mt-2.5 text-sm font-bold text-ledger-ink">
-                      {lang === "bn" ? benefit.titleBn : benefit.titleEn}
+                    <h3 className="mt-2 min-w-0 truncate text-sm font-bold text-ledger-ink">
+                      {title}
                     </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-ledger-secondary">
-                      {lang === "bn"
-                        ? benefit.descriptionBn
-                        : benefit.descriptionEn}
-                    </p>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-ledger-border pt-3">
-                    <div>
-                      <span className="font-mono text-sm font-extrabold text-ledger-ink tabular-nums">
-                        {benefit.pointsRequired.toLocaleString()}{" "}
+                  {/* Element 2 & 3: Bold points cost (+ optional low-stock badge) + compact right-aligned CTA */}
+                  <div className="flex items-center justify-between gap-2 border-t border-ledger-border pt-3">
+                    <div className="min-w-0">
+                      <span className="block truncate font-mono text-sm font-extrabold text-ledger-ink tabular-nums">
+                        {formatNumber(benefit.pointsRequired, lang)}{" "}
                         {t.rewards.pointsUnit}
                       </span>
-                      {benefit.stock !== null ? (
-                        <p className="text-[10px] text-ledger-muted">
-                          Stock: {benefit.stock}
-                        </p>
+                      {cardState.stockBadge === "LOW" && benefit.stock !== null ? (
+                        <span className="mt-0.5 inline-block text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                          {formatNumber(benefit.stock, lang)} {t.rewards.lowStockLeft}
+                        </span>
                       ) : null}
                     </div>
                     <Button
                       size="small"
+                      className="shrink-0 whitespace-nowrap"
                       disabled={disabled}
                       onClick={() => {
                         void triggerHaptic("light");
@@ -310,10 +312,10 @@ export function RewardsPanel({
                         setSelectedBenefit(benefit);
                       }}
                     >
-                      {outOfStock
+                      {cardState.ctaState === "SOLD_OUT"
                         ? t.rewards.outOfStock
-                        : !canAfford
-                          ? t.rewards.insufficientPoints
+                        : cardState.ctaState === "LOCKED"
+                          ? `${t.rewards.needPrefix} ${formatNumber(cardState.missingPoints, lang)} ${t.rewards.pointsUnit}`
                           : t.rewards.redeemBtn}
                     </Button>
                   </div>
@@ -443,17 +445,25 @@ export function RewardsPanel({
       >
         {selectedBenefit ? (
           <div className="space-y-4">
-            <p className="text-sm text-ledger-secondary">
+            <p className="text-sm leading-relaxed text-ledger-secondary">
               {lang === "bn"
                 ? selectedBenefit.descriptionBn
                 : selectedBenefit.descriptionEn}
             </p>
+            <div className="rounded-2xl border border-ledger-border bg-ledger-recessed px-4 py-3">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-ledger-muted">
+                {t.rewards.redemptionRulesLabel}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-ledger-secondary">
+                {t.rewards.rateRuleHint}
+              </p>
+            </div>
             <div className="flex items-center justify-between rounded-2xl border border-ledger-border bg-ledger-recessed px-4 py-3">
               <span className="text-xs font-semibold text-ledger-secondary">
                 {t.rewards.redeemBtn}
               </span>
               <span className="font-mono text-base font-extrabold text-ledger-forest tabular-nums">
-                {selectedBenefit.pointsRequired} {t.rewards.pointsUnit}
+                {formatNumber(selectedBenefit.pointsRequired, lang)} {t.rewards.pointsUnit}
               </span>
             </div>
 
