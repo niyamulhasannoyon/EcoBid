@@ -23,7 +23,7 @@ const patchUserSchema = z.object({
     .transform(normalizeWhitespace)
     .pipe(z.string().min(2).max(100))
     .optional(),
-  role: z.enum(["HOUSEHOLD", "RECYCLER", "ADMIN"]).optional(),
+  role: z.enum(["HOUSEHOLD", "COLLECTOR", "ADMIN"]).optional(),
   isSuspended: z.boolean().optional(),
   commentBanHours: z.coerce
     .number()
@@ -59,15 +59,19 @@ export async function GET(
         ratingCount: true,
         isSuspended: true,
         commentBannedUntil: true,
+        rewardPoints: true,
+        lifetimePointsEarned: true,
         createdAt: true,
         updatedAt: true,
-        recycler: {
+        collector: {
           select: {
             id: true,
             businessName: true,
             nidNumber: true,
             nidPhotoUrl: true,
             serviceRadiusKm: true,
+            assignedHubId: true,
+            vehicleType: true,
             verificationStatus: true,
             verifiedAt: true,
           },
@@ -75,7 +79,7 @@ export async function GET(
         _count: {
           select: {
             wastePosts: true,
-            bids: true,
+            assignedPickups: true,
             postComments: true,
             postLikes: true,
             commentLikes: true,
@@ -113,16 +117,15 @@ export async function GET(
             post: { select: { id: true, title: true } },
           },
         },
-        bids: {
+        assignedPickups: {
           take: 15,
           orderBy: { createdAt: "desc" },
           select: {
             id: true,
-            pricePerKg: true,
-            estimatedTotalBdt: true,
+            title: true,
             status: true,
+            estimatedWeightKg: true,
             createdAt: true,
-            post: { select: { id: true, title: true, status: true } },
           },
         },
         postLikes: {
@@ -156,12 +159,14 @@ export async function GET(
         ratingCount: user.ratingCount,
         isSuspended: user.isSuspended,
         commentBannedUntil: user.commentBannedUntil?.toISOString() ?? null,
+        rewardPoints: user.rewardPoints,
+        lifetimePointsEarned: user.lifetimePointsEarned,
         createdAt: user.createdAt.toISOString(),
         updatedAt: user.updatedAt.toISOString(),
-        recycler: user.recycler
+        collector: user.collector
           ? {
-              ...user.recycler,
-              verifiedAt: user.recycler.verifiedAt?.toISOString() ?? null,
+              ...user.collector,
+              verifiedAt: user.collector.verifiedAt?.toISOString() ?? null,
             }
           : null,
         counts: user._count,
@@ -173,9 +178,9 @@ export async function GET(
           ...c,
           createdAt: c.createdAt.toISOString(),
         })),
-        recentBids: user.bids.map((b) => ({
-          ...b,
-          createdAt: b.createdAt.toISOString(),
+        recentPickups: user.assignedPickups.map((p) => ({
+          ...p,
+          createdAt: p.createdAt.toISOString(),
         })),
         recentLikes: user.postLikes.map((l) => ({
           ...l,

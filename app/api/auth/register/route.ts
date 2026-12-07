@@ -63,21 +63,22 @@ export async function POST(request: NextRequest) {
         lng: input.lng ?? null,
         passwordHash,
         role: input.role,
-        ...(input.role === "RECYCLER"
+        ...(input.role === "COLLECTOR"
           ? {
-              recycler: {
+              collector: {
                 create: {
                   businessName: input.businessName,
                   nidNumber: input.nidNumber,
                   nidPhotoUrl: input.nidPhotoUrl || null,
                   serviceRadiusKm: input.serviceRadiusKm,
+                  vehicleType: input.vehicleType ?? "VAN",
                   verificationStatus: "PENDING",
                 },
               },
             }
           : {}),
       },
-      include: { recycler: true },
+      include: { collector: { include: { assignedHub: true } } },
     });
 
     const publicUser = toPublicUser(user);

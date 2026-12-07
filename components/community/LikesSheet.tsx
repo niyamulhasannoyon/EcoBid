@@ -137,11 +137,11 @@ export function LikesSheet({
                         <span className="truncate text-sm font-bold text-ledger-ink">
                           {liker.displayName}
                         </span>
-                        {liker.isVerifiedRecycler ? (
+                        {liker.isVerifiedCollector ? (
                           <BadgeCheck
                             size={13}
                             className="shrink-0 text-ledger-accentInk"
-                            aria-label="Verified Recycler"
+                            aria-label="Verified Collector"
                           />
                         ) : null}
                         {isViewer ? (

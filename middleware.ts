@@ -29,7 +29,7 @@ export async function middleware(request: NextRequest) {
 
     if (
       (path.startsWith("/dashboard/household") && role !== "HOUSEHOLD") ||
-      (path.startsWith("/dashboard/recycler") && role !== "RECYCLER") ||
+      (path.startsWith("/dashboard/collector") && role !== "COLLECTOR") ||
       (path.startsWith("/admin") && role !== "ADMIN")
     ) {
       return NextResponse.redirect(

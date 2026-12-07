@@ -65,9 +65,9 @@ const householdViewer = {
   commentBannedUntil: null,
 };
 
-const pendingRecyclerViewer = {
+const pendingCollectorViewer = {
   userId: "user-rec-pending",
-  role: "RECYCLER" as const,
+  role: "COLLECTOR" as const,
   area: "Mirpur, Dhaka",
   lat: 23.8041,
   lng: 90.3667,
@@ -208,7 +208,7 @@ describe("comment rules, counter integrity, and permission matrix", () => {
     mockTx.postComment.create.mockResolvedValueOnce({
       id: "c-1",
       postId: "post-1",
-      authorId: pendingRecyclerViewer.userId,
+      authorId: pendingCollectorViewer.userId,
       parentId: null,
       body: "Can pick up today afternoon.",
       status: "VISIBLE",
@@ -216,10 +216,10 @@ describe("comment rules, counter integrity, and permission matrix", () => {
       editedAt: null,
       createdAt: new Date(),
       author: {
-        id: pendingRecyclerViewer.userId,
+        id: pendingCollectorViewer.userId,
         fullName: "Kamal Hasan",
-        role: "RECYCLER",
-        recycler: { businessName: "Kamal Scrap", verificationStatus: "PENDING" },
+        role: "COLLECTOR",
+        collector: { businessName: "Kamal Scrap", verificationStatus: "PENDING" },
       },
     });
     mockTx.wastePost.update.mockResolvedValueOnce({ commentCount: 1 });
@@ -227,13 +227,13 @@ describe("comment rules, counter integrity, and permission matrix", () => {
 
     const res = await createPostComment({
       postId: "post-1",
-      viewer: pendingRecyclerViewer,
+      viewer: pendingCollectorViewer,
       body: "Can pick up today afternoon.",
     });
 
     expect(res.commentCount).toBe(1);
     expect(res.comment.author.displayName).toBe("Kamal H.");
-    expect(res.comment.author.isVerifiedRecycler).toBe(false);
+    expect(res.comment.author.isVerifiedCollector).toBe(false);
   });
 
   it("enforces 1-level reply depth and collapses duplicate spam", async () => {
@@ -340,6 +340,7 @@ describe("privacy-safe feed serializer", () => {
       {
         id: "post-1",
         sellerId: "seller-1",
+        assignedCollectorId: null,
         category: "PLASTIC",
         title: "Clean PET bottles",
         description: "Sorted clear PET bottles ready for pickup.",
@@ -362,44 +363,17 @@ describe("privacy-safe feed serializer", () => {
           ratingAvg: 4.8,
           ratingCount: 12,
         },
-        bids: [
-          {
-            id: "bid-1",
-            recyclerId: "other-recycler",
-            pricePerKg: 38,
-            estimatedTotalBdt: 456,
-            note: "Private note",
-            pickupEta: "2 PM",
-            status: "PENDING",
-            createdAt: now,
-            updatedAt: now,
-          },
-          {
-            id: "bid-2",
-            recyclerId: pendingRecyclerViewer.userId,
-            pricePerKg: 35,
-            estimatedTotalBdt: 420,
-            note: "My own bid",
-            pickupEta: "3 PM",
-            status: "PENDING",
-            createdAt: now,
-            updatedAt: now,
-          },
-        ],
         likes: [],
         saves: [{ id: "save-1" }],
       },
-      pendingRecyclerViewer,
+      pendingCollectorViewer,
     );
 
     const json = JSON.stringify(dto);
     expect(dto.seller.displayName).toBe("Farhana R.");
-    expect(dto.bidSummary).toEqual({ count: 2, topPricePerKg: 38 });
-    expect(dto.myBid?.id).toBe("bid-2");
+    expect(dto.estimatedRateBdt).toBeGreaterThan(0);
     expect(dto.viewerHasSaved).toBe(true);
-    expect(json).not.toContain("Private note");
     expect(json).not.toContain("pickupOtp");
     expect(json).not.toContain("address");
-    expect(json).not.toContain("other-recycler");
   });
 });

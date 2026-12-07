@@ -1,7 +1,7 @@
 import { en, type TranslationDictionary } from "./en";
 import { bn } from "./bn";
 import type { AppLocale } from "./types";
-import type { PaymentMethod, WasteCategory } from "@/types/marketplace";
+import type { WasteCategory } from "@/types/marketplace";
 
 export type { AppLocale, TranslationDictionary };
 export { en, bn };
@@ -96,7 +96,7 @@ export function getRoleLabel(role: string, lang: AppLocale): string {
 }
 
 export function getPaymentMethodLabel(
-  method: PaymentMethod,
+  method: "CASH" | "BKASH" | "NAGAD",
   lang: AppLocale,
 ): string {
   return getDictionary(lang).paymentMethods[method] ?? method;

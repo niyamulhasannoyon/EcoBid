@@ -7,14 +7,14 @@ import {
   verifyAuthToken,
 } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { toPublicUser, type UserWithRecycler } from "@/lib/user";
+import { toPublicUser, type UserWithCollector } from "@/lib/user";
 import type { User } from "@/types/auth";
 
 export async function authenticateRequest(
   request: NextRequest | Request,
   allowedRoles?: UserRole[],
 ): Promise<
-  | { user: User; rawUser: UserWithRecycler; error?: never }
+  | { user: User; rawUser: UserWithCollector; error?: never }
   | { user?: never; rawUser?: never; error: ReturnType<typeof errorResponse> }
 > {
   const token = getAuthTokenFromRequest(request);
@@ -37,7 +37,7 @@ export async function authenticateRequest(
 
   const rawUser = await prisma.user.findUnique({
     where: { id: userId },
-    include: { recycler: true },
+    include: { collector: { include: { assignedHub: true } } },
   });
 
   if (!rawUser) {
@@ -67,7 +67,7 @@ export async function getAuthenticatedServerUser(): Promise<User | null> {
     const { userId } = await verifyAuthToken(token);
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      include: { recycler: true },
+      include: { collector: { include: { assignedHub: true } } },
     });
     return user ? toPublicUser(user) : null;
   } catch {

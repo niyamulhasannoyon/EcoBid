@@ -4,10 +4,6 @@ import { ArrowUp, LoaderCircle, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { BidChatSheet } from "@/components/chat/BidChatSheet";
-import {
-  BidBottomSheet,
-  type BidTargetPost,
-} from "@/components/community/BidBottomSheet";
 import { CommentSheet } from "@/components/community/CommentSheet";
 import { FeedFilters } from "@/components/community/FeedFilters";
 import { FeedPostCard } from "@/components/community/FeedPostCard";
@@ -40,14 +36,14 @@ import type { MarketRateItem, WasteCategory } from "@/types/marketplace";
 
 interface CommunityFeedProps {
   rates: MarketRateItem[];
-  onBidSuccess?: () => Promise<void> | void;
+  onClaimSuccess?: () => Promise<void> | void;
   onPostCancelled?: () => Promise<void> | void;
   refreshSignal?: number;
 }
 
 export function CommunityFeed({
   rates,
-  onBidSuccess,
+  onClaimSuccess,
   onPostCancelled,
   refreshSignal = 0,
 }: CommunityFeedProps) {
@@ -55,7 +51,7 @@ export function CommunityFeed({
   const { lang, t } = useLanguage();
   const { showToast } = useToast();
 
-  const defaultStatus: FeedStatusFilter = user?.role === "RECYCLER" ? "OPEN" : "ALL";
+  const defaultStatus: FeedStatusFilter = user?.role === "COLLECTOR" ? "OPEN" : "ALL";
 
   const [posts, setPosts] = useState<CommunityPostItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -73,13 +69,13 @@ export function CommunityFeed({
   const [selectedArea, setSelectedArea] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<FeedStatusFilter>(defaultStatus);
   const [savedOnly, setSavedOnly] = useState(false);
-  const recyclerDefaultAppliedRef = useRef(user?.role === "RECYCLER");
+  const collectorDefaultAppliedRef = useRef(user?.role === "COLLECTOR");
   const requestSeqRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (!recyclerDefaultAppliedRef.current && user?.role === "RECYCLER") {
-      recyclerDefaultAppliedRef.current = true;
+    if (!collectorDefaultAppliedRef.current && user?.role === "COLLECTOR") {
+      collectorDefaultAppliedRef.current = true;
       setStatusFilter("OPEN");
     }
   }, [user?.role]);
@@ -98,9 +94,9 @@ export function CommunityFeed({
     label: string;
   } | null>(null);
 
-  // Bid BottomSheet & Chat (for Verified Recyclers)
-  const [bidTarget, setBidTarget] = useState<BidTargetPost | null>(null);
-  const [chatBidId, setChatBidId] = useState<string | null>(null);
+  // Claim & Chat (for Verified Collectors)
+  const [claimingPostId, setClaimingPostId] = useState<string | null>(null);
+  const [chatPostId, setChatPostId] = useState<string | null>(null);
   const [cancelBusyId, setCancelBusyId] = useState<string | null>(null);
 
   // Infinite scroll & pull-to-refresh refs
@@ -331,11 +327,11 @@ export function CommunityFeed({
       }
       case "community:post_created":
       case "community:post_updated":
-      case "marketplace:bid_created":
-      case "marketplace:bid_accepted":
+      case "marketplace:pickup_claimed":
+      case "marketplace:hub_verified":
       case "marketplace:pickup_updated":
-      case "marketplace:bid_message":
-      case "marketplace:bid_messages_read": {
+      case "marketplace:pickup_message":
+      case "marketplace:pickup_messages_read": {
         void syncFeedSnapshot();
         break;
       }
@@ -471,22 +467,29 @@ export function CommunityFeed({
     }
   };
 
-  const handleOpenBid = (post: CommunityPostItem) => {
-    setBidTarget({
-      id: post.id,
-      title: post.title,
-      category: post.category,
-      estimatedWeightKg: post.estimatedWeightKg,
-      topPricePerKg: post.bidSummary.topPricePerKg,
-      myBid: post.myBid
-        ? {
-            id: post.myBid.id,
-            pricePerKg: post.myBid.pricePerKg,
-            pickupEta: post.myBid.pickupEta,
-            note: post.myBid.note,
-          }
-        : null,
-    });
+  const handleClaimPickup = async (post: CommunityPostItem) => {
+    setClaimingPostId(post.id);
+    try {
+      const { response, result } = await apiFetch(`/api/posts/${post.id}/claim`, {
+        method: "POST",
+      });
+      if (!response.ok || !result.success) {
+        showToast({
+          title: result.error?.message ?? "Unable to accept pickup.",
+          tone: "danger",
+        });
+        return;
+      }
+      void triggerHaptic("medium");
+      showToast({
+        title: t.collector.pickupClaimedSuccess,
+        tone: "success",
+      });
+      await loadFeed();
+      if (onClaimSuccess) await onClaimSuccess();
+    } finally {
+      setClaimingPostId(null);
+    }
   };
 
   const handleCancelOwnerPost = async (post: CommunityPostItem) => {
@@ -512,9 +515,9 @@ export function CommunityFeed({
     }
   };
 
-  const isVerifiedRecycler =
-    user?.role === "RECYCLER" &&
-    user.recyclerProfile?.verificationStatus === "VERIFIED";
+  const isVerifiedCollector =
+    user?.role === "COLLECTOR" &&
+    user.collectorProfile?.verificationStatus === "VERIFIED";
 
   return (
     <div
@@ -755,7 +758,7 @@ export function CommunityFeed({
               post={post}
               searchQuery={debouncedQuery}
               viewerRole={user?.role ?? "HOUSEHOLD"}
-              isVerifiedRecycler={isVerifiedRecycler}
+              isVerifiedCollector={isVerifiedCollector}
               isSuspended={Boolean(user?.isSuspended)}
               marketRate={rateByCategory.get(post.category)}
               onToggleLike={(p) => void handleToggleLike(p)}
@@ -773,10 +776,9 @@ export function CommunityFeed({
               onInspectPhotos={(images, index, title) =>
                 setLightboxData({ images, index, title })
               }
-              onOpenBid={handleOpenBid}
-              onOpenBidChat={(p) => {
-                if (p.myBid?.id) setChatBidId(p.myBid.id);
-              }}
+              onClaimPickup={(p) => void handleClaimPickup(p)}
+              claimBusy={claimingPostId === post.id}
+              onOpenChat={(p) => setChatPostId(p.id)}
               onCancelPost={(p) => void handleCancelOwnerPost(p)}
               cancelBusy={cancelBusyId === post.id}
             />
@@ -851,38 +853,11 @@ export function CommunityFeed({
         onClose={() => setReportTarget(null)}
       />
 
-      <BidBottomSheet
-        open={Boolean(bidTarget)}
-        post={bidTarget}
-        marketRate={bidTarget ? rateByCategory.get(bidTarget.category) : undefined}
-        onClose={() => setBidTarget(null)}
-        onSuccess={async () => {
-          await loadFeed();
-          if (onBidSuccess) await onBidSuccess();
-        }}
-        onOpenChat={(bidId) => setChatBidId(bidId)}
-      />
-
       <BidChatSheet
-        open={Boolean(chatBidId)}
-        bidId={chatBidId}
-        onClose={() => setChatBidId(null)}
+        open={Boolean(chatPostId)}
+        postId={chatPostId}
+        onClose={() => setChatPostId(null)}
         onMessagesRead={() => void syncFeedSnapshot()}
-        onRequestUpdateBid={(thread) => {
-          setChatBidId(null);
-          setBidTarget({
-            id: thread.postId,
-            title: thread.post.title,
-            category: thread.post.category,
-            estimatedWeightKg: thread.post.estimatedWeightKg,
-            myBid: {
-              id: thread.bidId,
-              pricePerKg: thread.pricePerKg,
-              pickupEta: thread.pickupEta,
-              note: thread.bidNote,
-            },
-          });
-        }}
       />
     </div>
   );

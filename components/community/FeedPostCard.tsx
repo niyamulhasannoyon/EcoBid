@@ -26,7 +26,7 @@ interface FeedPostCardProps {
   post: CommunityPostItem;
   searchQuery?: string;
   viewerRole: UserRole;
-  isVerifiedRecycler: boolean;
+  isVerifiedCollector: boolean;
   isSuspended?: boolean;
   marketRate?: MarketRateItem;
   onToggleLike: (post: CommunityPostItem) => void;
@@ -36,8 +36,9 @@ interface FeedPostCardProps {
   onShare: (post: CommunityPostItem) => void;
   onReportPost: (post: CommunityPostItem) => void;
   onInspectPhotos: (images: string[], index: number, title: string) => void;
-  onOpenBid?: (post: CommunityPostItem) => void;
-  onOpenBidChat?: (post: CommunityPostItem) => void;
+  onClaimPickup?: (post: CommunityPostItem) => void;
+  claimBusy?: boolean;
+  onOpenChat?: (post: CommunityPostItem) => void;
   onCancelPost?: (post: CommunityPostItem) => void;
   cancelBusy?: boolean;
 }
@@ -75,7 +76,7 @@ export function FeedPostCard({
   post,
   searchQuery,
   viewerRole,
-  isVerifiedRecycler,
+  isVerifiedCollector,
   isSuspended = false,
   marketRate,
   onToggleLike,
@@ -85,8 +86,9 @@ export function FeedPostCard({
   onShare,
   onReportPost,
   onInspectPhotos,
-  onOpenBid,
-  onOpenBidChat,
+  onClaimPickup,
+  claimBusy = false,
+  onOpenChat,
   onCancelPost,
   cancelBusy = false,
 }: FeedPostCardProps) {
@@ -175,23 +177,9 @@ export function FeedPostCard({
               {post.distanceKm} {t.common.km}
             </span>
           ) : null}
-          {viewerRole === "RECYCLER" && !isSold && post.myBid ? (
-            <span
-              className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
-                post.bidSummary.topPricePerKg === null ||
-                post.myBid.pricePerKg >= post.bidSummary.topPricePerKg
-                  ? "bg-ledger-forest/12 text-ledger-accentInk"
-                  : "bg-ledger-ochre/15 text-ledger-ochre"
-              }`}
-            >
-              {post.bidSummary.topPricePerKg === null ||
-              post.myBid.pricePerKg >= post.bidSummary.topPricePerKg
-                ? lang === "bn"
-                  ? "শীর্ষে"
-                  : "Leading"
-                : lang === "bn"
-                  ? "ছাড়িয়ে গেছে"
-                  : "Outbid"}
+          {viewerRole === "COLLECTOR" && post.isAssignedCollector ? (
+            <span className="rounded-full bg-ledger-forest/12 px-2 py-0.5 font-mono text-[10px] font-bold text-ledger-accentInk">
+              {lang === "bn" ? "আপনার পিকআপ" : "Assigned to you"}
             </span>
           ) : null}
         </div>
@@ -271,16 +259,13 @@ export function FeedPostCard({
 
         <div className="border-l border-ledger-border pl-3 text-right">
           <p className="text-[10px] font-semibold text-ledger-muted">
-            {post.bidSummary.topPricePerKg !== null
-              ? isSold
-                ? "Final"
-                : `Top (${post.bidSummary.count})`
-              : "Guide"}
+            {lang === "bn" ? "নির্ধারিত দর" : "Fixed Rate"}
           </p>
           <p className="font-mono text-sm font-extrabold tabular-nums text-ledger-accentInk">
-            {post.bidSummary.topPricePerKg !== null
-              ? `৳${post.bidSummary.topPricePerKg}/kg`
-              : `৳${refMin}–${refMax}/kg`}
+            ৳{post.estimatedRateBdt || Math.round((refMin + refMax) / 2)}/kg
+          </p>
+          <p className="font-mono text-[10px] font-bold text-amber-600 dark:text-amber-400">
+            +{post.estimatedPoints} pts
           </p>
         </div>
       </div>
@@ -290,15 +275,16 @@ export function FeedPostCard({
         <PostActions
           post={post}
           viewerRole={viewerRole}
-          isVerifiedRecycler={isVerifiedRecycler}
+          isVerifiedCollector={isVerifiedCollector}
           isSuspended={isSuspended}
           onToggleLike={onToggleLike}
           onToggleSave={onToggleSave}
           onOpenComments={onOpenComments}
           onOpenLikes={onOpenLikes}
           onShare={onShare}
-          onOpenBid={onOpenBid}
-          onOpenBidChat={onOpenBidChat}
+          onClaimPickup={onClaimPickup}
+          claimBusy={claimBusy}
+          onOpenChat={onOpenChat}
           onCancelPost={onCancelPost}
           cancelBusy={cancelBusy}
         />

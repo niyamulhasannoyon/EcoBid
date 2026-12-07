@@ -25,17 +25,34 @@ export async function PATCH(request: NextRequest) {
   if (!parsed.success) return validationErrorResponse(parsed.error);
 
   try {
-    const { fullName, avatarUrl, area, lat, lng, serviceRadiusKm, nidPhotoUrl } =
-      parsed.data;
-    const recyclerUpdates: {
+    const {
+      fullName,
+      avatarUrl,
+      area,
+      lat,
+      lng,
+      serviceRadiusKm,
+      vehicleType,
+      isAvailable,
+      nidPhotoUrl,
+    } = parsed.data;
+    const collectorUpdates: {
       serviceRadiusKm?: number;
+      vehicleType?: "VAN" | "RICKSHAW_VAN" | "PICKUP_TRUCK" | "ON_FOOT";
+      isAvailable?: boolean;
       nidPhotoUrl?: string | null;
     } = {};
     if (serviceRadiusKm !== undefined) {
-      recyclerUpdates.serviceRadiusKm = serviceRadiusKm;
+      collectorUpdates.serviceRadiusKm = serviceRadiusKm;
+    }
+    if (vehicleType !== undefined) {
+      collectorUpdates.vehicleType = vehicleType;
+    }
+    if (isAvailable !== undefined) {
+      collectorUpdates.isAvailable = isAvailable;
     }
     if (nidPhotoUrl !== undefined) {
-      recyclerUpdates.nidPhotoUrl = nidPhotoUrl || null;
+      collectorUpdates.nidPhotoUrl = nidPhotoUrl || null;
     }
 
     const updated = await prisma.user.update({
@@ -46,16 +63,16 @@ export async function PATCH(request: NextRequest) {
         ...(area !== undefined ? { area } : {}),
         ...(lat !== undefined ? { lat } : {}),
         ...(lng !== undefined ? { lng } : {}),
-        ...(Object.keys(recyclerUpdates).length > 0 &&
-        auth.user.role === "RECYCLER"
+        ...(Object.keys(collectorUpdates).length > 0 &&
+        auth.user.role === "COLLECTOR"
           ? {
-              recycler: {
-                update: recyclerUpdates,
+              collector: {
+                update: collectorUpdates,
               },
             }
           : {}),
       },
-      include: { recycler: true },
+      include: { collector: { include: { assignedHub: true } } },
     });
 
     return successResponse({ user: toPublicUser(updated) });

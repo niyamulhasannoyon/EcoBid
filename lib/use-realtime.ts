@@ -17,15 +17,15 @@ export type MarketplaceSignalEventType = Extract<
   RealtimeEvent,
   {
     type:
-      | "marketplace:bid_created"
-      | "marketplace:bid_accepted"
+      | "marketplace:pickup_claimed"
+      | "marketplace:hub_verified"
       | "marketplace:pickup_updated";
   }
 >["type"];
 
 export type ChatSignalEventType = Extract<
   RealtimeEvent,
-  { type: "marketplace:bid_message" | "marketplace:bid_messages_read" }
+  { type: "marketplace:pickup_message" | "marketplace:pickup_messages_read" }
 >["type"];
 
 export type AdminUpdatedScope = Extract<
@@ -41,7 +41,7 @@ export type RealtimeSignalOnlyEvent =
     }
   | {
       type: ChatSignalEventType;
-      payload: { bidId: string; postId: string };
+      payload: { postId: string };
       signalOnly: true;
     };
 
@@ -68,21 +68,24 @@ const COMMUNITY_SIGNAL_TYPES = new Set<CommunitySignalEventType>([
 ]);
 
 const MARKETPLACE_SIGNAL_TYPES = new Set<MarketplaceSignalEventType>([
-  "marketplace:bid_created",
-  "marketplace:bid_accepted",
+  "marketplace:pickup_claimed",
+  "marketplace:hub_verified",
   "marketplace:pickup_updated",
 ]);
 
 const CHAT_SIGNAL_TYPES = new Set<ChatSignalEventType>([
-  "marketplace:bid_message",
-  "marketplace:bid_messages_read",
+  "marketplace:pickup_message",
+  "marketplace:pickup_messages_read",
 ]);
 
 const ADMIN_SCOPES = new Set<AdminUpdatedScope>([
   "overview",
   "posts",
   "reports",
-  "recyclers",
+  "collectors",
+  "hubs",
+  "rewards",
+  "redemptions",
   "users",
   "disputes",
   "rates",
@@ -318,12 +321,11 @@ function syncRtdbSubscriptions() {
     const chatPath = `signals/chats/${encodeURIComponent(userId)}`;
     subscribeRtdbChannel(db, rtdbChannels.chat, chatPath, (val) => {
       const type = typeof val.type === "string" ? val.type : "";
-      const bidId = typeof val.bidId === "string" ? val.bidId : "";
       const postId = typeof val.postId === "string" ? val.postId : "";
-      if (bidId && postId && CHAT_SIGNAL_TYPES.has(type as ChatSignalEventType)) {
+      if (postId && CHAT_SIGNAL_TYPES.has(type as ChatSignalEventType)) {
         dispatchRealtimeEvent({
           type: type as ChatSignalEventType,
-          payload: { bidId, postId },
+          payload: { postId },
           signalOnly: true,
         });
       }

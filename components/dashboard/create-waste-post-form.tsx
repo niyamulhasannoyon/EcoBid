@@ -699,11 +699,15 @@ export function CreateWastePostForm({
   const pickupOptions = getPickupWindowOptions(lang);
   const minRate = selectedCategoryRate?.minPriceBdt ?? selectedMeta.defaultMin;
   const maxRate = selectedCategoryRate?.maxPriceBdt ?? selectedMeta.defaultMax;
+  const fixedRate =
+    selectedCategoryRate?.fixedRateBdt ??
+    selectedMeta.defaultFixed ??
+    Math.round((minRate + maxRate) / 2);
   const parsedWeight = Number(estimatedWeightKg);
   const validWeight =
     Number.isFinite(parsedWeight) && parsedWeight > 0 ? parsedWeight : 0;
-  const estMinTotal = Math.round(validWeight * minRate);
-  const estMaxTotal = Math.round(validWeight * maxRate);
+  const estFixedTotal = Math.round(validWeight * fixedRate);
+  const estRewardPoints = Math.max(1, Math.round(estFixedTotal));
   const nativeMode = isNativePlatform();
 
   const handleCreatePost = async (e: FormEvent) => {
@@ -1345,8 +1349,7 @@ export function CreateWastePostForm({
                 </label>
                 {validWeight > 0 ? (
                   <span className="font-mono text-[11px] font-semibold tabular-nums text-ledger-accentInk">
-                    {pf.estPrefix} ৳{formatNumber(estMinTotal, lang)}–
-                    {formatNumber(estMaxTotal, lang)}
+                    {pf.estPrefix} ৳{formatNumber(estFixedTotal, lang)} · +{formatNumber(estRewardPoints, lang)} {t.rewards.pointsUnit}
                   </span>
                 ) : null}
               </div>
@@ -1649,7 +1652,7 @@ export function CreateWastePostForm({
                 {t.common.loading}
               </>
             ) : validWeight > 0 ? (
-              `${t.household.publishPost} · ~৳${formatNumber(estMinTotal, lang)}–${formatNumber(estMaxTotal, lang)}`
+              `${t.household.publishPost} · ~৳${formatNumber(estFixedTotal, lang)} (+${formatNumber(estRewardPoints, lang)} ${t.rewards.pointsUnit})`
             ) : (
               t.household.publishPost
             )}

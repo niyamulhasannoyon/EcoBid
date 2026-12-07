@@ -1,11 +1,16 @@
-import type { Prisma, UserRole } from "@prisma/client";
+import type { Prisma, UserRole, WasteCategory } from "@prisma/client";
 import {
   COMMENT_EDIT_WINDOW_MS,
   formatFeedDisplayName,
   getAvatarInitials,
   getAvatarTone,
 } from "@/lib/community-config";
+import { WASTE_CATEGORY_META } from "@/lib/constants";
 import { haversineDistanceKm } from "@/lib/geo";
+import {
+  estimateCollectorPoints,
+  estimateHouseholdPoints,
+} from "@/lib/rewards-service";
 import type {
   CommunityCommentItem,
   CommunityPostItem,
@@ -23,52 +28,35 @@ export const fullPostInclude = {
       ratingCount: true,
     },
   },
-  bids: {
-    include: {
-      recycler: {
+  assignedCollector: {
+    select: {
+      id: true,
+      fullName: true,
+      phone: true,
+      area: true,
+      ratingAvg: true,
+      ratingCount: true,
+      collector: {
         select: {
-          id: true,
-          fullName: true,
-          phone: true,
-          area: true,
-          ratingAvg: true,
-          ratingCount: true,
-          recycler: {
-            select: {
-              businessName: true,
-              verificationStatus: true,
-            },
-          },
-        },
-      },
-    },
-    orderBy: [
-      { pricePerKg: "desc" },
-      { recycler: { ratingAvg: "desc" } },
-      { createdAt: "desc" },
-    ],
-  },
-  acceptedBid: {
-    include: {
-      recycler: {
-        select: {
-          id: true,
-          fullName: true,
-          phone: true,
-          area: true,
-          ratingAvg: true,
-          ratingCount: true,
-          recycler: {
-            select: {
-              businessName: true,
-              verificationStatus: true,
-            },
-          },
+          businessName: true,
+          verificationStatus: true,
+          vehicleType: true,
         },
       },
     },
   },
-  transaction: true,
+  assignedHub: {
+    select: {
+      id: true,
+      name: true,
+      area: true,
+      address: true,
+      lat: true,
+      lng: true,
+      isActive: true,
+    },
+  },
+  collectionRecord: true,
   ratings: true,
   disputes: {
     orderBy: { createdAt: "desc" },
@@ -79,92 +67,144 @@ export type FullWastePost = Prisma.WastePostGetPayload<{
   include: typeof fullPostInclude;
 }>;
 
+export interface RateAndRewardLookup {
+  rateByCategory?: Map<WasteCategory, number>;
+  householdPointsPerBdt?: number;
+  collectorPointsPerKg?: number;
+  collectorBasePickupPoints?: number;
+}
+
+function getRateForCategory(
+  category: WasteCategory,
+  rateByCategory?: Map<WasteCategory, number>,
+): number {
+  const fromMap = rateByCategory?.get(category);
+  if (typeof fromMap === "number" && fromMap > 0) return fromMap;
+  return WASTE_CATEGORY_META[category].defaultFixed;
+}
+
 export function serializeWastePost(
   post: FullWastePost,
   viewer: {
     userId: string;
+    role?: UserRole;
     lat?: number | null;
     lng?: number | null;
     unreadChatMap?: Map<string, number>;
-    lastMessageMap?: Map<
-      string,
-      { body: string; createdAt: string; senderId: string }
-    >;
+    lookup?: RateAndRewardLookup;
   },
 ): WastePostItem {
   const isSeller = post.sellerId === viewer.userId;
-  const isAcceptedRecycler = post.acceptedBid?.recyclerId === viewer.userId;
+  const isAssignedCollector = post.assignedCollectorId === viewer.userId;
+  const isAdmin = viewer.role === "ADMIN";
+  const canSeePrivateContact = isSeller || isAssignedCollector || isAdmin;
 
-  const mapBid = (bid: FullWastePost["bids"][number]) => ({
-    id: bid.id,
-    postId: bid.postId,
-    recyclerId: bid.recyclerId,
-    pricePerKg: bid.pricePerKg,
-    estimatedTotalBdt: bid.estimatedTotalBdt,
-    note: bid.note,
-    pickupEta: bid.pickupEta,
-    status: bid.status,
-    createdAt: bid.createdAt.toISOString(),
-    updatedAt: bid.updatedAt.toISOString(),
-    ...(viewer.unreadChatMap
-      ? { unreadChatCount: viewer.unreadChatMap.get(bid.id) ?? 0 }
-      : {}),
-    ...(viewer.lastMessageMap
-      ? { lastMessagePreview: viewer.lastMessageMap.get(bid.id) ?? null }
-      : {}),
-    recycler: {
-      id: bid.recycler.id,
-      fullName: bid.recycler.fullName,
-      phone: isSeller || isAcceptedRecycler ? bid.recycler.phone : "",
-      area: bid.recycler.area,
-      ratingAvg: bid.recycler.ratingAvg,
-      ratingCount: bid.recycler.ratingCount,
-      businessName: bid.recycler.recycler?.businessName ?? null,
-      verificationStatus: bid.recycler.recycler?.verificationStatus ?? null,
-    },
-  });
+  const ratePerKg = getRateForCategory(
+    post.category,
+    viewer.lookup?.rateByCategory,
+  );
+  const estimatedValueBdt = Math.round(post.estimatedWeightKg * ratePerKg);
+  const householdPointsPerBdt = viewer.lookup?.householdPointsPerBdt ?? 1;
+  const collectorPointsPerKg = viewer.lookup?.collectorPointsPerKg ?? 5;
+  const collectorBasePickupPoints =
+    viewer.lookup?.collectorBasePickupPoints ?? 20;
 
   return {
     id: post.id,
     sellerId: post.sellerId,
+    assignedCollectorId: post.assignedCollectorId,
+    assignedHubId: post.assignedHubId,
     category: post.category,
     title: post.title,
     description: post.description,
     estimatedWeightKg: post.estimatedWeightKg,
     photos: post.photos,
-    address: isSeller || isAcceptedRecycler ? post.address : post.area,
+    address: canSeePrivateContact ? post.address : post.area,
     area: post.area,
     lat: post.lat,
     lng: post.lng,
     pickupWindow: post.pickupWindow,
     status: post.status,
-    acceptedBidId: post.acceptedBidId,
-    // Only reveal the 4-digit pickup OTP to the household seller
     pickupOtp: isSeller ? post.pickupOtp : null,
+    claimedAt: post.claimedAt ? post.claimedAt.toISOString() : null,
+    pickupStartedAt: post.pickupStartedAt
+      ? post.pickupStartedAt.toISOString()
+      : null,
+    collectedAt: post.collectedAt ? post.collectedAt.toISOString() : null,
+    hubVerifiedAt: post.hubVerifiedAt
+      ? post.hubVerifiedAt.toISOString()
+      : null,
     distanceKm: haversineDistanceKm(viewer.lat, viewer.lng, post.lat, post.lng),
+    estimatedRateBdt: ratePerKg,
+    estimatedValueBdt,
+    estimatedHouseholdPoints: estimateHouseholdPoints(
+      post.estimatedWeightKg,
+      ratePerKg,
+      householdPointsPerBdt,
+    ),
+    estimatedCollectorPoints: estimateCollectorPoints(
+      post.estimatedWeightKg,
+      collectorPointsPerKg,
+      collectorBasePickupPoints,
+    ),
+    ...(viewer.unreadChatMap
+      ? { unreadChatCount: viewer.unreadChatMap.get(post.id) ?? 0 }
+      : {}),
     createdAt: post.createdAt.toISOString(),
     updatedAt: post.updatedAt.toISOString(),
     seller: {
       id: post.seller.id,
       fullName: post.seller.fullName,
-      phone: isSeller || isAcceptedRecycler ? post.seller.phone : "",
+      phone: canSeePrivateContact ? post.seller.phone : "",
       area: post.seller.area,
       ratingAvg: post.seller.ratingAvg,
       ratingCount: post.seller.ratingCount,
     },
-    bids: post.bids.map(mapBid),
-    acceptedBid: post.acceptedBid ? mapBid(post.acceptedBid) : null,
-    transaction: post.transaction
+    assignedCollector: post.assignedCollector
       ? {
-          id: post.transaction.id,
-          postId: post.transaction.postId,
-          bidId: post.transaction.bidId,
-          actualWeightKg: post.transaction.actualWeightKg,
-          pricePerKg: post.transaction.pricePerKg,
-          totalAmountBdt: post.transaction.totalAmountBdt,
-          paymentMethod: post.transaction.paymentMethod,
-          otpVerifiedAt: post.transaction.otpVerifiedAt.toISOString(),
-          completedAt: post.transaction.completedAt.toISOString(),
+          id: post.assignedCollector.id,
+          fullName: post.assignedCollector.fullName,
+          phone: canSeePrivateContact ? post.assignedCollector.phone : "",
+          area: post.assignedCollector.area,
+          ratingAvg: post.assignedCollector.ratingAvg,
+          ratingCount: post.assignedCollector.ratingCount,
+          businessName: post.assignedCollector.collector?.businessName ?? null,
+          verificationStatus:
+            post.assignedCollector.collector?.verificationStatus ?? null,
+          vehicleType: post.assignedCollector.collector?.vehicleType ?? null,
+        }
+      : null,
+    assignedHub: post.assignedHub
+      ? {
+          id: post.assignedHub.id,
+          name: post.assignedHub.name,
+          area: post.assignedHub.area,
+          address: post.assignedHub.address,
+          lat: post.assignedHub.lat,
+          lng: post.assignedHub.lng,
+          isActive: post.assignedHub.isActive,
+        }
+      : null,
+    collectionRecord: post.collectionRecord
+      ? {
+          id: post.collectionRecord.id,
+          postId: post.collectionRecord.postId,
+          collectorId: post.collectionRecord.collectorId,
+          hubId: post.collectionRecord.hubId,
+          actualWeightKg: post.collectionRecord.actualWeightKg,
+          ratePerKgBdt: post.collectionRecord.ratePerKgBdt,
+          totalValueBdt: post.collectionRecord.totalValueBdt,
+          householdPointsAwarded:
+            post.collectionRecord.householdPointsAwarded,
+          hubVerifiedWeightKg: post.collectionRecord.hubVerifiedWeightKg,
+          collectorPointsAwarded:
+            post.collectionRecord.collectorPointsAwarded,
+          otpVerifiedAt: post.collectionRecord.otpVerifiedAt.toISOString(),
+          hubVerifiedAt: post.collectionRecord.hubVerifiedAt
+            ? post.collectionRecord.hubVerifiedAt.toISOString()
+            : null,
+          verifiedByAdminId: post.collectionRecord.verifiedByAdminId,
+          createdAt: post.collectionRecord.createdAt.toISOString(),
         }
       : null,
     ratings: post.ratings.map((r) => ({
@@ -190,7 +230,7 @@ export function serializeWastePost(
 
 /**
  * Privacy-safe feed projection: intentionally omits seller phone/email/full address,
- * pickupOtp, raw lat/lng, and other recyclers' bid identities.
+ * pickupOtp, and raw lat/lng.
  */
 export const feedCommentSelect = {
   id: true,
@@ -208,7 +248,7 @@ export const feedCommentSelect = {
       fullName: true,
       avatarUrl: true,
       role: true,
-      recycler: {
+      collector: {
         select: {
           businessName: true,
           verificationStatus: true,
@@ -226,6 +266,7 @@ export function buildFeedPostSelect(viewerId: string) {
   return {
     id: true,
     sellerId: true,
+    assignedCollectorId: true,
     category: true,
     title: true,
     description: true,
@@ -249,23 +290,6 @@ export function buildFeedPostSelect(viewerId: string) {
         ratingAvg: true,
         ratingCount: true,
       },
-    },
-    bids: {
-      where: {
-        status: { in: ["PENDING", "ACCEPTED"] },
-      },
-      select: {
-        id: true,
-        recyclerId: true,
-        pricePerKg: true,
-        estimatedTotalBdt: true,
-        note: true,
-        pickupEta: true,
-        status: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-      orderBy: [{ pricePerKg: "desc" }, { createdAt: "desc" }],
     },
     likes: {
       where: { userId: viewerId },
@@ -300,9 +324,9 @@ export function serializeFeedComment(
 ): CommunityCommentItem {
   const nowMs = options?.nowMs ?? Date.now();
   const displayName = formatFeedDisplayName(comment.author.fullName);
-  const isVerifiedRecycler =
-    comment.author.role === "RECYCLER" &&
-    comment.author.recycler?.verificationStatus === "VERIFIED";
+  const isVerifiedCollector =
+    comment.author.role === "COLLECTOR" &&
+    comment.author.collector?.verificationStatus === "VERIFIED";
   const isAuthor = comment.authorId === viewer.userId;
   const isPostOwner = postSellerId === viewer.userId;
   const isAdmin = viewer.role === "ADMIN";
@@ -331,9 +355,9 @@ export function serializeFeedComment(
       id: comment.author.id,
       displayName,
       role: comment.author.role,
-      isVerifiedRecycler,
-      businessName: isVerifiedRecycler
-        ? (comment.author.recycler?.businessName ?? null)
+      isVerifiedCollector,
+      businessName: isVerifiedCollector
+        ? (comment.author.collector?.businessName ?? null)
         : null,
       initials: getAvatarInitials(displayName),
       avatarUrl: comment.author.avatarUrl ?? null,
@@ -351,27 +375,41 @@ export function serializeFeedPost(
     role: UserRole;
     lat?: number | null;
     lng?: number | null;
+    lookup?: RateAndRewardLookup;
   },
   recentComments: CommunityCommentItem[] = [],
-  unreadChatByBidId?: Map<string, number>,
+  unreadChatByPostId?: Map<string, number>,
 ): CommunityPostItem {
   const sellerDisplayName = formatFeedDisplayName(post.seller.fullName);
-  const activeBids = post.bids.filter(
-    (b) => b.status === "PENDING" || b.status === "ACCEPTED",
+  const ratePerKg = getRateForCategory(
+    post.category,
+    viewer.lookup?.rateByCategory,
   );
-  const topBid = activeBids[0] ?? null;
-  const viewerBid =
-    viewer.role === "RECYCLER"
-      ? (post.bids.find((b) => b.recyclerId === viewer.userId) ?? null)
-      : null;
+  const estimatedValueBdt = Math.round(post.estimatedWeightKg * ratePerKg);
+  const estimatedPoints =
+    viewer.role === "COLLECTOR"
+      ? estimateCollectorPoints(
+          post.estimatedWeightKg,
+          viewer.lookup?.collectorPointsPerKg ?? 5,
+          viewer.lookup?.collectorBasePickupPoints ?? 20,
+        )
+      : estimateHouseholdPoints(
+          post.estimatedWeightKg,
+          ratePerKg,
+          viewer.lookup?.householdPointsPerBdt ?? 1,
+        );
 
   return {
     id: post.id,
     sellerId: post.sellerId,
+    assignedCollectorId: post.assignedCollectorId,
     category: post.category,
     title: post.title,
     description: post.description,
     estimatedWeightKg: post.estimatedWeightKg,
+    estimatedRateBdt: ratePerKg,
+    estimatedValueBdt,
+    estimatedPoints,
     photos: post.photos,
     area: post.area,
     pickupWindow: post.pickupWindow,
@@ -393,39 +431,11 @@ export function serializeFeedPost(
       avatarUrl: post.seller.avatarUrl ?? null,
       avatarColor: getAvatarTone(post.seller.id),
     },
-    bidSummary: {
-      count: activeBids.length,
-      topPricePerKg: topBid ? topBid.pricePerKg : null,
-      ...(unreadChatByBidId
-        ? {
-            unreadChatCount:
-              post.sellerId === viewer.userId
-                ? activeBids.reduce(
-                    (sum, b) => sum + (unreadChatByBidId.get(b.id) ?? 0),
-                    0,
-                  )
-                : viewerBid
-                  ? (unreadChatByBidId.get(viewerBid.id) ?? 0)
-                  : 0,
-          }
-        : {}),
-    },
-    myBid: viewerBid
-      ? {
-          id: viewerBid.id,
-          pricePerKg: viewerBid.pricePerKg,
-          estimatedTotalBdt: viewerBid.estimatedTotalBdt,
-          note: viewerBid.note,
-          pickupEta: viewerBid.pickupEta,
-          status: viewerBid.status,
-          createdAt: viewerBid.createdAt.toISOString(),
-          updatedAt: viewerBid.updatedAt.toISOString(),
-          ...(unreadChatByBidId
-            ? { unreadChatCount: unreadChatByBidId.get(viewerBid.id) ?? 0 }
-            : {}),
-        }
-      : null,
     recentComments,
     isOwner: post.sellerId === viewer.userId,
+    isAssignedCollector: post.assignedCollectorId === viewer.userId,
+    ...(unreadChatByPostId
+      ? { unreadChatCount: unreadChatByPostId.get(post.id) ?? 0 }
+      : {}),
   };
 }

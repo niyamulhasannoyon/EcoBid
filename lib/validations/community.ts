@@ -11,7 +11,7 @@ export const feedSortSchema = z.enum([
   "weight",
 ]);
 
-export const feedStatusSchema = z.enum(["ALL", "OPEN", "SOLD"]);
+export const feedStatusSchema = z.enum(["ALL", "OPEN", "COMPLETED"]);
 
 export const commentSortSchema = z.enum(["newest", "top"]);
 

@@ -9,7 +9,7 @@ datasource db {
 
 enum UserRole {
   HOUSEHOLD
-  RECYCLER
+  COLLECTOR
   ADMIN
 }
 
@@ -17,6 +17,13 @@ enum VerificationStatus {
   PENDING
   VERIFIED
   REJECTED
+}
+
+enum VehicleType {
+  VAN
+  RICKSHAW_VAN
+  PICKUP_TRUCK
+  ON_FOOT
 }
 
 enum WasteCategory {
@@ -29,23 +36,12 @@ enum WasteCategory {
 
 enum PostStatus {
   OPEN
-  BID_ACCEPTED
+  COLLECTOR_ASSIGNED
   PICKUP_IN_PROGRESS
+  COLLECTED
+  RECEIVED_AT_HUB
   COMPLETED
   CANCELLED
-}
-
-enum BidStatus {
-  PENDING
-  ACCEPTED
-  REJECTED
-  WITHDRAWN
-}
-
-enum PaymentMethod {
-  CASH
-  BKASH
-  NAGAD
 }
 
 enum DisputeStatus {
@@ -89,116 +85,223 @@ enum NotificationType {
   POST_COMMENTED
   COMMENT_REPLIED
   POST_LIKED
-  NEW_BID
-  BID_ACCEPTED
-  POST_SOLD
+  PICKUP_CLAIMED
+  PICKUP_STARTED
+  PICKUP_COLLECTED
+  HUB_VERIFIED
+  POINTS_EARNED
+  REDEMPTION_UPDATED
   MODERATION_WARNING
-  NEW_BID_MESSAGE
+  NEW_PICKUP_MESSAGE
 }
 
-enum BidMessageKind {
+enum PickupMessageKind {
   TEXT
   SYSTEM
 }
 
+enum PointTransactionType {
+  EARN_HOUSEHOLD_SALE
+  EARN_COLLECTOR_DROPOFF
+  REDEEM_BENEFIT
+  REDEEM_REFUND
+  ADMIN_ADJUST
+}
+
+enum BenefitType {
+  CASH_BKASH
+  CASH_NAGAD
+  MOBILE_RECHARGE
+  VOUCHER
+  BILL_DISCOUNT
+  COLLECTOR_PERK
+}
+
+enum BenefitTargetRole {
+  ALL
+  HOUSEHOLD
+  COLLECTOR
+}
+
+enum RedemptionStatus {
+  PENDING
+  APPROVED
+  FULFILLED
+  REJECTED
+}
+
 model User {
-  id                 String           @id @default(cuid())
-  fullName           String
-  phone              String           @unique
-  email              String           @unique
-  avatarUrl          String?
-  area               String
-  lat                Float?
-  lng                Float?
-  passwordHash       String
-  role               UserRole
-  ratingAvg          Float            @default(0)
-  ratingCount        Int              @default(0)
-  commentBannedUntil DateTime?
-  isSuspended        Boolean          @default(false)
-  recycler           RecyclerProfile?
-  wastePosts         WastePost[]      @relation("SellerPosts")
-  bids               Bid[]            @relation("RecyclerBids")
-  ratingsGiven       Rating[]         @relation("RatingsGiven")
-  ratingsReceived    Rating[]         @relation("RatingsReceived")
-  disputes           Dispute[]        @relation("DisputeReporter")
-  postLikes          PostLike[]
-  postSaves          PostSave[]
-  postComments       PostComment[]
-  commentLikes       CommentLike[]
-  contentReports     ContentReport[]  @relation("ContentReportReporter")
-  notifications      Notification[]   @relation("NotificationRecipient")
-  actedNotifications Notification[]   @relation("NotificationActor")
-  adminAuditLogs     AdminAuditLog[]  @relation("AdminAuditActor")
-  pushDeviceTokens   PushDeviceToken[]
-  bidMessages        BidMessage[]     @relation("UserBidMessages")
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
+  id                   String             @id @default(cuid())
+  fullName             String
+  phone                String             @unique
+  email                String             @unique
+  avatarUrl            String?
+  area                 String
+  lat                  Float?
+  lng                  Float?
+  passwordHash         String
+  role                 UserRole
+  ratingAvg            Float              @default(0)
+  ratingCount          Int                @default(0)
+  rewardPoints         Int                @default(0)
+  lifetimePointsEarned Int                @default(0)
+  commentBannedUntil   DateTime?
+  isSuspended          Boolean            @default(false)
+  collector            CollectorProfile?
+  wastePosts           WastePost[]        @relation("SellerPosts")
+  assignedPickups      WastePost[]        @relation("CollectorPosts")
+  collectionRecords    CollectionRecord[] @relation("CollectorRecords")
+  verifiedCollections  CollectionRecord[] @relation("AdminVerifiedCollections")
+  bulkSalesSold        BulkSaleBatch[]    @relation("AdminBulkSales")
+  pointTransactions    PointTransaction[]
+  redemptions          RewardRedemption[] @relation("UserRedemptions")
+  processedRedemptions RewardRedemption[] @relation("AdminProcessedRedemptions")
+  ratingsGiven         Rating[]           @relation("RatingsGiven")
+  ratingsReceived      Rating[]           @relation("RatingsReceived")
+  disputes             Dispute[]          @relation("DisputeReporter")
+  postLikes            PostLike[]
+  postSaves            PostSave[]
+  postComments         PostComment[]
+  commentLikes         CommentLike[]
+  contentReports       ContentReport[]    @relation("ContentReportReporter")
+  notifications        Notification[]     @relation("NotificationRecipient")
+  actedNotifications   Notification[]     @relation("NotificationActor")
+  adminAuditLogs       AdminAuditLog[]    @relation("AdminAuditActor")
+  pushDeviceTokens     PushDeviceToken[]
+  pickupMessages       PickupMessage[]    @relation("UserPickupMessages")
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
 
   @@index([role])
   @@index([area])
 }
 
-model RecyclerProfile {
+model CollectorProfile {
   id                 String             @id @default(cuid())
   userId             String             @unique
   businessName       String
   nidNumber          String             @unique
   nidPhotoUrl        String?
   serviceRadiusKm    Int
+  assignedHubId      String?
+  vehicleType        VehicleType        @default(VAN)
+  isAvailable        Boolean            @default(true)
   verificationStatus VerificationStatus @default(PENDING)
   verifiedAt         DateTime?
   user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedHub        Hub?               @relation(fields: [assignedHubId], references: [id], onDelete: SetNull)
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
   @@index([verificationStatus])
+  @@index([assignedHubId])
 }
 
 model MarketRate {
-  id          String        @id @default(cuid())
-  category    WasteCategory @unique
-  minPriceBdt Float
-  maxPriceBdt Float
-  unit        String        @default("kg")
-  updatedAt   DateTime      @updatedAt
+  id           String        @id @default(cuid())
+  category     WasteCategory @unique
+  minPriceBdt  Float
+  maxPriceBdt  Float
+  fixedRateBdt Float?
+  unit         String        @default("kg")
+  updatedAt    DateTime      @updatedAt
 }
 
-model WastePost {
+model Hub {
   id                String             @id @default(cuid())
-  sellerId          String
-  category          WasteCategory
-  title             String
-  description       String
-  estimatedWeightKg Float
-  photos            String[]           @default([])
-  address           String
+  name              String
   area              String
+  address           String
   lat               Float?
   lng               Float?
-  pickupWindow      String
-  status            PostStatus         @default(OPEN)
-  isHidden          Boolean            @default(false)
-  likeCount         Int                @default(0)
-  commentCount      Int                @default(0)
-  acceptedBidId     String?            @unique
-  pickupOtp         String?
-  otpFailedAttempts Int                @default(0)
-  otpLockedUntil    DateTime?
-  seller            User               @relation("SellerPosts", fields: [sellerId], references: [id], onDelete: Cascade)
-  bids              Bid[]              @relation("PostBids")
-  acceptedBid       Bid?               @relation("AcceptedBid", fields: [acceptedBidId], references: [id], onDelete: SetNull)
-  transaction       PickupTransaction?
-  ratings           Rating[]
-  disputes          Dispute[]
-  likes             PostLike[]
-  saves             PostSave[]
-  comments          PostComment[]
-  notifications     Notification[]
+  isActive          Boolean            @default(true)
+  collectors        CollectorProfile[]
+  inventory         HubInventory[]
+  bulkSales         BulkSaleBatch[]
+  posts             WastePost[]        @relation("HubPosts")
+  collectionRecords CollectionRecord[]
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
+  @@index([isActive])
+}
+
+model HubInventory {
+  id                String        @id @default(cuid())
+  hubId             String
+  category          WasteCategory
+  availableWeightKg Float         @default(0)
+  totalCollectedKg  Float         @default(0)
+  totalSoldKg       Float         @default(0)
+  updatedAt         DateTime      @updatedAt
+  hub               Hub           @relation(fields: [hubId], references: [id], onDelete: Cascade)
+
+  @@unique([hubId, category])
+}
+
+model BulkSaleBatch {
+  id              String        @id @default(cuid())
+  hubId           String
+  category        WasteCategory
+  buyerName       String
+  buyerContact    String
+  weightSoldKg    Float
+  pricePerKgBdt   Float
+  totalRevenueBdt Float
+  notes           String?
+  soldByAdminId   String
+  soldAt          DateTime      @default(now())
+  hub             Hub           @relation(fields: [hubId], references: [id], onDelete: Cascade)
+  soldByAdmin     User          @relation("AdminBulkSales", fields: [soldByAdminId], references: [id], onDelete: Cascade)
+
+  @@index([hubId, soldAt])
+  @@index([category, soldAt])
+}
+
+model WastePost {
+  id                  String             @id @default(cuid())
+  sellerId            String
+  assignedCollectorId String?
+  assignedHubId       String?
+  category            WasteCategory
+  title               String
+  description         String
+  estimatedWeightKg   Float
+  photos              String[]           @default([])
+  address             String
+  area                String
+  lat                 Float?
+  lng                 Float?
+  pickupWindow        String
+  status              PostStatus         @default(OPEN)
+  isHidden            Boolean            @default(false)
+  likeCount           Int                @default(0)
+  commentCount        Int                @default(0)
+  pickupOtp           String?
+  otpFailedAttempts   Int                @default(0)
+  otpLockedUntil      DateTime?
+  claimedAt           DateTime?
+  pickupStartedAt     DateTime?
+  collectedAt         DateTime?
+  hubVerifiedAt       DateTime?
+  seller              User               @relation("SellerPosts", fields: [sellerId], references: [id], onDelete: Cascade)
+  assignedCollector   User?              @relation("CollectorPosts", fields: [assignedCollectorId], references: [id], onDelete: SetNull)
+  assignedHub         Hub?               @relation("HubPosts", fields: [assignedHubId], references: [id], onDelete: SetNull)
+  collectionRecord    CollectionRecord?
+  messages            PickupMessage[]
+  ratings             Rating[]
+  disputes            Dispute[]
+  likes               PostLike[]
+  saves               PostSave[]
+  comments            PostComment[]
+  notifications       Notification[]
+  pointTransactions   PointTransaction[]
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
   @@index([sellerId, status])
+  @@index([assignedCollectorId, status])
+  @@index([assignedHubId, status])
   @@index([status, category])
   @@index([status, createdAt])
   @@index([category, status, createdAt])
@@ -206,41 +309,95 @@ model WastePost {
   @@index([createdAt])
 }
 
-model Bid {
-  id                String             @id @default(cuid())
-  postId            String
-  recyclerId        String
-  pricePerKg        Float
-  estimatedTotalBdt Float
-  note              String?
-  pickupEta         String?
-  status            BidStatus          @default(PENDING)
-  post              WastePost          @relation("PostBids", fields: [postId], references: [id], onDelete: Cascade)
-  acceptedForPost   WastePost?         @relation("AcceptedBid")
-  recycler          User               @relation("RecyclerBids", fields: [recyclerId], references: [id], onDelete: Cascade)
-  transaction       PickupTransaction?
-  messages          BidMessage[]
-  notifications     Notification[]
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
+model CollectionRecord {
+  id                       String    @id @default(cuid())
+  postId                   String    @unique
+  collectorId              String
+  hubId                    String?
+  actualWeightKg           Float
+  ratePerKgBdt             Float
+  totalValueBdt            Float
+  householdPointsAwarded   Int       @default(0)
+  hubVerifiedWeightKg      Float?
+  collectorPointsAwarded   Int       @default(0)
+  otpVerifiedAt            DateTime
+  hubVerifiedAt            DateTime?
+  verifiedByAdminId        String?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+  post                     WastePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  collector                User      @relation("CollectorRecords", fields: [collectorId], references: [id], onDelete: Cascade)
+  hub                      Hub?      @relation(fields: [hubId], references: [id], onDelete: SetNull)
+  verifiedByAdmin          User?     @relation("AdminVerifiedCollections", fields: [verifiedByAdminId], references: [id], onDelete: SetNull)
 
-  @@unique([postId, recyclerId])
-  @@index([postId, status])
-  @@index([recyclerId, status])
+  @@index([collectorId, createdAt])
+  @@index([hubId, hubVerifiedAt])
 }
 
-model PickupTransaction {
-  id             String        @id @default(cuid())
-  postId         String        @unique
-  bidId          String        @unique
-  actualWeightKg Float
-  pricePerKg     Float
-  totalAmountBdt Float
-  paymentMethod  PaymentMethod
-  otpVerifiedAt  DateTime
-  completedAt    DateTime      @default(now())
-  post           WastePost     @relation(fields: [postId], references: [id], onDelete: Cascade)
-  bid            Bid           @relation(fields: [bidId], references: [id], onDelete: Cascade)
+model RewardConfig {
+  id                        String   @id @default("default")
+  householdPointsPerBdt     Float    @default(1)
+  collectorPointsPerKg      Float    @default(5)
+  collectorBasePickupPoints Int      @default(20)
+  updatedAt                 DateTime @updatedAt
+}
+
+model PointTransaction {
+  id           String               @id @default(cuid())
+  userId       String
+  type         PointTransactionType
+  points       Int
+  balanceAfter Int
+  postId       String?
+  redemptionId String?
+  description  String
+  createdAt    DateTime             @default(now())
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post         WastePost?           @relation(fields: [postId], references: [id], onDelete: SetNull)
+  redemption   RewardRedemption?    @relation(fields: [redemptionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([type, createdAt])
+}
+
+model RewardBenefit {
+  id               String            @id @default(cuid())
+  titleEn          String
+  titleBn          String
+  descriptionEn    String
+  descriptionBn    String
+  benefitType      BenefitType
+  pointsRequired   Int
+  monetaryValueBdt Float?
+  targetRole       BenefitTargetRole @default(ALL)
+  stock            Int?
+  isActive         Boolean           @default(true)
+  redemptions      RewardRedemption[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([isActive, targetRole])
+}
+
+model RewardRedemption {
+  id                 String             @id @default(cuid())
+  userId             String
+  benefitId          String
+  pointsSpent        Int
+  status             RedemptionStatus   @default(PENDING)
+  payoutAccount      String?
+  adminNote          String?
+  processedByAdminId String?
+  processedAt        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  user               User               @relation("UserRedemptions", fields: [userId], references: [id], onDelete: Cascade)
+  benefit            RewardBenefit      @relation(fields: [benefitId], references: [id], onDelete: Cascade)
+  processedByAdmin   User?              @relation("AdminProcessedRedemptions", fields: [processedByAdminId], references: [id], onDelete: SetNull)
+  pointTransactions  PointTransaction[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
 }
 
 model Rating {
@@ -366,19 +523,19 @@ model ContentReport {
   @@index([reporterId, targetType, targetId])
 }
 
-model BidMessage {
-  id        String         @id @default(cuid())
-  bidId     String
+model PickupMessage {
+  id        String            @id @default(cuid())
+  postId    String
   senderId  String
   body      String
-  kind      BidMessageKind @default(TEXT)
+  kind      PickupMessageKind @default(TEXT)
   readAt    DateTime?
-  createdAt DateTime       @default(now())
-  bid       Bid            @relation(fields: [bidId], references: [id], onDelete: Cascade)
-  sender    User           @relation("UserBidMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  createdAt DateTime          @default(now())
+  post      WastePost         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  sender    User              @relation("UserPickupMessages", fields: [senderId], references: [id], onDelete: Cascade)
 
-  @@index([bidId, createdAt])
-  @@index([bidId, senderId, readAt])
+  @@index([postId, createdAt])
+  @@index([postId, senderId, readAt])
   @@index([senderId, createdAt])
 }
 
@@ -387,19 +544,16 @@ model Notification {
   userId    String
   type      NotificationType
   postId    String?
-  bidId     String?
   commentId String?
   actorId   String?
   readAt    DateTime?
   createdAt DateTime         @default(now())
   user      User             @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
   post      WastePost?       @relation(fields: [postId], references: [id], onDelete: Cascade)
-  bid       Bid?             @relation(fields: [bidId], references: [id], onDelete: Cascade)
   comment   PostComment?     @relation(fields: [commentId], references: [id], onDelete: Cascade)
   actor     User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([userId, readAt, createdAt])
-  @@index([userId, bidId, readAt])
 }
 
 model AdminAuditLog {

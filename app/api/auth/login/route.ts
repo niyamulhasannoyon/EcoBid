@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
       where: {
         OR: [{ email: normalizedIdentifier }, { phone: identifier }],
       },
-      include: { recycler: true },
+      include: { collector: { include: { assignedHub: true } } },
     });
 
     if (!user || !(await compare(password, user.passwordHash))) {

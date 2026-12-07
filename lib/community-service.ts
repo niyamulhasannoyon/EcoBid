@@ -21,7 +21,7 @@ import {
   validateCommentContent,
 } from "@/lib/community-moderation";
 import { prisma } from "@/lib/db";
-import { getUnreadChatCountsByBidIds } from "@/lib/chat-service";
+import { getUnreadChatCountsByPostIds } from "@/lib/chat-service";
 import { haversineDistanceKm } from "@/lib/geo";
 import {
   buildFeedPostSelect,
@@ -103,7 +103,6 @@ export async function createNotificationRecord(
     userId: string;
     type: NotificationType;
     postId?: string | null;
-    bidId?: string | null;
     commentId?: string | null;
     actorId?: string | null;
   },
@@ -112,7 +111,6 @@ export async function createNotificationRecord(
     userId,
     type,
     postId = null,
-    bidId = null,
     commentId = null,
     actorId = null,
   } = params;
@@ -144,13 +142,13 @@ export async function createNotificationRecord(
     }
   }
 
-  if (type === "NEW_BID_MESSAGE" && bidId) {
+  if (type === "NEW_PICKUP_MESSAGE" && postId) {
     const chatBatchSince = new Date(Date.now() - 3 * 60 * 1000);
     const existing = await tx.notification.findFirst({
       where: {
         userId,
-        type: "NEW_BID_MESSAGE",
-        bidId,
+        type: "NEW_PICKUP_MESSAGE",
+        postId,
         actorId,
         readAt: null,
         createdAt: { gte: chatBatchSince },
@@ -173,7 +171,6 @@ export async function createNotificationRecord(
       userId,
       type,
       postId,
-      bidId,
       commentId,
       actorId,
     },
@@ -268,9 +265,17 @@ export async function getCommunityFeed(params: {
   const statusFilter: Prisma.WastePostWhereInput =
     status === "OPEN"
       ? { status: "OPEN" }
-      : status === "SOLD"
+      : status === "COMPLETED"
         ? {
-            status: { in: ["BID_ACCEPTED", "PICKUP_IN_PROGRESS", "COMPLETED"] },
+            status: {
+              in: [
+                "COLLECTOR_ASSIGNED",
+                "PICKUP_IN_PROGRESS",
+                "COLLECTED",
+                "RECEIVED_AT_HUB",
+                "COMPLETED",
+              ],
+            },
             updatedAt: { gte: soldCutoff },
           }
         : {
@@ -278,7 +283,13 @@ export async function getCommunityFeed(params: {
               { status: "OPEN" },
               {
                 status: {
-                  in: ["BID_ACCEPTED", "PICKUP_IN_PROGRESS", "COMPLETED"],
+                  in: [
+                    "COLLECTOR_ASSIGNED",
+                    "PICKUP_IN_PROGRESS",
+                    "COLLECTED",
+                    "RECEIVED_AT_HUB",
+                    "COMPLETED",
+                  ],
                 },
                 updatedAt: { gte: soldCutoff },
               },
@@ -427,15 +438,17 @@ export async function getCommunityFeed(params: {
   }
 
   const sellerMap = new Map(pageRows.map((p) => [p.id, p.sellerId]));
-  const relevantBidIds = pageRows.flatMap((p) =>
-    p.sellerId === viewer.userId
-      ? p.bids.map((b) => b.id)
-      : p.bids.filter((b) => b.recyclerId === viewer.userId).map((b) => b.id),
-  );
+  const relevantPostIds = pageRows
+    .filter(
+      (p) =>
+        p.sellerId === viewer.userId ||
+        p.assignedCollectorId === viewer.userId,
+    )
+    .map((p) => p.id);
   const [recentCommentsMap, totalCount, unreadChatMap] = await Promise.all([
     fetchRecentCommentsByPostIds(pageRows.map((p) => p.id), viewer, sellerMap),
     totalCountPromise,
-    getUnreadChatCountsByBidIds(relevantBidIds, viewer.userId),
+    getUnreadChatCountsByPostIds(relevantPostIds, viewer.userId),
   ]);
 
   const posts = pageRows.map((post) =>
@@ -471,10 +484,11 @@ export async function getCommunityPostById(
     throw new CommunityServiceError("NOT_FOUND", "Community post not found.", 404);
   }
 
-  const relevantBidIds =
-    post.sellerId === viewer.userId
-      ? post.bids.map((b) => b.id)
-      : post.bids.filter((b) => b.recyclerId === viewer.userId).map((b) => b.id);
+  const relevantPostIds =
+    post.sellerId === viewer.userId ||
+    post.assignedCollectorId === viewer.userId
+      ? [post.id]
+      : [];
 
   const [recentCommentsMap, unreadChatMap] = await Promise.all([
     fetchRecentCommentsByPostIds(
@@ -482,7 +496,7 @@ export async function getCommunityPostById(
       viewer,
       new Map([[post.id, post.sellerId]]),
     ),
-    getUnreadChatCountsByBidIds(relevantBidIds, viewer.userId),
+    getUnreadChatCountsByPostIds(relevantPostIds, viewer.userId),
   ]);
 
   return serializeFeedPost(
@@ -588,7 +602,7 @@ export async function getPostLikes(params: {
           fullName: true,
           avatarUrl: true,
           role: true,
-          recycler: {
+          collector: {
             select: {
               businessName: true,
               verificationStatus: true,
@@ -601,17 +615,17 @@ export async function getPostLikes(params: {
 
   const likes: CommunityPostLiker[] = rows.map((row) => {
     const displayName = formatFeedDisplayName(row.user.fullName);
-    const isVerifiedRecycler =
-      row.user.role === "RECYCLER" &&
-      row.user.recycler?.verificationStatus === "VERIFIED";
+    const isVerifiedCollector =
+      row.user.role === "COLLECTOR" &&
+      row.user.collector?.verificationStatus === "VERIFIED";
 
     return {
       id: row.user.id,
       displayName,
       role: row.user.role,
-      isVerifiedRecycler,
-      businessName: isVerifiedRecycler
-        ? (row.user.recycler?.businessName ?? null)
+      isVerifiedCollector,
+      businessName: isVerifiedCollector
+        ? (row.user.collector?.businessName ?? null)
         : null,
       initials: getAvatarInitials(displayName),
       avatarUrl: row.user.avatarUrl ?? null,
@@ -1208,8 +1222,8 @@ export async function listUserNotifications(params: {
       id: n.id,
       type: n.type,
       postId: n.postId,
-      bidId: n.bidId ?? null,
       commentId: n.commentId,
+      actorId: n.actorId,
       readAt: n.readAt ? n.readAt.toISOString() : null,
       createdAt: n.createdAt.toISOString(),
       actorDisplayName: n.actor ? formatFeedDisplayName(n.actor.fullName) : null,

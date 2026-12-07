@@ -43,11 +43,6 @@ export default async function HomePage() {
           likeCount: true,
           commentCount: true,
           createdAt: true,
-          bids: {
-            where: { status: "PENDING" },
-            select: { pricePerKg: true },
-            orderBy: { pricePerKg: "desc" },
-          },
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 3,
@@ -64,6 +59,13 @@ export default async function HomePage() {
       maxPriceBdt: r.maxPriceBdt,
     }));
 
+    const rateByCat = new Map(
+      dbRates.map((r) => [
+        r.category,
+        r.fixedRateBdt ?? Math.round((r.minPriceBdt + r.maxPriceBdt) / 2),
+      ]),
+    );
+
     teasers = rawPosts.map((p) => ({
       id: p.id,
       category: p.category,
@@ -71,8 +73,9 @@ export default async function HomePage() {
       area: p.area,
       estimatedWeightKg: p.estimatedWeightKg,
       pickupWindow: p.pickupWindow,
-      topPricePerKg: p.bids[0]?.pricePerKg ?? null,
-      bidCount: p.bids.length,
+      estimatedRateBdt:
+        rateByCat.get(p.category) ??
+        WASTE_CATEGORY_META[p.category].defaultFixed,
       likeCount: p.likeCount,
       commentCount: p.commentCount,
       createdAt: p.createdAt.toISOString(),

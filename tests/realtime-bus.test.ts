@@ -51,12 +51,11 @@ describe("mapEventToRtdbSignal", () => {
   it("maps marketplace events to /signals/marketplace.json without PII", () => {
     const signal = mapEventToRtdbSignal(
       {
-        type: "marketplace:bid_accepted",
+        type: "marketplace:pickup_claimed",
         payload: {
           postId: "post-456",
-          acceptedBidId: "bid-secret",
           householdId: "hh-secret",
-          recyclerId: "rec-secret",
+          collectorId: "rec-secret",
         },
       },
       1700000001000,
@@ -65,13 +64,12 @@ describe("mapEventToRtdbSignal", () => {
     expect(signal).toEqual({
       path: "/signals/marketplace.json",
       body: {
-        type: "marketplace:bid_accepted",
+        type: "marketplace:pickup_claimed",
         postId: "post-456",
         ts: 1700000001000,
       },
     });
     const raw = JSON.stringify(signal);
-    expect(raw).not.toContain("bid-secret");
     expect(raw).not.toContain("hh-secret");
     expect(raw).not.toContain("rec-secret");
   });
@@ -94,12 +92,11 @@ describe("mapEventToRtdbSignal", () => {
     });
   });
 
-  it("maps bid chat signals to /signals/chats/{recipientId}.json without PII", () => {
+  it("maps pickup chat signals to /signals/chats/{recipientId}.json without PII", () => {
     const signal = mapEventToRtdbSignal(
       {
-        type: "marketplace:bid_message",
+        type: "marketplace:pickup_message",
         payload: {
-          bidId: "bid-1",
           postId: "post-1",
           senderId: "sender-secret",
           recipientId: "recipient-123",
@@ -112,8 +109,7 @@ describe("mapEventToRtdbSignal", () => {
     expect(signal).toEqual({
       path: "/signals/chats/recipient-123.json",
       body: {
-        type: "marketplace:bid_message",
-        bidId: "bid-1",
+        type: "marketplace:pickup_message",
         postId: "post-1",
         ts: 1700000002500,
       },
@@ -127,7 +123,7 @@ describe("mapEventToRtdbSignal", () => {
     const signal = mapEventToRtdbSignal(
       {
         type: "admin:updated",
-        payload: { scope: "recyclers" },
+        payload: { scope: "collectors" },
       },
       1700000003000,
     );
@@ -135,7 +131,7 @@ describe("mapEventToRtdbSignal", () => {
     expect(signal).toEqual({
       path: "/signals/admin.json",
       body: {
-        scope: "recyclers",
+        scope: "collectors",
         ts: 1700000003000,
       },
     });
@@ -200,8 +196,8 @@ describe("publishRealtimeEvent", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     publishRealtimeEvent({
-      type: "marketplace:bid_created",
-      payload: { postId: "post-99", actorId: "recycler-1" },
+      type: "marketplace:pickup_updated",
+      payload: { postId: "post-99", status: "PICKUP_IN_PROGRESS" },
     });
 
     await vi.waitFor(() => {
@@ -223,7 +219,7 @@ describe("publishRealtimeEvent", () => {
       postId: string;
       ts: number;
     };
-    expect(putBody.type).toBe("marketplace:bid_created");
+    expect(putBody.type).toBe("marketplace:pickup_updated");
     expect(putBody.postId).toBe("post-99");
     expect(typeof putBody.ts).toBe("number");
 

@@ -46,19 +46,22 @@ interface PostDetailData {
   photos: string[];
   createdAt: string;
   seller: { id: string; fullName: string; phone: string; area: string };
-  bids: Array<{
+  assignedCollector: {
     id: string;
-    pricePerKg: number;
-    estimatedTotalBdt: number;
-    status: string;
-    createdAt: string;
-    recycler: {
-      id: string;
-      fullName: string;
-      phone: string;
-      recycler: { businessName: string } | null;
-    };
-  }>;
+    fullName: string;
+    phone: string;
+    collector: { businessName: string } | null;
+  } | null;
+  assignedHub: { id: string; name: string; area: string } | null;
+  collectionRecord: {
+    id: string;
+    actualWeightKg: number;
+    hubVerifiedWeightKg: number | null;
+    ratePerKgBdt: number;
+    totalValueBdt: number;
+    householdPointsAwarded: number;
+    collectorPointsAwarded: number;
+  } | null;
   comments: Array<{
     id: string;
     body: string;
@@ -79,7 +82,7 @@ interface PostDetailData {
   }>;
 }
 
-type PostDetailTab = "overview" | "comments" | "engagement" | "bids";
+type PostDetailTab = "overview" | "comments" | "engagement" | "collection";
 
 export function PostsSection({
   refreshKey,
@@ -350,7 +353,10 @@ export function PostsSection({
           >
             <option value="ALL">All Statuses</option>
             <option value="OPEN">Open</option>
-            <option value="BID_ACCEPTED">Bid Accepted</option>
+            <option value="COLLECTOR_ASSIGNED">Collector Assigned</option>
+            <option value="PICKUP_IN_PROGRESS">On the Way</option>
+            <option value="COLLECTED">Collected (At Doorstep)</option>
+            <option value="COMPLETED">Completed (At Hub)</option>
             <option value="PICKUP_IN_PROGRESS">En Route</option>
             <option value="COMPLETED">Completed</option>
             <option value="CANCELLED">Cancelled</option>
@@ -477,15 +483,15 @@ export function PostsSection({
                       </td>
                       <td className="px-4 py-3.5 text-right font-mono tabular-nums">
                         <p className="font-semibold text-ledger-ink">
-                          {post.transaction
-                            ? `${post.transaction.actualWeightKg} kg`
+                          {post.collectionRecord
+                            ? `${post.collectionRecord.actualWeightKg} kg`
                             : `~${post.estimatedWeightKg} kg`}
                         </p>
-                        {post.transaction ? (
+                        {post.collectionRecord ? (
                           <p className="text-[11px] font-bold text-ledger-forest">
                             ৳
                             {Math.round(
-                              post.transaction.totalAmountBdt,
+                              post.collectionRecord.totalValueBdt,
                             ).toLocaleString("en-BD")}
                           </p>
                         ) : null}
@@ -500,7 +506,6 @@ export function PostsSection({
                             <MessageSquare size={11} />
                             {post.commentCount ?? 0}
                           </span>
-                          <span>{post.bidCount} bids</span>
                         </div>
                       </td>
                       <td className="px-4 py-3.5">
@@ -629,7 +634,7 @@ export function PostsSection({
                     id: "engagement",
                     label: `Likes & Saves (${postDetail.likes.length + postDetail.saves.length})`,
                   },
-                  { id: "bids", label: `Bids (${postDetail.bids.length})` },
+                  { id: "collection", label: "Collection & Hub" },
                 ] as const
               ).map((t) => (
                 <button
@@ -801,7 +806,7 @@ export function PostsSection({
                         Delete Post Permanently
                       </p>
                       <p className="text-[11px] text-ledger-secondary">
-                        Removes post, bids, comments, likes, and saves.
+                        Removes post, collection record, comments, likes, and saves.
                       </p>
                     </div>
                     {!confirmDelete ? (
@@ -973,32 +978,50 @@ export function PostsSection({
                 </div>
               ) : null}
 
-              {detailTab === "bids" ? (
-                postDetail.bids.length === 0 ? (
+              {detailTab === "collection" ? (
+                !postDetail.assignedCollector && !postDetail.collectionRecord ? (
                   <EmptyState
-                    title="No bids"
-                    description="No recyclers have bid on this post yet."
+                    title="No collector assigned"
+                    description="This post has not been claimed by a collector yet."
                   />
                 ) : (
-                  <div className="space-y-2.5">
-                    {postDetail.bids.map((b) => (
-                      <div
-                        key={b.id}
-                        className="flex items-center justify-between rounded-xl border border-ledger-border p-3"
-                      >
-                        <div>
-                          <p className="font-semibold text-ledger-ink">
-                            {b.recycler.recycler?.businessName ??
-                              b.recycler.fullName}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-ledger-muted">
-                            {b.recycler.phone} · ৳{b.pricePerKg}/kg · Est. ৳
-                            {Math.round(b.estimatedTotalBdt)}
-                          </p>
-                        </div>
-                        <StatusBadge status={b.status} />
+                  <div className="space-y-3">
+                    {postDetail.assignedCollector ? (
+                      <div className="rounded-xl border border-ledger-border p-3">
+                        <p className="text-[11px] font-bold uppercase text-ledger-muted">
+                          Assigned Collector
+                        </p>
+                        <p className="mt-1 font-semibold text-ledger-ink">
+                          {postDetail.assignedCollector.collector?.businessName ??
+                            postDetail.assignedCollector.fullName}
+                        </p>
+                        <p className="text-[11px] text-ledger-muted">
+                          {postDetail.assignedCollector.phone}
+                          {postDetail.assignedHub
+                            ? ` · Hub: ${postDetail.assignedHub.name}`
+                            : ""}
+                        </p>
                       </div>
-                    ))}
+                    ) : null}
+                    {postDetail.collectionRecord ? (
+                      <div className="rounded-xl border border-ledger-border bg-ledger-recessed/40 p-3 text-xs">
+                        <p className="font-bold text-ledger-ink">
+                          Collection Record
+                        </p>
+                        <p className="mt-1 text-ledger-secondary">
+                          Doorstep: {postDetail.collectionRecord.actualWeightKg} kg ·
+                          Rate: ৳{postDetail.collectionRecord.ratePerKgBdt}/kg ·
+                          Total: ৳{postDetail.collectionRecord.totalValueBdt}
+                        </p>
+                        <p className="mt-0.5 text-ledger-secondary">
+                          Household Pts: +{postDetail.collectionRecord.householdPointsAwarded} ·
+                          Collector Pts: +{postDetail.collectionRecord.collectorPointsAwarded}
+                          {postDetail.collectionRecord.hubVerifiedWeightKg
+                            ? ` · Hub Verified: ${postDetail.collectionRecord.hubVerifiedWeightKg} kg`
+                            : ""}
+                        </p>
+                      </div>
+                    ) : null}
                   </div>
                 )
               ) : null}

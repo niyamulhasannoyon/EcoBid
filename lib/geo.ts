@@ -33,6 +33,6 @@ export function haversineDistanceKm(
 
 export function getDashboardPathForRole(role: string): string {
   if (role === "ADMIN") return "/admin";
-  if (role === "RECYCLER") return "/dashboard/recycler";
+  if (role === "COLLECTOR") return "/dashboard/collector";
   return "/dashboard/household";
 }

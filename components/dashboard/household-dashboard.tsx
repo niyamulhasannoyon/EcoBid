@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  Award,
   ChevronRight,
+  Coins,
   MessageCircle,
   Package,
   Phone,
@@ -17,6 +19,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { BidChatSheet } from "@/components/chat/BidChatSheet";
 import { CommunityFeed } from "@/components/community/CommunityFeed";
 import { MarketRatesStrip } from "@/components/dashboard/market-rates-strip";
+import { RewardsPanel } from "@/components/dashboard/rewards-panel";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
 import { MobileAppShell } from "@/components/mobile/app-shell";
@@ -26,33 +29,25 @@ import {
   ProfileTab,
   RatingBottomSheet,
   StatusBadge,
-  useProfileTabReturnEffect,
 } from "@/components/mobile/shared-ui";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import {
-  HeroLedgerSkeleton,
-  ListingCardSkeleton,
-} from "@/components/ui/skeleton";
+import { HeroLedgerSkeleton, ListingCardSkeleton } from "@/components/ui/skeleton";
 import { apiFetch } from "@/lib/api-client";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
-import {
-  getCategoryMeta,
-  getPaymentMethodLabel,
-  getPickupWindowCompactLabel,
-} from "@/lib/i18n";
+import { getCategoryMeta, getPickupWindowCompactLabel } from "@/lib/i18n";
 import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
 import { useRealtimeEvents } from "@/lib/use-realtime";
 import type { MarketRateItem, WastePostItem } from "@/types/marketplace";
 
-type HouseholdTab = "community" | "post" | "orders" | "profile";
+type HouseholdTab = "community" | "post" | "orders" | "rewards" | "profile";
 
 interface HouseholdStats {
   totalRecycledKg: number;
-  totalEarnedBdt: number;
+  totalEarnedPoints: number;
+  rewardPoints: number;
   activePostsCount: number;
-  pendingBidsCount: number;
 }
 
 export function HouseholdDashboard() {
@@ -60,15 +55,13 @@ export function HouseholdDashboard() {
   const { lang, t } = useLanguage();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<HouseholdTab>("community");
-  const openProfileTab = useCallback(() => setActiveTab("profile"), []);
-  useProfileTabReturnEffect(openProfileTab);
   const [communityRefreshKey, setCommunityRefreshKey] = useState(0);
   const [posts, setPosts] = useState<WastePostItem[]>([]);
   const [stats, setStats] = useState<HouseholdStats>({
     totalRecycledKg: 0,
-    totalEarnedBdt: 0,
+    totalEarnedPoints: 0,
+    rewardPoints: user?.rewardPoints ?? 0,
     activePostsCount: 0,
-    pendingBidsCount: 0,
   });
   const [rates, setRates] = useState<MarketRateItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -85,15 +78,24 @@ export function HouseholdDashboard() {
     postId: string;
     title: string;
   } | null>(null);
-  const [chatBidId, setChatBidId] = useState<string | null>(null);
+  const [chatPostId, setChatPostId] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const tab = new URLSearchParams(window.location.search).get("tab");
-    if (tab === "orders" || tab === "profile" || tab === "community") {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
+    const postParam = params.get("post");
+    if (
+      tab === "orders" ||
+      tab === "rewards" ||
+      tab === "profile" ||
+      tab === "community"
+    ) {
       setActiveTab(tab);
     } else if (tab === "home") {
       setActiveTab("community");
+    } else if (postParam) {
+      setActiveTab("orders");
     }
   }, []);
 
@@ -127,11 +129,12 @@ export function HouseholdDashboard() {
         event.type === "community:post_created" ||
         event.type === "community:post_updated" ||
         event.type === "community:post_deleted" ||
-        event.type === "marketplace:bid_created" ||
-        event.type === "marketplace:bid_accepted" ||
+        event.type === "marketplace:pickup_claimed" ||
         event.type === "marketplace:pickup_updated" ||
-        event.type === "marketplace:bid_message" ||
-        event.type === "marketplace:bid_messages_read"
+        event.type === "marketplace:hub_verified" ||
+        event.type === "marketplace:pickup_message" ||
+        event.type === "marketplace:pickup_messages_read" ||
+        event.type === "rewards:updated"
       ) {
         void loadData(false);
       }
@@ -155,14 +158,20 @@ export function HouseholdDashboard() {
 
   const activeOtpPosts = posts.filter(
     (p) =>
-      (p.status === "BID_ACCEPTED" || p.status === "PICKUP_IN_PROGRESS") &&
+      (p.status === "COLLECTOR_ASSIGNED" ||
+        p.status === "PICKUP_IN_PROGRESS") &&
       p.pickupOtp,
   );
 
   const filteredPosts = posts.filter((p) => {
     if (statusFilter === "OPEN") return p.status === "OPEN";
-    if (statusFilter === "ACTIVE")
-      return p.status === "BID_ACCEPTED" || p.status === "PICKUP_IN_PROGRESS";
+    if (statusFilter === "ACTIVE") {
+      return (
+        p.status === "COLLECTOR_ASSIGNED" ||
+        p.status === "PICKUP_IN_PROGRESS" ||
+        p.status === "COLLECTED"
+      );
+    }
     if (statusFilter === "COMPLETED") return p.status === "COMPLETED";
     return true;
   });
@@ -176,7 +185,9 @@ export function HouseholdDashboard() {
           ? "ReValue"
           : activeTab === "orders"
             ? t.nav.pickups
-            : t.nav.profile
+            : activeTab === "rewards"
+              ? t.rewards.tabTitle
+              : t.nav.profile
       }
       subtitle={user?.area}
       onRefresh={() => {
@@ -195,8 +206,9 @@ export function HouseholdDashboard() {
           id: "orders",
           label: t.nav.pickups,
           icon: Package,
-          badge: stats.pendingBidsCount,
+          badge: stats.activePostsCount,
         },
+        { id: "rewards", label: t.rewards.tabTitle.split(" ")[0], icon: Award },
         { id: "profile", label: t.nav.profile, icon: UserIcon },
       ]}
     >
@@ -222,39 +234,60 @@ export function HouseholdDashboard() {
                 <p className="text-[11px] font-semibold text-white/80">
                   {t.household.welcomeUser} {firstName}
                 </p>
-                <p className="mt-0.5 font-mono text-2xl font-extrabold tracking-tight tabular-nums text-white">
-                  ৳{stats.totalEarnedBdt}{" "}
-                  <span className="text-xs font-semibold text-emerald-200">
-                    ({stats.totalRecycledKg} {t.common.kg})
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-white">
+                    {stats.rewardPoints.toLocaleString()} {t.rewards.pointsUnit}
                   </span>
-                </p>
+                </div>
               </div>
               <Link
                 href="/dashboard/household/post"
                 onClick={() => void triggerHaptic("light")}
                 className="eco-btn-shimmer inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl bg-white px-3 text-xs font-bold text-emerald-950 shadow-soft transition active:scale-[0.98]"
               >
-                <PlusCircle size={15} className="shrink-0" /> {t.household.newPostBtn}
+                <PlusCircle size={15} className="shrink-0" />{" "}
+                {t.household.newPostBtn}
               </Link>
             </div>
-            {stats.activePostsCount > 0 ? (
-              <button
-                type="button"
-                onClick={() => setActiveTab("orders")}
-                className="mt-3 flex w-full items-center justify-between rounded-xl border border-white/15 bg-black/15 px-3 py-2 text-xs font-semibold text-white/95"
-              >
-                <span>
-                  {lang === "bn"
-                    ? `${stats.activePostsCount}টি সক্রিয় পোস্ট · ${stats.pendingBidsCount}টি নতুন অফার`
-                    : `${stats.activePostsCount} active ${
-                        stats.activePostsCount === 1 ? "post" : "posts"
-                      } · ${stats.pendingBidsCount} pending ${
-                        stats.pendingBidsCount === 1 ? "bid" : "bids"
-                      }`}
-                </span>
-                <ChevronRight size={14} />
-              </button>
-            ) : null}
+
+            <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-black/15 p-2.5 text-center">
+              <div>
+                <p className="text-[10px] font-medium text-white/75">
+                  {t.household.statsRewardPoints}
+                </p>
+                <p className="font-mono text-xs font-extrabold tabular-nums text-amber-200">
+                  {stats.rewardPoints.toLocaleString()}
+                </p>
+              </div>
+              <div className="border-x border-white/15">
+                <p className="text-[10px] font-medium text-white/75">
+                  {t.household.statsRecycledKg}
+                </p>
+                <p className="font-mono text-xs font-extrabold tabular-nums text-white">
+                  {stats.totalRecycledKg} {t.common.kg}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-medium text-white/75">
+                  {t.household.statsInProgress}
+                </p>
+                <p className="font-mono text-xs font-extrabold tabular-nums text-white">
+                  {stats.activePostsCount}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("rewards")}
+              className="mt-2.5 flex w-full items-center justify-between rounded-xl border border-white/15 bg-black/15 px-3 py-2 text-xs font-semibold text-white/95"
+            >
+              <span className="flex items-center gap-1.5">
+                <Award size={14} className="text-amber-300" />
+                {t.rewards.tabTitle}
+              </span>
+              <ChevronRight size={14} />
+            </button>
           </section>
         )}
 
@@ -267,22 +300,17 @@ export function HouseholdDashboard() {
                 title={post.title}
                 otp={post.pickupOtp ?? ""}
                 buyerName={
-                  post.acceptedBid?.recycler?.businessName ??
-                  post.acceptedBid?.recycler?.fullName ??
-                  "Verified buyer"
+                  post.assignedCollector?.businessName ??
+                  post.assignedCollector?.fullName ??
+                  t.roles.COLLECTOR
                 }
                 buyerVerified={
-                  post.acceptedBid?.recycler?.verificationStatus === "VERIFIED"
+                  post.assignedCollector?.verificationStatus === "VERIFIED"
                 }
-                buyerPhone={post.acceptedBid?.recycler?.phone}
-                ratePerKg={post.acceptedBid?.pricePerKg}
-                eta={post.acceptedBid?.pickupEta}
-                onOpenChat={
-                  post.acceptedBid
-                    ? () => setChatBidId(post.acceptedBid!.id)
-                    : undefined
-                }
-                unreadChatCount={post.acceptedBid?.unreadChatCount ?? 0}
+                buyerPhone={post.assignedCollector?.phone}
+                ratePerKg={post.estimatedRateBdt}
+                onOpenChat={() => setChatPostId(post.id)}
+                unreadChatCount={post.unreadChatCount ?? 0}
               />
             ))}
           </div>
@@ -349,14 +377,6 @@ export function HouseholdDashboard() {
           ) : (
             <div className="space-y-3">
               {filteredPosts.map((post) => {
-                const pendingBids = post.bids.filter(
-                  (b) => b.status === "PENDING",
-                );
-                const topBid = pendingBids[0] ?? post.acceptedBid;
-                const postUnreadChatCount = post.bids.reduce(
-                  (sum, b) => sum + (b.unreadChatCount ?? 0),
-                  0,
-                );
                 const hasRated = post.ratings.some(
                   (r) => r.fromUserId === user?.id,
                 );
@@ -392,11 +412,12 @@ export function HouseholdDashboard() {
                     </div>
 
                     <p className="mt-2 text-xs text-ledger-secondary">
-                      {post.area} · {getPickupWindowCompactLabel(post.pickupWindow, lang)}
+                      {post.area} ·{" "}
+                      {getPickupWindowCompactLabel(post.pickupWindow, lang)}
                     </p>
 
                     {post.pickupOtp &&
-                    (post.status === "BID_ACCEPTED" ||
+                    (post.status === "COLLECTOR_ASSIGNED" ||
                       post.status === "PICKUP_IN_PROGRESS") ? (
                       <div className="mt-3 flex items-center justify-between rounded-2xl border border-dashed border-ledger-border bg-ledger-recessed/70 px-3.5 py-2.5">
                         <span className="text-xs font-semibold text-ledger-secondary">
@@ -408,70 +429,66 @@ export function HouseholdDashboard() {
                       </div>
                     ) : null}
 
-                    {post.transaction ? (
+                    {post.collectionRecord ? (
                       <div className="mt-3 flex items-center justify-between rounded-2xl border border-ledger-glassBorder bg-ledger-forest/5 px-3.5 py-2 font-mono text-xs font-bold tabular-nums text-ledger-accentInk">
                         <span>
-                          {lang === "bn" ? "প্রাপ্ত" : "Paid"} ৳
-                          {post.transaction.totalAmountBdt} ·{" "}
-                          {post.transaction.actualWeightKg} {t.common.kg}
+                          {post.collectionRecord.actualWeightKg} {t.common.kg} ·
+                          ৳{post.collectionRecord.totalValueBdt}
                         </span>
-                        <span className="font-sans text-[11px]">
-                          {getPaymentMethodLabel(
-                            post.transaction.paymentMethod,
-                            lang,
-                          )}
+                        <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                          <Coins size={12} />+
+                          {post.collectionRecord.householdPointsAwarded}{" "}
+                          {t.rewards.pointsUnit}
                         </span>
                       </div>
-                    ) : topBid ? (
-                      <p className="mt-2.5 font-mono text-xs font-semibold tabular-nums text-ledger-ink">
-                        {t.household.highestBid} ৳{topBid.pricePerKg}
-                        {t.common.perKg}{" "}
-                        <span className="font-sans font-normal text-ledger-muted">
-                          ({pendingBids.length} {t.household.bidsCount})
-                        </span>
-                      </p>
                     ) : (
-                      <p className="mt-2.5 text-xs text-ledger-muted">
-                        {t.household.noBidsYet}
+                      <p className="mt-2.5 font-mono text-xs font-semibold tabular-nums text-ledger-ink">
+                        {t.household.estimatedValueLabel}: ৳
+                        {post.estimatedValueBdt ?? 0} ·{" "}
+                        <span className="text-amber-600 dark:text-amber-400">
+                          +{post.estimatedHouseholdPoints ?? 0}{" "}
+                          {t.rewards.pointsUnit}
+                        </span>
                       </p>
                     )}
 
                     <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-ledger-border/70 pt-3">
                       <div className="flex items-center gap-2">
-                        {post.acceptedBid ? (
+                        {post.assignedCollector ? (
                           <button
                             type="button"
                             onClick={() => {
                               void triggerHaptic("light");
-                              setChatBidId(post.acceptedBid!.id);
+                              setChatPostId(post.id);
                             }}
                             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-ledger-glassBorder bg-ledger-forest/10 px-3 text-xs font-semibold text-ledger-accentInk transition active:scale-[0.98]"
                           >
                             <MessageCircle size={13} />
                             <span>{t.chat.chatButton}</span>
-                            {(post.acceptedBid.unreadChatCount ?? 0) > 0 ? (
+                            {(post.unreadChatCount ?? 0) > 0 ? (
                               <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-forest px-1 font-mono text-[10px] font-bold tabular-nums text-ledger-forestInk">
-                                {(post.acceptedBid.unreadChatCount ?? 0) > 9
+                                {(post.unreadChatCount ?? 0) > 9
                                   ? "9+"
-                                  : post.acceptedBid.unreadChatCount}
+                                  : post.unreadChatCount}
                               </span>
                             ) : null}
                           </button>
                         ) : null}
 
-                        {(post.status === "BID_ACCEPTED" ||
+                        {(post.status === "COLLECTOR_ASSIGNED" ||
                           post.status === "PICKUP_IN_PROGRESS") &&
-                        post.acceptedBid?.recycler?.phone ? (
+                        post.assignedCollector?.phone ? (
                           <a
-                            href={`tel:${post.acceptedBid.recycler.phone}`}
+                            href={`tel:${post.assignedCollector.phone}`}
                             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed px-3 text-xs font-semibold text-ledger-ink"
                           >
                             <Phone size={13} /> {t.household.callBuyer}
                           </a>
                         ) : null}
 
-                        {post.status === "COMPLETED" &&
-                        post.acceptedBid &&
+                        {(post.status === "COLLECTED" ||
+                          post.status === "COMPLETED") &&
+                        post.assignedCollector &&
                         !hasRated ? (
                           <Button
                             size="small"
@@ -479,19 +496,17 @@ export function HouseholdDashboard() {
                               setRatingTarget({
                                 postId: post.id,
                                 name:
-                                  post.acceptedBid?.recycler?.businessName ??
-                                  post.acceptedBid?.recycler?.fullName ??
-                                  t.roles.RECYCLER,
+                                  post.assignedCollector?.businessName ??
+                                  post.assignedCollector?.fullName ??
+                                  t.roles.COLLECTOR,
                               })
                             }
                           >
-                            <Star size={13} /> {t.household.rateRecycler}
+                            <Star size={13} /> {t.household.rateCollector}
                           </Button>
                         ) : null}
 
-                        {post.status === "BID_ACCEPTED" ||
-                        post.status === "PICKUP_IN_PROGRESS" ||
-                        post.status === "COMPLETED" ? (
+                        {post.assignedCollector ? (
                           <Button
                             size="small"
                             variant="ghost"
@@ -511,16 +526,7 @@ export function HouseholdDashboard() {
                         href={`/dashboard/household/posts/${post.id}`}
                         className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-surface px-3 text-xs font-bold text-ledger-ink transition active:scale-[0.98]"
                       >
-                        {post.status === "OPEN"
-                          ? lang === "bn"
-                            ? "অফার দেখুন"
-                            : "Bids"
-                          : t.common.details}
-                        {postUnreadChatCount > 0 && !post.acceptedBid ? (
-                          <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-forest px-1 font-mono text-[10px] font-bold tabular-nums text-ledger-forestInk">
-                            {postUnreadChatCount > 9 ? "9+" : postUnreadChatCount}
-                          </span>
-                        ) : null}
+                        {t.common.details}
                         <ChevronRight size={14} />
                       </Link>
                     </div>
@@ -530,6 +536,14 @@ export function HouseholdDashboard() {
             </div>
           )}
         </div>
+      ) : null}
+
+      {activeTab === "rewards" ? (
+        <RewardsPanel
+          onBalanceChange={(nextPoints) =>
+            setStats((prev) => ({ ...prev, rewardPoints: nextPoints }))
+          }
+        />
       ) : null}
 
       {activeTab === "profile" ? (
@@ -556,11 +570,10 @@ export function HouseholdDashboard() {
       />
 
       <BidChatSheet
-        open={Boolean(chatBidId)}
-        bidId={chatBidId}
-        onClose={() => setChatBidId(null)}
+        open={Boolean(chatPostId)}
+        postId={chatPostId}
+        onClose={() => setChatPostId(null)}
         onMessagesRead={() => void loadData(false)}
-        onOfferAccepted={() => loadData(false)}
       />
     </MobileAppShell>
   );

@@ -44,7 +44,7 @@ export async function verifyAuthToken(
   if (
     typeof payload.sub !== "string" ||
     (payload.role !== "HOUSEHOLD" &&
-      payload.role !== "RECYCLER" &&
+      payload.role !== "COLLECTOR" &&
       payload.role !== "ADMIN")
   ) {
     throw new Error("Invalid authentication token");

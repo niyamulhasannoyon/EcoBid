@@ -528,7 +528,7 @@ export function ProfileTab(
   const [fullName, setFullName] = useState(user?.fullName ?? "");
   const [area, setArea] = useState(user?.area ?? "");
   const [radius, setRadius] = useState<number>(
-    user?.recyclerProfile?.serviceRadiusKm ?? 10,
+    user?.collectorProfile?.serviceRadiusKm ?? 10,
   );
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     typeof user?.lat === "number" && typeof user?.lng === "number"
@@ -570,7 +570,7 @@ export function ProfileTab(
     if (!user) return;
     setFullName(user.fullName);
     setArea(user.area);
-    setRadius(user.recyclerProfile?.serviceRadiusKm ?? 10);
+    setRadius(user.collectorProfile?.serviceRadiusKm ?? 10);
     setCoords(
       typeof user.lat === "number" && typeof user.lng === "number"
         ? { lat: user.lat, lng: user.lng }
@@ -704,8 +704,8 @@ export function ProfileTab(
     trimmedArea !== user.area ||
     (coords?.lat ?? null) !== (user.lat ?? null) ||
     (coords?.lng ?? null) !== (user.lng ?? null) ||
-    (user.role === "RECYCLER" &&
-      radius !== (user.recyclerProfile?.serviceRadiusKm ?? 10));
+    (user.role === "COLLECTOR" &&
+      radius !== (user.collectorProfile?.serviceRadiusKm ?? 10));
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -721,7 +721,7 @@ export function ProfileTab(
             fullName: trimmedName,
             area: trimmedArea,
             ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
-            ...(user.role === "RECYCLER" ? { serviceRadiusKm: radius } : {}),
+            ...(user.role === "COLLECTOR" ? { serviceRadiusKm: radius } : {}),
           }),
         },
       );
@@ -854,17 +854,17 @@ export function ProfileTab(
           </div>
         </div>
 
-        {user.recyclerProfile ? (
+        {user.collectorProfile ? (
           <div className="mt-4 flex items-center justify-between gap-2 rounded-2xl border border-ledger-border bg-ledger-recessed/65 px-3.5 py-2.5">
             <div className="min-w-0">
               <p className="truncate text-xs font-bold text-ledger-ink">
-                {user.recyclerProfile.businessName}
+                {user.collectorProfile.businessName}
               </p>
               <p className="mt-0.5 font-mono text-[11px] tabular-nums text-ledger-muted">
-                NID {user.recyclerProfile.nidNumber ?? "Submitted"}
+                NID {user.collectorProfile.nidNumber ?? "Submitted"}
               </p>
             </div>
-            <StatusBadge status={user.recyclerProfile.verificationStatus} />
+            <StatusBadge status={user.collectorProfile.verificationStatus} />
           </div>
         ) : null}
       </section>
@@ -922,7 +922,7 @@ export function ProfileTab(
           </p>
         ) : null}
 
-        {user.role === "RECYCLER" ? (
+        {user.role === "COLLECTOR" ? (
           <div className="pt-1">
             <p className="mb-2 text-xs font-semibold text-ledger-secondary">
               Service radius

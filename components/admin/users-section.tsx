@@ -26,7 +26,7 @@ import type {
   PaginationMeta,
 } from "@/components/admin/admin-types";
 
-type RoleFilter = "ALL" | "HOUSEHOLD" | "RECYCLER" | "ADMIN";
+type RoleFilter = "ALL" | "HOUSEHOLD" | "COLLECTOR" | "ADMIN";
 type StatusFilter = "ALL" | "ACTIVE" | "SUSPENDED" | "MUTED";
 type DetailTab = "profile" | "posts" | "comments" | "activity";
 
@@ -60,7 +60,7 @@ export function UsersSection({
   const [editForm, setEditForm] = useState<{
     fullName: string;
     area: string;
-    role: "HOUSEHOLD" | "RECYCLER" | "ADMIN";
+    role: "HOUSEHOLD" | "COLLECTOR" | "ADMIN";
   }>({ fullName: "", area: "", role: "HOUSEHOLD" });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -275,7 +275,7 @@ export function UsersSection({
       <Card className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap gap-1.5">
-            {(["ALL", "HOUSEHOLD", "RECYCLER", "ADMIN"] as RoleFilter[]).map(
+            {(["ALL", "HOUSEHOLD", "COLLECTOR", "ADMIN"] as RoleFilter[]).map(
               (role) => (
                 <button
                   key={role}
@@ -379,9 +379,9 @@ export function UsersSection({
                       <p className="text-sm font-bold text-ledger-ink">
                         {u.fullName}
                       </p>
-                      {u.recycler ? (
+                      {u.collector ? (
                         <p className="mt-0.5 text-[11px] text-ledger-secondary">
-                          {u.recycler.businessName}
+                          {u.collector.businessName}
                         </p>
                       ) : null}
                     </td>
@@ -396,8 +396,8 @@ export function UsersSection({
                     <td className="px-4 py-3.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <StatusBadge status={u.role} />
-                        {u.recycler ? (
-                          <StatusBadge status={u.recycler.verificationStatus} />
+                        {u.collector ? (
+                          <StatusBadge status={u.collector.verificationStatus} />
                         ) : null}
                         {u.isSuspended ? (
                           <span className="rounded-full bg-ledger-crimson/15 px-2 py-0.5 text-[10px] font-bold text-ledger-crimson">
@@ -415,8 +415,8 @@ export function UsersSection({
                       <div>
                         {u.role === "HOUSEHOLD" ? (
                           <span>{u._count.wastePosts} posts</span>
-                        ) : u.role === "RECYCLER" ? (
-                          <span>{u._count.bids} bids</span>
+                        ) : u.role === "COLLECTOR" ? (
+                          <span>{u._count.assignedPickups} pickups</span>
                         ) : (
                           <span>Admin</span>
                         )}
@@ -579,7 +579,7 @@ export function UsersSection({
                   },
                   {
                     id: "activity",
-                    label: `Bids & Likes (${userDetail.counts.bids + userDetail.counts.postLikes})`,
+                    label: `Pickups & Likes (${userDetail.counts.assignedPickups + userDetail.counts.postLikes})`,
                   },
                 ] as const
               ).map((t) => (
@@ -604,7 +604,7 @@ export function UsersSection({
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                     {[
                       { label: "Posts", val: userDetail.counts.wastePosts },
-                      { label: "Bids", val: userDetail.counts.bids },
+                      { label: "Pickups", val: userDetail.counts.assignedPickups },
                       { label: "Comments", val: userDetail.counts.postComments },
                       {
                         label: "Likes",
@@ -628,19 +628,20 @@ export function UsersSection({
                     ))}
                   </div>
 
-                  {userDetail.recycler ? (
+                  {userDetail.collector ? (
                     <div className="rounded-xl border border-ledger-border bg-ledger-recessed/50 p-3.5">
                       <div className="flex items-center justify-between">
                         <p className="font-semibold text-ledger-ink">
-                          Recycler: {userDetail.recycler.businessName}
+                          Collector: {userDetail.collector.businessName}
                         </p>
                         <StatusBadge
-                          status={userDetail.recycler.verificationStatus}
+                          status={userDetail.collector.verificationStatus}
                         />
                       </div>
                       <p className="mt-1 font-mono text-[11px] text-ledger-muted">
-                        NID: {userDetail.recycler.nidNumber} · Radius:{" "}
-                        {userDetail.recycler.serviceRadiusKm} km
+                        NID: {userDetail.collector.nidNumber} · Radius:{" "}
+                        {userDetail.collector.serviceRadiusKm} km ·{" "}
+                        {userDetail.collector.vehicleType}
                       </p>
                     </div>
                   ) : null}
@@ -687,7 +688,7 @@ export function UsersSection({
                         className="h-9 w-full rounded-xl border border-ledger-border bg-ledger-canvas px-3 text-xs text-ledger-ink focus:border-ledger-forest focus:outline-none"
                       >
                         <option value="HOUSEHOLD">HOUSEHOLD</option>
-                        <option value="RECYCLER">RECYCLER</option>
+                        <option value="COLLECTOR">COLLECTOR</option>
                         <option value="ADMIN">ADMIN</option>
                       </select>
                     </div>
@@ -785,7 +786,7 @@ export function UsersSection({
                         </p>
                         <p className="text-[11px] text-ledger-secondary">
                           Permanently delete this user and all their posts,
-                          comments, likes, and bids.
+                          comments, likes, and pickups.
                         </p>
                       </div>
                       {!confirmDelete ? (
@@ -932,27 +933,26 @@ export function UsersSection({
                 <div className="space-y-4">
                   <div>
                     <h4 className="mb-2 font-semibold text-ledger-ink">
-                      Recent Bids ({userDetail.counts.bids})
+                      Recent Pickups ({userDetail.counts.assignedPickups})
                     </h4>
-                    {userDetail.recentBids.length === 0 ? (
-                      <p className="text-ledger-muted">No bids placed.</p>
+                    {userDetail.recentPickups.length === 0 ? (
+                      <p className="text-ledger-muted">No pickups yet.</p>
                     ) : (
                       <div className="space-y-2">
-                        {userDetail.recentBids.map((b) => (
+                        {userDetail.recentPickups.map((p) => (
                           <div
-                            key={b.id}
+                            key={p.id}
                             className="flex items-center justify-between rounded-xl border border-ledger-border p-3"
                           >
                             <div>
                               <p className="font-medium text-ledger-ink">
-                                {b.post.title}
+                                {p.title}
                               </p>
                               <p className="text-[11px] text-ledger-muted">
-                                ৳{b.pricePerKg}/kg · Est. ৳
-                                {Math.round(b.estimatedTotalBdt)}
+                                Est. {p.estimatedWeightKg} kg
                               </p>
                             </div>
-                            <StatusBadge status={b.status} />
+                            <StatusBadge status={p.status} />
                           </div>
                         ))}
                       </div>

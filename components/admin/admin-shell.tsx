@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  Award,
   FileClock,
   Flag,
   KeyRound,
@@ -17,6 +18,7 @@ import {
   ShieldCheck,
   Sun,
   Users,
+  Warehouse,
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -81,7 +83,9 @@ export function AdminShell({
 
   const sectionTitles: Record<AdminSection, string> = {
     overview: t.admin.sections.overview,
-    recyclers: t.admin.sections.recyclers,
+    collectors: t.admin.sections.collectors,
+    hubs: t.admin.sections.hubs,
+    rewards: t.admin.sections.rewards,
     posts: t.admin.sections.posts,
     community: t.admin.sections.community,
     reports: t.admin.sections.reports,
@@ -100,11 +104,25 @@ export function AdminShell({
       group: "operations",
     },
     {
-      id: "recyclers",
-      label: t.admin.sections.recyclers,
+      id: "collectors",
+      label: t.admin.sections.collectors,
       icon: ShieldCheck,
       group: "operations",
-      badge: stats.pendingRecyclers,
+      badge: stats.pendingCollectors,
+    },
+    {
+      id: "hubs",
+      label: t.admin.sections.hubs,
+      icon: Warehouse,
+      group: "operations",
+      badge: stats.pendingHubIntake,
+    },
+    {
+      id: "rewards",
+      label: t.admin.sections.rewards,
+      icon: Award,
+      group: "operations",
+      badge: stats.pendingRedemptions,
     },
     {
       id: "posts",

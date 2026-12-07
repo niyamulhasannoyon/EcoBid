@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { BidChatSheet } from "@/components/chat/BidChatSheet";
-import { BidBottomSheet } from "@/components/community/BidBottomSheet";
 import { CommentSheet } from "@/components/community/CommentSheet";
 import { FeedPostCard } from "@/components/community/FeedPostCard";
 import { FeedPostCardSkeleton } from "@/components/community/FeedSkeleton";
@@ -17,6 +16,7 @@ import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { getDashboardPathForRole } from "@/lib/geo";
+import { triggerHaptic } from "@/lib/native";
 import { useForegroundPolling } from "@/lib/use-polling";
 import { isSignalOnlyEvent, useRealtimeEvents } from "@/lib/use-realtime";
 import type {
@@ -50,8 +50,8 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
     label: string;
   } | null>(null);
 
-  const [bidOpen, setBidOpen] = useState(false);
-  const [chatBidId, setChatBidId] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const [chatPostId, setChatPostId] = useState<string | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
 
   useEffect(() => {
@@ -104,8 +104,7 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
       if (isSignalOnlyEvent(event)) {
         if (
           event.payload.postId === postId ||
-          event.type === "marketplace:bid_message" ||
-          event.type === "marketplace:bid_messages_read"
+          event.type === "marketplace:pickup_updated"
         ) {
           void loadPost(false);
         }
@@ -137,11 +136,11 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
         );
       } else if (
         (event.type === "community:post_updated" ||
-          event.type === "marketplace:bid_created" ||
-          event.type === "marketplace:bid_accepted" ||
+          event.type === "marketplace:pickup_claimed" ||
+          event.type === "marketplace:hub_verified" ||
           event.type === "marketplace:pickup_updated" ||
-          event.type === "marketplace:bid_message" ||
-          event.type === "marketplace:bid_messages_read") &&
+          event.type === "marketplace:pickup_message" ||
+          event.type === "marketplace:pickup_messages_read") &&
         event.payload.postId === postId
       ) {
         void loadPost(false);
@@ -217,8 +216,26 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
     showToast({ title: "Link copied" });
   };
 
-  const handleOpenBid = () => {
-    setBidOpen(true);
+  const handleClaimPickup = async (targetPost: CommunityPostItem) => {
+    setClaiming(true);
+    try {
+      const { response, result } = await apiFetch(
+        `/api/posts/${targetPost.id}/claim`,
+        { method: "POST" },
+      );
+      if (!response.ok || !result.success) {
+        showToast({
+          title: result.error?.message ?? "Unable to accept pickup.",
+          tone: "danger",
+        });
+        return;
+      }
+      void triggerHaptic("medium");
+      showToast({ title: t.collector.pickupClaimedSuccess, tone: "success" });
+      await loadPost(false);
+    } finally {
+      setClaiming(false);
+    }
   };
 
   const handleCancelPost = async (target: CommunityPostItem) => {
@@ -272,9 +289,9 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
             <FeedPostCard
               post={post}
               viewerRole={user.role}
-              isVerifiedRecycler={
-                user.role === "RECYCLER" &&
-                user.recyclerProfile?.verificationStatus === "VERIFIED"
+              isVerifiedCollector={
+                user.role === "COLLECTOR" &&
+                user.collectorProfile?.verificationStatus === "VERIFIED"
               }
               isSuspended={Boolean(user.isSuspended)}
               marketRate={matchedRate}
@@ -293,10 +310,9 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
               onInspectPhotos={(images, index, title) =>
                 setLightboxData({ images, index, title })
               }
-              onOpenBid={handleOpenBid}
-              onOpenBidChat={(p) => {
-                if (p.myBid?.id) setChatBidId(p.myBid.id);
-              }}
+              onClaimPickup={(p) => void handleClaimPickup(p)}
+              claimBusy={claiming}
+              onOpenChat={(p) => setChatPostId(p.id)}
               onCancelPost={(p) => void handleCancelPost(p)}
               cancelBusy={cancelBusy}
             />
@@ -344,42 +360,11 @@ export function CommunityPostDetailView({ postId }: { postId: string }) {
         onClose={() => setReportTarget(null)}
       />
 
-      <BidBottomSheet
-        open={bidOpen}
-        post={
-          post
-            ? {
-                id: post.id,
-                title: post.title,
-                category: post.category,
-                estimatedWeightKg: post.estimatedWeightKg,
-                topPricePerKg: post.bidSummary.topPricePerKg,
-                myBid: post.myBid
-                  ? {
-                      id: post.myBid.id,
-                      pricePerKg: post.myBid.pricePerKg,
-                      pickupEta: post.myBid.pickupEta,
-                      note: post.myBid.note,
-                    }
-                  : null,
-              }
-            : null
-        }
-        marketRate={matchedRate}
-        onClose={() => setBidOpen(false)}
-        onSuccess={loadPost}
-        onOpenChat={(bidId) => setChatBidId(bidId)}
-      />
-
       <BidChatSheet
-        open={Boolean(chatBidId)}
-        bidId={chatBidId}
-        onClose={() => setChatBidId(null)}
+        open={Boolean(chatPostId)}
+        postId={chatPostId}
+        onClose={() => setChatPostId(null)}
         onMessagesRead={() => void loadPost(false)}
-        onRequestUpdateBid={() => {
-          setChatBidId(null);
-          setBidOpen(true);
-        }}
       />
     </div>
   );

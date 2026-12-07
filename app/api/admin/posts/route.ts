@@ -7,8 +7,10 @@ import { authenticateRequest } from "@/lib/server-auth";
 
 const VALID_STATUSES: PostStatus[] = [
   "OPEN",
-  "BID_ACCEPTED",
+  "COLLECTOR_ASSIGNED",
   "PICKUP_IN_PROGRESS",
+  "COLLECTED",
+  "RECEIVED_AT_HUB",
   "COMPLETED",
   "CANCELLED",
 ];
@@ -70,32 +72,32 @@ export async function GET(request: NextRequest) {
           seller: {
             select: { id: true, fullName: true, phone: true, area: true },
           },
-          acceptedBid: {
+          assignedCollector: {
             select: {
               id: true,
-              pricePerKg: true,
-              estimatedTotalBdt: true,
-              recycler: {
-                select: {
-                  id: true,
-                  fullName: true,
-                  phone: true,
-                  recycler: { select: { businessName: true } },
-                },
-              },
+              fullName: true,
+              phone: true,
+              collector: { select: { businessName: true } },
             },
           },
-          transaction: {
+          assignedHub: {
+            select: { id: true, name: true, area: true },
+          },
+          collectionRecord: {
             select: {
               id: true,
               actualWeightKg: true,
-              totalAmountBdt: true,
-              paymentMethod: true,
-              completedAt: true,
+              hubVerifiedWeightKg: true,
+              ratePerKgBdt: true,
+              totalValueBdt: true,
+              householdPointsAwarded: true,
+              collectorPointsAwarded: true,
+              otpVerifiedAt: true,
+              hubVerifiedAt: true,
             },
           },
           _count: {
-            select: { bids: true, disputes: true, saves: true },
+            select: { disputes: true, saves: true },
           },
         },
       }),
@@ -119,14 +121,16 @@ export async function GET(request: NextRequest) {
         photos: p.photos,
         createdAt: p.createdAt.toISOString(),
         seller: p.seller,
-        acceptedBid: p.acceptedBid,
-        transaction: p.transaction
+        assignedCollector: p.assignedCollector,
+        assignedHub: p.assignedHub,
+        collectionRecord: p.collectionRecord
           ? {
-              ...p.transaction,
-              completedAt: p.transaction.completedAt.toISOString(),
+              ...p.collectionRecord,
+              otpVerifiedAt: p.collectionRecord.otpVerifiedAt.toISOString(),
+              hubVerifiedAt:
+                p.collectionRecord.hubVerifiedAt?.toISOString() ?? null,
             }
           : null,
-        bidCount: p._count.bids,
         disputeCount: p._count.disputes,
       })),
       pagination: {

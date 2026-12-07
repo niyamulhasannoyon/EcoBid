@@ -10,7 +10,7 @@ import { authenticateRequest } from "@/lib/server-auth";
 import { createDisputeSchema } from "@/lib/validations/marketplace";
 
 export async function POST(request: NextRequest) {
-  const auth = await authenticateRequest(request, ["HOUSEHOLD", "RECYCLER"]);
+  const auth = await authenticateRequest(request, ["HOUSEHOLD", "COLLECTOR"]);
   if (auth.error) return auth.error;
   if (auth.rawUser.isSuspended) {
     return errorResponse(
@@ -34,14 +34,14 @@ export async function POST(request: NextRequest) {
     const { postId, reason, details } = parsed.data;
     const post = await prisma.wastePost.findUnique({
       where: { id: postId },
-      include: { acceptedBid: true },
+      select: { id: true, sellerId: true, assignedCollectorId: true },
     });
 
     if (!post) return errorResponse("NOT_FOUND", "Listing not found.", 404);
 
     const isSeller = post.sellerId === auth.user.id;
-    const isRecycler = post.acceptedBid?.recyclerId === auth.user.id;
-    if (!isSeller && !isRecycler) {
+    const isCollector = post.assignedCollectorId === auth.user.id;
+    if (!isSeller && !isCollector) {
       return errorResponse(
         "FORBIDDEN",
         "Only participants of this transaction can file a dispute.",

@@ -26,13 +26,19 @@ function formatNotificationText(item: NotificationItem): string {
       return `${actor} replied to your comment on ${postTitle}`;
     case "POST_LIKED":
       return `${actor} liked ${postTitle}`;
-    case "NEW_BID":
-      return `${actor} placed a new ৳/kg bid on ${postTitle}`;
-    case "BID_ACCEPTED":
-      return `Your bid was accepted for ${postTitle}`;
-    case "POST_SOLD":
-      return `Pickup completed & settled for ${postTitle}`;
-    case "NEW_BID_MESSAGE":
+    case "PICKUP_CLAIMED":
+      return `${actor} accepted your pickup for ${postTitle}`;
+    case "PICKUP_STARTED":
+      return `${actor} is on the way for ${postTitle}`;
+    case "PICKUP_COLLECTED":
+      return `Handover verified for ${postTitle}`;
+    case "HUB_VERIFIED":
+      return `Hub intake verified for ${postTitle}`;
+    case "POINTS_EARNED":
+      return `Reward points credited for ${postTitle}`;
+    case "REDEMPTION_UPDATED":
+      return "Your reward redemption status was updated";
+    case "NEW_PICKUP_MESSAGE":
       return `${actor} sent a message on ${postTitle}`;
     case "MODERATION_WARNING":
       return "ReValue moderation notice: please review community guidelines.";
@@ -121,17 +127,13 @@ export function NotificationBell({
       setUnreadCount((c) => Math.max(0, c - 1));
     }
     setOpen(false);
-    if (item.type === "NEW_BID_MESSAGE" && item.bidId) {
-      if (user?.role === "HOUSEHOLD" && item.postId) {
-        router.push(
-          `/dashboard/household/posts/${item.postId}?chatBidId=${encodeURIComponent(item.bidId)}`,
-        );
+    if (item.type === "NEW_PICKUP_MESSAGE" && item.postId) {
+      if (user?.role === "HOUSEHOLD") {
+        router.push(`/dashboard/household?post=${encodeURIComponent(item.postId)}`);
         return;
       }
-      if (user?.role === "RECYCLER") {
-        router.push(
-          `/dashboard/recycler?tab=bids&chatBidId=${encodeURIComponent(item.bidId)}`,
-        );
+      if (user?.role === "COLLECTOR") {
+        router.push(`/dashboard/collector?tab=pickups`);
         return;
       }
     }

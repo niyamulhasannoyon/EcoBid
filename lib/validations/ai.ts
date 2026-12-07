@@ -132,26 +132,3 @@ export const voiceToPostResponseSchema = z.object({
 });
 
 export type VoiceToPostResponse = z.infer<typeof voiceToPostResponseSchema>;
-
-export const bidAdviceInputSchema = z.object({
-  postId: z.string().trim().min(1, "Post ID is required").max(100),
-  lang: aiLanguageSchema,
-});
-
-export const marketVerdictSchema = z.enum([
-  "STRONG_OFFER",
-  "FAIR_OFFER",
-  "WAIT_FOR_MORE",
-]);
-
-export type MarketVerdict = z.infer<typeof marketVerdictSchema>;
-
-export const bidAdviceResponseSchema = z.object({
-  recommendedBidId: z.string().trim().min(1).max(100),
-  marketVerdict: marketVerdictSchema,
-  headline: z.string().trim().min(1).max(140),
-  summary: z.string().trim().min(1).max(500),
-  cautionNote: z.string().trim().max(240).nullable(),
-});
-
-export type BidAdviceResponse = z.infer<typeof bidAdviceResponseSchema>;

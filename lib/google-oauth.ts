@@ -235,7 +235,7 @@ export async function resolveAdminUserFromGoogleProfile(profile: {
 
   let user = await prisma.user.findUnique({
     where: { email },
-    include: { recycler: true },
+    include: { collector: { include: { assignedHub: true } } },
   });
 
   const allowlist = getAdminGoogleAllowlist();
@@ -253,7 +253,7 @@ export async function resolveAdminUserFromGoogleProfile(profile: {
         passwordHash,
         role: "ADMIN",
       },
-      include: { recycler: true },
+      include: { collector: { include: { assignedHub: true } } },
     });
   }
 
@@ -358,7 +358,7 @@ export async function resolveUserFromGoogleProfile(profile: {
 
   let user = await prisma.user.findUnique({
     where: { email },
-    include: { recycler: true },
+    include: { collector: { include: { assignedHub: true } } },
   });
 
   if (user?.isSuspended) {
@@ -387,13 +387,13 @@ export async function resolveUserFromGoogleProfile(profile: {
         passwordHash,
         role: isAllowlistedAdmin ? "ADMIN" : "HOUSEHOLD",
       },
-      include: { recycler: true },
+      include: { collector: { include: { assignedHub: true } } },
     });
   } else if (!user.avatarUrl && googleAvatar) {
     user = await prisma.user.update({
       where: { id: user.id },
       data: { avatarUrl: googleAvatar },
-      include: { recycler: true },
+      include: { collector: { include: { assignedHub: true } } },
     });
   }
 

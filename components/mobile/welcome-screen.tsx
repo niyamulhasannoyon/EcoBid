@@ -524,11 +524,9 @@ export function WelcomeScreen({
                         </span>
                       </span>
                       <span className="font-mono font-bold tabular-nums text-ledger-accentInk">
-                        {item.topPricePerKg !== null
-                          ? lang === "bn"
-                            ? `সেরা ৳${item.topPricePerKg}/কেজি`
-                            : `Best ৳${item.topPricePerKg}/kg`
-                          : `${item.bidCount} ${t.household.bidsCount}`}
+                        {lang === "bn"
+                          ? `৳${item.estimatedRateBdt}/কেজি`
+                          : `৳${item.estimatedRateBdt}/kg`}
                       </span>
                     </div>
                   </Link>
@@ -640,7 +638,7 @@ export function WelcomeScreen({
 
             <Reveal delayMs={110}>
               <Link
-                href="/register?role=RECYCLER"
+                href="/register?role=COLLECTOR"
                 className="group flex h-full flex-col justify-between rounded-3xl border border-ledger-glassBorder bg-hero-gradient p-6 text-white shadow-elevated transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-glow focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus sm:p-7"
               >
                 <div>
@@ -653,7 +651,7 @@ export function WelcomeScreen({
                     </span>
                   </div>
                   <h3 className="mt-5 text-xl font-extrabold tracking-tight text-white">
-                    I&apos;m a recycler
+                    I&apos;m a collector
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-white/85">
                     Discover sorted scrap lots inside your Dhaka service radius, place transparent bids, and plan efficient routes.
@@ -679,7 +677,7 @@ export function WelcomeScreen({
                 </div>
 
                 <div className="mt-6 flex items-center gap-2 text-sm font-bold text-white">
-                  <span>Join as verified recycler</span>
+                  <span>Join as verified collector</span>
                   <ArrowRight
                     size={16}
                     aria-hidden="true"
@@ -704,7 +702,7 @@ export function WelcomeScreen({
                     NID-screened buyers
                   </h3>
                   <p className="mt-0.5 text-xs text-ledger-secondary">
-                    Every recycler submits their National ID before bidding on household lots.
+                    Every collector submits their National ID before claiming household pickups.
                   </p>
                 </div>
               </div>
@@ -814,11 +812,11 @@ export function WelcomeScreen({
             </>
           ) : infoModal === "terms" ? (
             <p>
-              ReValue connects households with NID-verified recyclers in Bangladesh. All bids are priced in BDT/kg and confirmed at pickup using your 4-digit handover OTP after physical weighing.
+              ReValue connects households with NID-verified collectors in Bangladesh. All collections use transparent fixed rates and are confirmed at pickup using your 4-digit handover OTP after physical weighing.
             </p>
           ) : (
             <p>
-              Your phone number, area, and recycler NID details are used solely to verify accounts, match nearby pickups, and secure handovers. We never sell personal contact information.
+              Your phone number, area, and collector NID details are used solely to verify accounts, match nearby pickups, and secure handovers. We never sell personal contact information.
             </p>
           )}
         </div>

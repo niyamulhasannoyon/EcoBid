@@ -10,7 +10,7 @@ import { getDashboardPathForRole } from "@/lib/geo";
 export function RegisterLayout({
   initialRole,
 }: {
-  initialRole: "HOUSEHOLD" | "RECYCLER";
+  initialRole: "HOUSEHOLD" | "COLLECTOR";
 }) {
   const { user, loading } = useAuth();
   const router = useRouter();

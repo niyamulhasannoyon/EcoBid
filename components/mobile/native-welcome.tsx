@@ -160,12 +160,12 @@ export function NativeWelcome({
               {t.roles.HOUSEHOLD}
             </Link>
             <Link
-              href="/register?role=RECYCLER"
+              href="/register?role=COLLECTOR"
               onClick={() => void triggerHaptic("light")}
               className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-ledger-recessed px-3 text-xs font-semibold text-ledger-secondary transition active:scale-[0.98]"
             >
               <Recycle size={13} className="text-ledger-accentInk" aria-hidden="true" />
-              {t.roles.RECYCLER}
+              {t.roles.COLLECTOR}
             </Link>
           </div>
         </div>

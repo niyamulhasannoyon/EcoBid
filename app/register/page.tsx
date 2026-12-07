@@ -16,7 +16,7 @@ export default async function RegisterPage({
   }
 
   const params = await searchParams;
-  const initialRole = params.role === "RECYCLER" ? "RECYCLER" : "HOUSEHOLD";
+  const initialRole = params.role === "COLLECTOR" ? "COLLECTOR" : "HOUSEHOLD";
 
   return <RegisterLayout initialRole={initialRole} />;
 }

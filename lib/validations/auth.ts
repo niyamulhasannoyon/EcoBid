@@ -167,6 +167,13 @@ const commonRegistrationFields = {
   confirmPassword: z.string().min(1, "Confirm your password"),
 };
 
+export const vehicleTypeSchema = z.enum([
+  "VAN",
+  "RICKSHAW_VAN",
+  "PICKUP_TRUCK",
+  "ON_FOOT",
+]);
+
 export const registerSchema = z
   .discriminatedUnion("role", [
     z.object({
@@ -176,10 +183,11 @@ export const registerSchema = z
       nidNumber: z.string().optional(),
       nidPhotoUrl: optionalPhotoUrl,
       serviceRadiusKm: z.coerce.number().int().min(1).max(100).optional(),
+      vehicleType: vehicleTypeSchema.optional(),
     }),
     z.object({
       ...commonRegistrationFields,
-      role: z.literal("RECYCLER"),
+      role: z.literal("COLLECTOR"),
       businessName: z
         .string()
         .transform(normalizeWhitespace)
@@ -190,6 +198,7 @@ export const registerSchema = z
         .regex(nidRegex, "NID must contain 10, 13, or 17 digits"),
       nidPhotoUrl: optionalPhotoUrl,
       serviceRadiusKm: z.coerce.number().int().min(1).max(100),
+      vehicleType: vehicleTypeSchema.optional().default("VAN"),
     }),
   ])
   .superRefine((value, context) => {
@@ -240,6 +249,8 @@ export const profileUpdateSchema = z.object({
   lat: optionalCoordinate,
   lng: optionalCoordinate,
   serviceRadiusKm: z.coerce.number().int().min(1).max(100).optional(),
+  vehicleType: vehicleTypeSchema.optional(),
+  isAvailable: z.boolean().optional(),
   nidPhotoUrl: optionalPhotoUrl,
 });
 

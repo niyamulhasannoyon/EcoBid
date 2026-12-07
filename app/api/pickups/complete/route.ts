@@ -6,29 +6,21 @@ import {
   validationErrorResponse,
 } from "@/lib/api-response";
 import {
-  completePickupForPost,
+  completeDoorstepCollection,
   toMarketplaceErrorResponse,
 } from "@/lib/marketplace-service";
-import {
-  checkRateLimit,
-  rateLimitErrorResponse,
-} from "@/lib/rate-limit";
 import { authenticateRequest } from "@/lib/server-auth";
 import { completePickupSchema } from "@/lib/validations/marketplace";
 
 export async function POST(request: NextRequest) {
-  const auth = await authenticateRequest(request, ["RECYCLER"]);
+  const auth = await authenticateRequest(request, ["COLLECTOR"]);
   if (auth.error) return auth.error;
 
-  const rl = await checkRateLimit({
-    key: `pickup:complete:legacy:${auth.user.id}`,
-    limit: 10,
-    windowMs: 15 * 60 * 1000,
-  });
-  if (!rl.allowed) {
-    return rateLimitErrorResponse(
-      rl,
-      "Too many completion attempts. Wait a few minutes before retrying.",
+  if (auth.rawUser.isSuspended) {
+    return errorResponse(
+      "ACCOUNT_SUSPENDED",
+      "Your account is currently suspended in read-only mode.",
+      403,
     );
   }
 
@@ -43,25 +35,22 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return validationErrorResponse(parsed.error);
 
   try {
-    const { postId, actualWeightKg, paymentMethod, pickupOtp } = parsed.data;
-    const post = await completePickupForPost({
-      postId,
-      recyclerId: auth.user.id,
-      actualWeightKg,
-      paymentMethod,
-      pickupOtp,
+    const result = await completeDoorstepCollection({
+      postId: parsed.data.postId,
+      collectorId: auth.user.id,
+      actualWeightKg: parsed.data.actualWeightKg,
+      pickupOtp: parsed.data.pickupOtp,
       viewerLat: auth.user.lat,
       viewerLng: auth.user.lng,
     });
-
-    return successResponse({ post });
+    return successResponse(result);
   } catch (error) {
     const handled = toMarketplaceErrorResponse(error);
     if (handled) return handled;
     console.error("Failed to complete pickup:", getErrorMessage(error));
     return errorResponse(
-      "PICKUP_COMPLETE_FAILED",
-      "Unable to verify OTP and complete pickup.",
+      "COMPLETE_PICKUP_FAILED",
+      "Unable to complete pickup.",
       500,
     );
   }

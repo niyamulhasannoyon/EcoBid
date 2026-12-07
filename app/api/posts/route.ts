@@ -6,8 +6,9 @@ import {
   successResponse,
   validationErrorResponse,
 } from "@/lib/api-response";
-import { getUnreadChatCountsByBidIds } from "@/lib/chat-service";
+import { getUnreadChatCountsByPostIds } from "@/lib/chat-service";
 import { prisma } from "@/lib/db";
+import { getRateAndRewardLookup } from "@/lib/marketplace-service";
 import { fullPostInclude, serializeWastePost } from "@/lib/post-serializer";
 import { publishRealtimeEvent } from "@/lib/realtime-bus";
 import { buildWastePostSearchWhere } from "@/lib/search";
@@ -39,8 +40,8 @@ export async function GET(request: NextRequest) {
       ? parsedCategory.data
       : undefined;
 
-    // Legacy dashboard/orders endpoint: HOUSEHOLD stays strictly owner-scoped here;
-    // cross-household browsing uses GET /api/community/posts with serializeFeedPost().
+    const lookup = await getRateAndRewardLookup();
+
     if (user.role === "HOUSEHOLD") {
       const posts = await prisma.wastePost.findMany({
         where: {
@@ -51,51 +52,47 @@ export async function GET(request: NextRequest) {
         orderBy: { createdAt: "desc" },
       });
 
-      const unreadChatMap = await getUnreadChatCountsByBidIds(
-        posts.flatMap((p) => p.bids.map((b) => b.id)),
+      const unreadChatMap = await getUnreadChatCountsByPostIds(
+        posts.filter((p) => p.assignedCollectorId).map((p) => p.id),
         user.id,
       );
 
       const serialized = posts.map((post) =>
         serializeWastePost(post, {
           userId: user.id,
+          role: user.role,
           lat: user.lat,
           lng: user.lng,
           unreadChatMap,
+          lookup,
         }),
       );
 
       const totalRecycledKg = posts.reduce(
-        (sum, p) => sum + (p.transaction?.actualWeightKg ?? 0),
+        (sum, p) => sum + (p.collectionRecord?.actualWeightKg ?? 0),
         0,
       );
-      const totalEarnedBdt = posts.reduce(
-        (sum, p) => sum + (p.transaction?.totalAmountBdt ?? 0),
+      const totalEarnedPoints = posts.reduce(
+        (sum, p) => sum + (p.collectionRecord?.householdPointsAwarded ?? 0),
         0,
       );
       const activePostsCount = posts.filter((p) =>
-        ["OPEN", "BID_ACCEPTED", "PICKUP_IN_PROGRESS"].includes(p.status),
+        ["OPEN", "COLLECTOR_ASSIGNED", "PICKUP_IN_PROGRESS"].includes(p.status),
       ).length;
-      const pendingBidsCount = posts
-        .filter((p) => p.status === "OPEN")
-        .reduce(
-          (sum, p) => sum + p.bids.filter((b) => b.status === "PENDING").length,
-          0,
-        );
 
       return successResponse({
         posts: serialized,
         stats: {
           totalRecycledKg: Math.round(totalRecycledKg * 10) / 10,
-          totalEarnedBdt: Math.round(totalEarnedBdt),
+          totalEarnedPoints,
+          rewardPoints: user.rewardPoints,
           activePostsCount,
-          pendingBidsCount,
         },
       });
     }
 
-    if (user.role === "RECYCLER") {
-      const serviceRadius = rawUser.recycler?.serviceRadiusKm ?? 15;
+    if (user.role === "COLLECTOR") {
+      const serviceRadius = rawUser.collector?.serviceRadiusKm ?? 15;
       const hasCoords =
         typeof user.lat === "number" && typeof user.lng === "number";
 
@@ -140,7 +137,7 @@ export async function GET(request: NextRequest) {
           ? Promise.resolve([])
           : prisma.wastePost.findMany({
               where: {
-                acceptedBid: { recyclerId: user.id },
+                assignedCollectorId: user.id,
               },
               include: fullPostInclude,
               orderBy: { updatedAt: "desc" },
@@ -153,21 +150,22 @@ export async function GET(request: NextRequest) {
         ? (pageRows[pageRows.length - 1]?.id ?? null)
         : null;
 
-      const unreadChatMap = await getUnreadChatCountsByBidIds(
-        [...pageRows, ...assignedPosts]
-          .flatMap((p) => p.bids.filter((b) => b.recyclerId === user.id).map((b) => b.id)),
+      const unreadChatMap = await getUnreadChatCountsByPostIds(
+        assignedPosts.map((p) => p.id),
         user.id,
       );
 
-      const serializeForRecycler = (post: (typeof openPosts)[number]) =>
+      const serializeForCollector = (post: (typeof openPosts)[number]) =>
         serializeWastePost(post, {
           userId: user.id,
+          role: user.role,
           lat: user.lat,
           lng: user.lng,
           unreadChatMap,
+          lookup,
         });
 
-      const feedPosts = pageRows.map(serializeForRecycler).filter((post) => {
+      const feedPosts = pageRows.map(serializeForCollector).filter((post) => {
         if (
           post.distanceKm !== null &&
           post.distanceKm !== undefined &&
@@ -178,7 +176,7 @@ export async function GET(request: NextRequest) {
         return true;
       });
 
-      const pickups = assignedPosts.map(serializeForRecycler);
+      const pickups = assignedPosts.map(serializeForCollector);
 
       return successResponse({
         posts: feedPosts,
@@ -196,12 +194,16 @@ export async function GET(request: NextRequest) {
 
     return successResponse({
       posts: allPosts.map((post) =>
-        serializeWastePost(post, { userId: user.id }),
+        serializeWastePost(post, { userId: user.id, role: "ADMIN", lookup }),
       ),
     });
   } catch (error) {
     console.error("Failed to fetch waste posts:", getErrorMessage(error));
-    return errorResponse("POSTS_FETCH_FAILED", "Unable to load waste listings.", 500);
+    return errorResponse(
+      "POSTS_FETCH_FAILED",
+      "Unable to load waste listings.",
+      500,
+    );
   }
 }
 
@@ -229,23 +231,26 @@ export async function POST(request: NextRequest) {
 
   try {
     const data = parsed.data;
-    const created = await prisma.wastePost.create({
-      data: {
-        sellerId: auth.user.id,
-        category: data.category,
-        title: data.title,
-        description: data.description,
-        estimatedWeightKg: data.estimatedWeightKg,
-        photos: data.photos,
-        address: data.address,
-        area: data.area,
-        lat: data.lat ?? auth.user.lat ?? null,
-        lng: data.lng ?? auth.user.lng ?? null,
-        pickupWindow: data.pickupWindow,
-        status: "OPEN",
-      },
-      include: fullPostInclude,
-    });
+    const [created, lookup] = await Promise.all([
+      prisma.wastePost.create({
+        data: {
+          sellerId: auth.user.id,
+          category: data.category,
+          title: data.title,
+          description: data.description,
+          estimatedWeightKg: data.estimatedWeightKg,
+          photos: data.photos,
+          address: data.address,
+          area: data.area,
+          lat: data.lat ?? auth.user.lat ?? null,
+          lng: data.lng ?? auth.user.lng ?? null,
+          pickupWindow: data.pickupWindow,
+          status: "OPEN",
+        },
+        include: fullPostInclude,
+      }),
+      getRateAndRewardLookup(),
+    ]);
 
     publishRealtimeEvent({
       type: "community:post_created",
@@ -264,8 +269,10 @@ export async function POST(request: NextRequest) {
       {
         post: serializeWastePost(created, {
           userId: auth.user.id,
+          role: auth.user.role,
           lat: auth.user.lat,
           lng: auth.user.lng,
+          lookup,
         }),
       },
       201,

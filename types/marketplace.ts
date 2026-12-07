@@ -1,3 +1,5 @@
+import type { HubSummary, VehicleType } from "@/types/auth";
+
 export type WasteCategory =
   | "PLASTIC"
   | "PAPER_CARDBOARD"
@@ -7,14 +9,12 @@ export type WasteCategory =
 
 export type PostStatus =
   | "OPEN"
-  | "BID_ACCEPTED"
+  | "COLLECTOR_ASSIGNED"
   | "PICKUP_IN_PROGRESS"
+  | "COLLECTED"
+  | "RECEIVED_AT_HUB"
   | "COMPLETED"
   | "CANCELLED";
-
-export type BidStatus = "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
-
-export type PaymentMethod = "CASH" | "BKASH" | "NAGAD";
 
 export type DisputeStatus = "OPEN" | "RESOLVED";
 
@@ -23,6 +23,7 @@ export interface MarketRateItem {
   category: WasteCategory;
   minPriceBdt: number;
   maxPriceBdt: number;
+  fixedRateBdt: number | null;
   unit: string;
   updatedAt: string;
 }
@@ -36,38 +37,24 @@ export interface PartySummary {
   ratingCount: number;
   businessName?: string | null;
   verificationStatus?: string | null;
+  vehicleType?: VehicleType | null;
 }
 
-export interface BidItem {
+export interface CollectionRecordItem {
   id: string;
   postId: string;
-  recyclerId: string;
-  pricePerKg: number;
-  estimatedTotalBdt: number;
-  note: string | null;
-  pickupEta: string | null;
-  status: BidStatus;
-  createdAt: string;
-  updatedAt: string;
-  unreadChatCount?: number;
-  lastMessagePreview?: {
-    body: string;
-    createdAt: string;
-    senderId: string;
-  } | null;
-  recycler?: PartySummary;
-}
-
-export interface PickupTransactionItem {
-  id: string;
-  postId: string;
-  bidId: string;
+  collectorId: string;
+  hubId: string | null;
   actualWeightKg: number;
-  pricePerKg: number;
-  totalAmountBdt: number;
-  paymentMethod: PaymentMethod;
+  ratePerKgBdt: number;
+  totalValueBdt: number;
+  householdPointsAwarded: number;
+  hubVerifiedWeightKg: number | null;
+  collectorPointsAwarded: number;
   otpVerifiedAt: string;
-  completedAt: string;
+  hubVerifiedAt: string | null;
+  verifiedByAdminId: string | null;
+  createdAt: string;
 }
 
 export interface RatingItem {
@@ -106,6 +93,8 @@ export interface DisputeItem {
 export interface WastePostItem {
   id: string;
   sellerId: string;
+  assignedCollectorId: string | null;
+  assignedHubId: string | null;
   category: WasteCategory;
   title: string;
   description: string;
@@ -117,15 +106,23 @@ export interface WastePostItem {
   lng: number | null;
   pickupWindow: string;
   status: PostStatus;
-  acceptedBidId: string | null;
   pickupOtp?: string | null;
+  claimedAt?: string | null;
+  pickupStartedAt?: string | null;
+  collectedAt?: string | null;
+  hubVerifiedAt?: string | null;
   distanceKm?: number | null;
+  estimatedRateBdt?: number;
+  estimatedValueBdt?: number;
+  estimatedHouseholdPoints?: number;
+  estimatedCollectorPoints?: number;
+  unreadChatCount?: number;
   createdAt: string;
   updatedAt: string;
   seller?: PartySummary;
-  bids: BidItem[];
-  acceptedBid?: BidItem | null;
-  transaction?: PickupTransactionItem | null;
+  assignedCollector?: PartySummary | null;
+  assignedHub?: HubSummary | null;
+  collectionRecord?: CollectionRecordItem | null;
   ratings: RatingItem[];
   disputes: DisputeItem[];
 }

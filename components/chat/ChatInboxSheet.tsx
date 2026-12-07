@@ -27,11 +27,11 @@ export function ChatInboxButton({
   const [threads, setThreads] = useState<ChatThreadSummary[]>([]);
   const [unreadTotal, setUnreadTotal] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [activeBidId, setActiveBidId] = useState<string | null>(null);
+  const [activePostId, setActivePostId] = useState<string | null>(null);
 
   const isEligible =
     Boolean(user) &&
-    (user?.role === "HOUSEHOLD" || user?.role === "RECYCLER");
+    (user?.role === "HOUSEHOLD" || user?.role === "COLLECTOR");
 
   const loadThreads = useCallback(
     async (withSpinner = false) => {
@@ -40,11 +40,11 @@ export function ChatInboxButton({
       try {
         const { response, result } = await apiFetch<{
           threads: ChatThreadSummary[];
-          totalUnreadCount: number;
+          totalUnread?: number;
         }>("/api/chats");
         if (response.ok && result.success && result.data) {
           setThreads(result.data.threads);
-          setUnreadTotal(result.data.totalUnreadCount);
+          setUnreadTotal(result.data.totalUnread ?? 0);
         }
       } finally {
         setLoading(false);
@@ -63,10 +63,7 @@ export function ChatInboxButton({
     if (!isEligible) return;
     if (isSignalOnlyEvent(event)) {
       if (
-        event.type === "marketplace:bid_message" ||
-        event.type === "marketplace:bid_messages_read" ||
-        event.type === "marketplace:bid_created" ||
-        event.type === "marketplace:bid_accepted" ||
+        event.type === "marketplace:pickup_claimed" ||
         event.type === "marketplace:pickup_updated"
       ) {
         void loadThreads(false);
@@ -74,10 +71,9 @@ export function ChatInboxButton({
       return;
     }
     if (
-      event.type === "marketplace:bid_message" ||
-      event.type === "marketplace:bid_messages_read" ||
-      event.type === "marketplace:bid_created" ||
-      event.type === "marketplace:bid_accepted" ||
+      event.type === "marketplace:pickup_message" ||
+      event.type === "marketplace:pickup_messages_read" ||
+      event.type === "marketplace:pickup_claimed" ||
       event.type === "marketplace:pickup_updated"
     ) {
       void loadThreads(false);
@@ -99,161 +95,105 @@ export function ChatInboxButton({
         onClick={() => {
           void triggerHaptic("light");
           setOpen(true);
-          void loadThreads(threads.length === 0);
+          void loadThreads(true);
         }}
-        aria-label={
-          unreadTotal > 0
-            ? `${t.chat.inboxTitle} (${unreadTotal} ${t.chat.unreadLabel})`
-            : t.chat.inboxTitle
-        }
+        aria-label={t.chat.inboxTitle}
         className={
-          variant === "ghost"
-            ? "relative flex h-10 w-10 items-center justify-center rounded-full text-ledger-secondary transition hover:bg-ledger-recessed hover:text-ledger-ink active:scale-95"
-            : "relative flex h-10 w-10 items-center justify-center rounded-xl border border-ledger-border bg-ledger-surface text-ledger-secondary transition hover:border-ledger-forest/30 hover:bg-ledger-recessed hover:text-ledger-ink active:scale-95"
+          variant === "boxed"
+            ? "relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-ledger-border bg-ledger-surface text-ledger-ink transition hover:border-ledger-forest/35"
+            : "relative inline-flex h-10 w-10 items-center justify-center rounded-xl text-ledger-ink transition hover:bg-ledger-recessed"
         }
       >
-        {variant === "ghost" ? (
-          <span className="relative inline-flex items-center justify-center">
-            <MessageCircle size={18} />
-            {unreadTotal > 0 ? (
-              <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-forest px-1 font-mono text-[9px] font-bold tabular-nums text-ledger-forestInk ring-2 ring-ledger-canvas">
-                {unreadTotal > 9 ? "9+" : unreadTotal}
-              </span>
-            ) : null}
+        <MessageCircle size={19} />
+        {unreadTotal > 0 ? (
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-forest px-1 font-mono text-[10px] font-bold text-white">
+            {unreadTotal > 9 ? "9+" : unreadTotal}
           </span>
-        ) : (
-          <>
-            <MessageCircle size={16} />
-            {unreadTotal > 0 ? (
-              <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ledger-forest px-1 font-mono text-[10px] font-bold tabular-nums text-ledger-forestInk shadow-sm">
-                {unreadTotal > 9 ? "9+" : unreadTotal}
-              </span>
-            ) : null}
-          </>
-        )}
+        ) : null}
       </button>
 
       <BottomSheet
         open={open}
         onClose={() => setOpen(false)}
         title={t.chat.inboxTitle}
-        subtitle={
-          unreadTotal > 0
-            ? `${unreadTotal} ${t.chat.unreadLabel}`
-            : t.chat.inboxSubtitle
-        }
       >
-        <div className="space-y-2.5">
+        <div className="space-y-2.5 pb-2">
+          <p className="text-xs text-ledger-muted">{t.chat.inboxSubtitle}</p>
           {loading ? (
-            <div className="space-y-2.5">
-              <SkeletonBlock className="h-20 w-full rounded-2xl" />
-              <SkeletonBlock className="h-20 w-full rounded-2xl" />
+            <div className="space-y-2">
+              <SkeletonBlock className="h-16 w-full rounded-2xl" />
+              <SkeletonBlock className="h-16 w-full rounded-2xl" />
             </div>
           ) : threads.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-2xl bg-ledger-recessed/70 px-4 py-10 text-center">
-              <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-ledger-surface text-ledger-muted shadow-sm">
-                <MessageCircle size={18} />
-              </div>
-              <p className="text-sm font-bold text-ledger-ink">
+            <div className="rounded-2xl border border-ledger-border bg-ledger-recessed/50 p-6 text-center">
+              <MessageCircle className="mx-auto h-8 w-8 text-ledger-muted/60" />
+              <p className="mt-2 text-sm font-bold text-ledger-ink">
                 {t.chat.noThreadsTitle}
               </p>
-              <p className="mt-1 max-w-[260px] text-xs text-ledger-muted">
+              <p className="mt-1 text-xs text-ledger-muted">
                 {t.chat.noThreadsDesc}
               </p>
             </div>
           ) : (
-            threads.map((thread) => {
-              const hasUnread = thread.unreadCount > 0;
-              return (
-                <button
-                  key={thread.bidId}
-                  type="button"
-                  onClick={() => {
-                    void triggerHaptic("light");
-                    setOpen(false);
-                    setActiveBidId(thread.bidId);
-                  }}
-                  className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition active:scale-[0.99] ${
-                    hasUnread
-                      ? "border-ledger-glassBorder bg-ledger-forest/8"
-                      : "border-ledger-border bg-ledger-surface hover:bg-ledger-recessed/50"
-                  }`}
-                >
+            threads.map((thread) => (
+              <button
+                key={thread.postId}
+                type="button"
+                onClick={() => {
+                  void triggerHaptic("light");
+                  setOpen(false);
+                  setActivePostId(thread.postId);
+                }}
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-ledger-border bg-ledger-surface p-3 text-left transition hover:border-ledger-forest/40"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
                   <Avatar
                     initials={thread.counterpart.initials}
-                    color={thread.counterpart.avatarColor}
                     src={thread.counterpart.avatarUrl}
-                    size="md"
-                    label={thread.counterpart.displayName}
+                    color={thread.counterpart.avatarColor}
+                    size="sm"
                   />
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-1">
-                        <span className="truncate text-xs font-bold text-ledger-ink">
-                          {thread.counterpart.displayName}
-                        </span>
-                        {thread.counterpart.isVerified ? (
-                          <BadgeCheck
-                            size={13}
-                            className="shrink-0 text-ledger-accentInk"
-                          />
-                        ) : null}
-                      </div>
-                      <span className="shrink-0 text-[10px] text-ledger-muted">
-                        {formatRelativeTime(thread.updatedAt, lang)}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-xs font-bold text-ledger-ink">
+                        {thread.counterpart.displayName}
                       </span>
+                      {thread.counterpart.isVerified ? (
+                        <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-ledger-forest" />
+                      ) : null}
+                      <StatusBadge status={thread.postStatus} />
                     </div>
-
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ledger-secondary">
-                      <span className="truncate font-medium">
-                        {thread.post.title}
-                      </span>
-                      <span className="shrink-0 font-mono font-bold tabular-nums text-ledger-accentInk">
-                        · ৳{thread.pricePerKg}/kg
-                      </span>
-                    </div>
-
-                    <div className="mt-1.5 flex items-center justify-between gap-2">
-                      <p
-                        className={`truncate text-xs ${
-                          hasUnread
-                            ? "font-semibold text-ledger-ink"
-                            : "text-ledger-muted"
-                        }`}
-                      >
-                        {thread.lastMessage
-                          ? thread.lastMessage.body
-                          : lang === "bn"
-                            ? "কথোপকথন শুরু করতে ট্যাপ করুন"
-                            : "Tap to start chatting"}
-                      </p>
-
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        {hasUnread ? (
-                          <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-ledger-forest px-1.5 font-mono text-[10px] font-bold tabular-nums text-ledger-forestInk">
-                            {thread.unreadCount > 9 ? "9+" : thread.unreadCount}
-                          </span>
-                        ) : (
-                          <StatusBadge status={thread.bidStatus} />
-                        )}
-                        <ChevronRight size={14} className="text-ledger-muted" />
-                      </div>
-                    </div>
+                    <p className="truncate text-[11px] font-medium text-ledger-secondary">
+                      {thread.post.title}
+                    </p>
+                    <p className="truncate text-[11px] text-ledger-muted">
+                      {thread.lastMessage?.body ?? thread.post.area}
+                    </p>
                   </div>
-                </button>
-              );
-            })
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="text-[10px] text-ledger-muted">
+                    {formatRelativeTime(thread.updatedAt, lang)}
+                  </span>
+                  {thread.unreadCount > 0 ? (
+                    <span className="rounded-full bg-ledger-forest px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                      {thread.unreadCount}
+                    </span>
+                  ) : (
+                    <ChevronRight size={14} className="text-ledger-muted" />
+                  )}
+                </div>
+              </button>
+            ))
           )}
         </div>
       </BottomSheet>
 
       <BidChatSheet
-        open={Boolean(activeBidId)}
-        bidId={activeBidId}
-        onClose={() => setActiveBidId(null)}
+        open={Boolean(activePostId)}
+        postId={activePostId}
+        onClose={() => setActivePostId(null)}
         onMessagesRead={() => void loadThreads(false)}
-        onOfferAccepted={() => loadThreads(false)}
       />
     </>
   );

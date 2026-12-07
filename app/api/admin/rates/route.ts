@@ -24,16 +24,22 @@ export async function PATCH(request: NextRequest) {
   if (!parsed.success) return validationErrorResponse(parsed.error);
 
   try {
+    const computedFixed =
+      parsed.data.fixedRateBdt ??
+      Math.round((parsed.data.minPriceBdt + parsed.data.maxPriceBdt) / 2);
+
     const rate = await prisma.marketRate.upsert({
       where: { category: parsed.data.category },
       update: {
         minPriceBdt: parsed.data.minPriceBdt,
         maxPriceBdt: parsed.data.maxPriceBdt,
+        fixedRateBdt: computedFixed,
       },
       create: {
         category: parsed.data.category,
         minPriceBdt: parsed.data.minPriceBdt,
         maxPriceBdt: parsed.data.maxPriceBdt,
+        fixedRateBdt: computedFixed,
         unit: "kg",
       },
     });

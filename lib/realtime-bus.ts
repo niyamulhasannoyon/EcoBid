@@ -69,19 +69,11 @@ export type RealtimeEvent =
       };
     }
   | {
-      type: "marketplace:bid_created";
+      type: "marketplace:pickup_claimed";
       payload: {
         postId: string;
-        actorId: string;
-      };
-    }
-  | {
-      type: "marketplace:bid_accepted";
-      payload: {
-        postId: string;
-        acceptedBidId: string;
         householdId: string;
-        recyclerId: string;
+        collectorId: string;
       };
     }
   | {
@@ -92,9 +84,16 @@ export type RealtimeEvent =
       };
     }
   | {
-      type: "marketplace:bid_message";
+      type: "marketplace:hub_verified";
       payload: {
-        bidId: string;
+        postId: string;
+        hubId: string;
+        collectorId: string;
+      };
+    }
+  | {
+      type: "marketplace:pickup_message";
+      payload: {
         postId: string;
         senderId: string;
         recipientId: string;
@@ -102,12 +101,18 @@ export type RealtimeEvent =
       };
     }
   | {
-      type: "marketplace:bid_messages_read";
+      type: "marketplace:pickup_messages_read";
       payload: {
-        bidId: string;
         postId: string;
         readerId: string;
         recipientId: string;
+      };
+    }
+  | {
+      type: "rewards:updated";
+      payload: {
+        userId: string;
+        rewardPoints: number;
       };
     }
   | {
@@ -123,7 +128,10 @@ export type RealtimeEvent =
           | "overview"
           | "posts"
           | "reports"
-          | "recyclers"
+          | "collectors"
+          | "hubs"
+          | "rewards"
+          | "redemptions"
           | "users"
           | "disputes"
           | "rates"
@@ -143,13 +151,12 @@ export type RtdbSignalTarget =
     }
   | {
       path: `/signals/users/${string}.json`;
-      body: { type: "notifications:new"; ts: number };
+      body: { type: "notifications:new" | "rewards:updated"; ts: number };
     }
   | {
       path: `/signals/chats/${string}.json`;
       body: {
-        type: "marketplace:bid_message" | "marketplace:bid_messages_read";
-        bidId: string;
+        type: "marketplace:pickup_message" | "marketplace:pickup_messages_read";
         postId: string;
         ts: number;
       };
@@ -321,9 +328,9 @@ export function mapEventToRtdbSignal(
           ts,
         },
       };
-    case "marketplace:bid_created":
-    case "marketplace:bid_accepted":
+    case "marketplace:pickup_claimed":
     case "marketplace:pickup_updated":
+    case "marketplace:hub_verified":
       return {
         path: "/signals/marketplace.json",
         body: {
@@ -332,14 +339,21 @@ export function mapEventToRtdbSignal(
           ts,
         },
       };
-    case "marketplace:bid_message":
-    case "marketplace:bid_messages_read":
+    case "marketplace:pickup_message":
+    case "marketplace:pickup_messages_read":
       return {
         path: `/signals/chats/${encodeURIComponent(event.payload.recipientId)}.json`,
         body: {
           type: event.type,
-          bidId: event.payload.bidId,
           postId: event.payload.postId,
+          ts,
+        },
+      };
+    case "rewards:updated":
+      return {
+        path: `/signals/users/${encodeURIComponent(event.payload.userId)}.json`,
+        body: {
+          type: "rewards:updated",
           ts,
         },
       };

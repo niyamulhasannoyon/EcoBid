@@ -77,10 +77,10 @@ export function CommentItem({
   };
 
   const roleBadgeLabel =
-    comment.author.role === "RECYCLER"
-      ? comment.author.isVerifiedRecycler
-        ? "Verified Recycler"
-        : "Recycler"
+    comment.author.role === "COLLECTOR"
+      ? comment.author.isVerifiedCollector
+        ? "Verified Collector"
+        : "Collector"
       : comment.author.role === "ADMIN"
         ? "Moderator"
         : "Household";
@@ -112,12 +112,12 @@ export function CommentItem({
               ) : null}
               <span
                 className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                  comment.author.isVerifiedRecycler
+                  comment.author.isVerifiedCollector
                     ? "bg-ledger-forest/12 text-ledger-accentInk"
                     : "bg-ledger-surface text-ledger-secondary"
                 }`}
               >
-                {comment.author.isVerifiedRecycler ? (
+                {comment.author.isVerifiedCollector ? (
                   <BadgeCheck size={10} aria-hidden="true" />
                 ) : null}
                 {roleBadgeLabel}

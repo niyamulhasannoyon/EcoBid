@@ -48,16 +48,17 @@ export async function GET(request: NextRequest) {
 
       const unsubscribe = subscribeRealtimeEvents((event: RealtimeEvent) => {
         if (
-          event.type === "notifications:new" &&
+          (event.type === "notifications:new" ||
+            event.type === "rewards:updated") &&
           event.payload.userId !== auth.userId
         ) {
           return;
         }
         if (
-          (event.type === "marketplace:bid_message" &&
+          (event.type === "marketplace:pickup_message" &&
             event.payload.senderId !== auth.userId &&
             event.payload.recipientId !== auth.userId) ||
-          (event.type === "marketplace:bid_messages_read" &&
+          (event.type === "marketplace:pickup_messages_read" &&
             event.payload.readerId !== auth.userId &&
             event.payload.recipientId !== auth.userId)
         ) {

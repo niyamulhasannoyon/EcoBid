@@ -6,10 +6,14 @@ import {
   successResponse,
   validationErrorResponse,
 } from "@/lib/api-response";
+import { getUnreadChatCountsByPostIds } from "@/lib/chat-service";
 import { prisma } from "@/lib/db";
-import { getUnreadChatCountsByBidIds, recordBidSystemEvent } from "@/lib/chat-service";
+import {
+  getRateAndRewardLookup,
+  startPickupForPost,
+  toMarketplaceErrorResponse,
+} from "@/lib/marketplace-service";
 import { fullPostInclude, serializeWastePost } from "@/lib/post-serializer";
-import { sendPushToUser } from "@/lib/push-notifications";
 import { publishRealtimeEvent } from "@/lib/realtime-bus";
 import { authenticateRequest } from "@/lib/server-auth";
 
@@ -26,14 +30,15 @@ export async function GET(
 
   const { id } = await context.params;
   try {
-    const post = await prisma.wastePost.findUnique({
-      where: { id },
-      include: fullPostInclude,
-    });
+    const [post, lookup] = await Promise.all([
+      prisma.wastePost.findUnique({
+        where: { id },
+        include: fullPostInclude,
+      }),
+      getRateAndRewardLookup(),
+    ]);
     if (!post) return errorResponse("NOT_FOUND", "Listing not found.", 404);
 
-    // Legacy full-post detail endpoint stays owner-scoped for HOUSEHOLD (exposes full bids & OTP);
-    // cross-user post inspection uses GET /api/community/posts/[id] via serializeFeedPost().
     if (auth.user.role === "HOUSEHOLD" && post.sellerId !== auth.user.id) {
       return errorResponse(
         "FORBIDDEN",
@@ -43,10 +48,9 @@ export async function GET(
     }
 
     if (
-      auth.user.role === "RECYCLER" &&
+      auth.user.role === "COLLECTOR" &&
       post.status !== "OPEN" &&
-      post.acceptedBid?.recyclerId !== auth.user.id &&
-      !post.bids.some((b) => b.recyclerId === auth.user.id)
+      post.assignedCollectorId !== auth.user.id
     ) {
       return errorResponse(
         "FORBIDDEN",
@@ -55,23 +59,18 @@ export async function GET(
       );
     }
 
-    const relevantBidIds =
-      auth.user.role === "HOUSEHOLD"
-        ? post.bids.map((b) => b.id)
-        : post.bids
-            .filter((b) => b.recyclerId === auth.user.id)
-            .map((b) => b.id);
-    const unreadChatMap = await getUnreadChatCountsByBidIds(
-      relevantBidIds,
-      auth.user.id,
-    );
+    const unreadChatMap = post.assignedCollectorId
+      ? await getUnreadChatCountsByPostIds([post.id], auth.user.id)
+      : undefined;
 
     return successResponse({
       post: serializeWastePost(post, {
         userId: auth.user.id,
+        role: auth.user.role,
         lat: auth.user.lat,
         lng: auth.user.lng,
         unreadChatMap,
+        lookup,
       }),
     });
   } catch (error) {
@@ -107,102 +106,78 @@ export async function PATCH(
 
   const { id } = await context.params;
   try {
-    const existing = await prisma.wastePost.findUnique({
-      where: { id },
-      include: { acceptedBid: true },
-    });
-
-    if (!existing) return errorResponse("NOT_FOUND", "Listing not found.", 404);
-
     if (parsed.data.status === "CANCELLED") {
-      if (existing.sellerId !== auth.user.id) {
-        return errorResponse("FORBIDDEN", "Only the listing owner can cancel.", 403);
+      const existing = await prisma.wastePost.findUnique({
+        where: { id },
+        select: { id: true, sellerId: true, status: true },
+      });
+
+      if (!existing) {
+        return errorResponse("NOT_FOUND", "Listing not found.", 404);
       }
-      if (existing.status !== "OPEN") {
+      if (existing.sellerId !== auth.user.id) {
+        return errorResponse(
+          "FORBIDDEN",
+          "Only the listing owner can cancel.",
+          403,
+        );
+      }
+      if (
+        existing.status !== "OPEN" &&
+        existing.status !== "COLLECTOR_ASSIGNED"
+      ) {
         return errorResponse(
           "INVALID_STATUS",
-          "Only open listings can be cancelled.",
+          "Only open or assigned listings before pickup starts can be cancelled.",
           400,
         );
       }
 
-      const updated = await prisma.$transaction(async (tx) => {
-        await tx.bid.updateMany({
-          where: { postId: id, status: "PENDING" },
-          data: { status: "REJECTED" },
-        });
-        return tx.wastePost.update({
+      const [updated, lookup] = await Promise.all([
+        prisma.wastePost.update({
           where: { id },
           data: { status: "CANCELLED" },
           include: fullPostInclude,
-        });
+        }),
+        getRateAndRewardLookup(),
+      ]);
+
+      publishRealtimeEvent({
+        type: "marketplace:pickup_updated",
+        payload: { postId: id, status: "CANCELLED" },
       });
 
       return successResponse({
         post: serializeWastePost(updated, {
           userId: auth.user.id,
+          role: auth.user.role,
           lat: auth.user.lat,
           lng: auth.user.lng,
+          lookup,
         }),
       });
     }
 
     // PICKUP_IN_PROGRESS
-    if (
-      auth.user.role !== "RECYCLER" ||
-      existing.acceptedBid?.recyclerId !== auth.user.id
-    ) {
+    if (auth.user.role !== "COLLECTOR") {
       return errorResponse(
         "FORBIDDEN",
-        "Only the accepted recycler can start pickup.",
+        "Only the assigned collector can start pickup.",
         403,
       );
     }
-    if (existing.status !== "BID_ACCEPTED") {
-      return errorResponse(
-        "INVALID_STATUS",
-        "Pickup can only start after a bid is accepted.",
-        400,
-      );
-    }
 
-    const updated = await prisma.wastePost.update({
-      where: { id },
-      data: { status: "PICKUP_IN_PROGRESS" },
-      include: fullPostInclude,
+    const result = await startPickupForPost({
+      postId: id,
+      collectorId: auth.user.id,
+      viewerLat: auth.user.lat,
+      viewerLng: auth.user.lng,
     });
 
-    if (existing.acceptedBid) {
-      await recordBidSystemEvent(prisma, {
-        bidId: existing.acceptedBid.id,
-        senderId: auth.user.id,
-        body: "Pickup started — recycler is on the way",
-      });
-    }
-
-    publishRealtimeEvent({
-      type: "marketplace:pickup_updated",
-      payload: { postId: id, status: "PICKUP_IN_PROGRESS" },
-    });
-
-    if (updated.sellerId !== auth.user.id) {
-      void sendPushToUser({
-        userId: updated.sellerId,
-        title: "Pickup In Progress",
-        body: `${auth.user.fullName} is on the way to pick up "${updated.title}".`,
-        url: `/dashboard/household/posts/${id}`,
-        data: { type: "PICKUP_IN_PROGRESS", postId: id },
-      });
-    }
-
-    return successResponse({
-      post: serializeWastePost(updated, {
-        userId: auth.user.id,
-        lat: auth.user.lat,
-        lng: auth.user.lng,
-      }),
-    });
+    return successResponse(result);
   } catch (error) {
+    const handled = toMarketplaceErrorResponse(error);
+    if (handled) return handled;
     console.error("Failed to update post:", getErrorMessage(error));
     return errorResponse("POST_UPDATE_FAILED", "Unable to update listing.", 500);
   }

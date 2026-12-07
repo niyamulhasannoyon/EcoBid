@@ -424,11 +424,11 @@ export function LoginForm({
             <span>{t.roles.HOUSEHOLD}</span>
           </Link>
           <Link
-            href="/register?role=RECYCLER"
+            href="/register?role=COLLECTOR"
             className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-ledger-border bg-ledger-recessed/60 px-3 text-xs font-semibold text-ledger-secondary transition hover:border-ledger-forest/35 hover:bg-ledger-surface hover:text-ledger-ink active:scale-[0.98]"
           >
             <Recycle size={14} className="text-ledger-accentInk" aria-hidden="true" />
-            <span>{t.roles.RECYCLER}</span>
+            <span>{t.roles.COLLECTOR}</span>
           </Link>
         </div>
       </div>

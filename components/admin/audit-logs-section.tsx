@@ -18,7 +18,11 @@ const TARGET_TYPES = [
   "COMMENT",
   "LIKE",
   "REPORT",
-  "RECYCLER",
+  "COLLECTOR",
+  "Hub",
+  "BulkSaleBatch",
+  "RewardBenefit",
+  "RewardRedemption",
   "DISPUTE",
 ] as const;
 

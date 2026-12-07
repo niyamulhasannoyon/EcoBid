@@ -1,8 +1,8 @@
 import type { UserRole } from "@/types/auth";
-import type { BidStatus, PostStatus, WasteCategory } from "@/types/marketplace";
+import type { PostStatus, WasteCategory } from "@/types/marketplace";
 
 export type FeedSort = "newest" | "relevance" | "nearby" | "engaged" | "weight";
-export type FeedStatusFilter = "ALL" | "OPEN" | "SOLD";
+export type FeedStatusFilter = "ALL" | "OPEN" | "COMPLETED";
 export type CommentSort = "newest" | "top";
 export type CommentStatus = "VISIBLE" | "HIDDEN" | "DELETED";
 export type ReportTargetType = "POST" | "COMMENT";
@@ -19,11 +19,14 @@ export type NotificationType =
   | "POST_COMMENTED"
   | "COMMENT_REPLIED"
   | "POST_LIKED"
-  | "NEW_BID"
-  | "BID_ACCEPTED"
-  | "POST_SOLD"
+  | "PICKUP_CLAIMED"
+  | "PICKUP_STARTED"
+  | "PICKUP_COLLECTED"
+  | "HUB_VERIFIED"
+  | "POINTS_EARNED"
+  | "REDEMPTION_UPDATED"
   | "MODERATION_WARNING"
-  | "NEW_BID_MESSAGE";
+  | "NEW_PICKUP_MESSAGE";
 
 export interface CommunitySellerSummary {
   id: string;
@@ -40,7 +43,7 @@ export interface CommunityCommentAuthor {
   id: string;
   displayName: string;
   role: UserRole;
-  isVerifiedRecycler: boolean;
+  isVerifiedCollector: boolean;
   businessName: string | null;
   initials: string;
   avatarUrl?: string | null;
@@ -68,31 +71,17 @@ export interface CommunityCommentItem {
   canDelete: boolean;
 }
 
-export interface CommunityBidSummary {
-  count: number;
-  topPricePerKg: number | null;
-  unreadChatCount?: number;
-}
-
-export interface CommunityMyBid {
-  id: string;
-  pricePerKg: number;
-  estimatedTotalBdt: number;
-  note: string | null;
-  pickupEta: string | null;
-  status: BidStatus;
-  createdAt: string;
-  updatedAt: string;
-  unreadChatCount?: number;
-}
-
 export interface CommunityPostItem {
   id: string;
   sellerId: string;
+  assignedCollectorId: string | null;
   category: WasteCategory;
   title: string;
   description: string;
   estimatedWeightKg: number;
+  estimatedRateBdt: number;
+  estimatedValueBdt: number;
+  estimatedPoints: number;
   photos: string[];
   area: string;
   pickupWindow: string;
@@ -105,18 +94,18 @@ export interface CommunityPostItem {
   viewerHasLiked: boolean;
   viewerHasSaved: boolean;
   seller: CommunitySellerSummary;
-  bidSummary: CommunityBidSummary;
-  myBid: CommunityMyBid | null;
   recentComments: CommunityCommentItem[];
   isOwner: boolean;
+  isAssignedCollector: boolean;
+  unreadChatCount?: number;
 }
 
 export interface NotificationItem {
   id: string;
   type: NotificationType;
   postId: string | null;
-  bidId?: string | null;
   commentId: string | null;
+  actorId?: string | null;
   readAt: string | null;
   createdAt: string;
   actorDisplayName: string | null;
@@ -155,8 +144,7 @@ export interface AnonymizedTeaserItem {
   area: string;
   estimatedWeightKg: number;
   pickupWindow: string;
-  topPricePerKg: number | null;
-  bidCount: number;
+  estimatedRateBdt: number;
   likeCount: number;
   commentCount: number;
   createdAt: string;

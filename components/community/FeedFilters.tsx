@@ -237,24 +237,24 @@ export function FeedFilters({
           },
         ]
       : []),
-    { value: "newest", label: t.recycler.sortNewest, shortLabel: t.recycler.sortNewest },
+    { value: "newest", label: t.collector.sortNewest, shortLabel: t.collector.sortNewest },
     {
       value: "nearby",
-      label: t.recycler.sortNearest,
-      shortLabel: lang === "bn" ? "কাছে" : t.recycler.sortNearest,
+      label: t.collector.sortNearest,
+      shortLabel: lang === "bn" ? "কাছে" : t.collector.sortNearest,
     },
     {
       value: "engaged",
       label: lang === "bn" ? "সর্বাধিক সক্রিয়" : "Most engaged",
       shortLabel: lang === "bn" ? "সক্রিয়" : "Engaged",
     },
-    { value: "weight", label: t.recycler.sortHeaviest, shortLabel: t.recycler.sortHeaviest },
+    { value: "weight", label: t.collector.sortHeaviest, shortLabel: t.collector.sortHeaviest },
   ];
 
   const statusOptions: Array<{ value: FeedStatusFilter; label: string }> = [
     { value: "ALL", label: t.community.filterAll },
     { value: "OPEN", label: t.community.filterOpen },
-    { value: "SOLD", label: t.community.filterSold },
+    { value: "COMPLETED", label: t.community.filterSold },
   ];
 
   const activeFilterCount =
@@ -263,7 +263,7 @@ export function FeedFilters({
     (savedOnly ? 1 : 0);
 
   const currentSortLabel =
-    sortOptions.find((opt) => opt.value === sort)?.shortLabel ?? t.recycler.sortNewest;
+    sortOptions.find((opt) => opt.value === sort)?.shortLabel ?? t.collector.sortNewest;
 
   const hasNonDefaultControls =
     statusFilter !== defaultStatus ||
@@ -343,7 +343,7 @@ export function FeedFilters({
                       }
                     }
                   }}
-                  placeholder={t.recycler.searchPlaceholder}
+                  placeholder={t.collector.searchPlaceholder}
                   aria-label={t.common.search}
                   role="combobox"
                   aria-expanded={dropdownOpen}

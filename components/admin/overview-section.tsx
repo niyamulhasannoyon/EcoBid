@@ -4,24 +4,24 @@ import { ArrowUpRight } from "lucide-react";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PAYMENT_METHOD_LABELS, WASTE_CATEGORY_META } from "@/lib/constants";
+import { WASTE_CATEGORY_META } from "@/lib/constants";
 import type {
   AdminSection,
   AdminStats,
   CategoryBreakdownItem,
-  RecentTransactionItem,
+  RecentCollectionItem,
 } from "@/components/admin/admin-types";
 
 export function OverviewSection({
   stats,
   categoryBreakdown,
-  recentTransactions,
+  recentCollections,
   loading,
   onNavigate,
 }: {
   stats: AdminStats;
   categoryBreakdown: CategoryBreakdownItem[];
-  recentTransactions: RecentTransactionItem[];
+  recentCollections: RecentCollectionItem[];
   loading: boolean;
   onNavigate: (section: AdminSection) => void;
 }) {
@@ -38,9 +38,19 @@ export function OverviewSection({
       section: "reports" as AdminSection,
     },
     {
-      count: stats.pendingRecyclers,
-      label: t.admin.overview.pendingRecyclers,
-      section: "recyclers" as AdminSection,
+      count: stats.pendingCollectors,
+      label: t.admin.overview.pendingCollectors,
+      section: "collectors" as AdminSection,
+    },
+    {
+      count: stats.pendingHubIntake,
+      label: t.admin.overview.pendingHubIntakes,
+      section: "hubs" as AdminSection,
+    },
+    {
+      count: stats.pendingRedemptions,
+      label: t.admin.overview.pendingRedemptions,
+      section: "rewards" as AdminSection,
     },
     {
       count: stats.openDisputes,
@@ -75,36 +85,38 @@ export function OverviewSection({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-xl bg-ledger-recessed p-5">
           <p className="text-xs text-ledger-secondary">
-            {lang === "bn" ? "মোট লেনদেন" : "Total volume"}
+            {t.admin.overview.bulkRevenueBdt}
           </p>
           <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-ledger-forest">
-            ৳{stats.totalGmvBdt.toLocaleString("en-BD")}
+            ৳{stats.totalBulkRevenueBdt.toLocaleString("en-BD")}
           </p>
           <p className="mt-1 font-mono text-xs tabular-nums text-ledger-muted">
-            {stats.completedPickups} {t.admin.overview.completedPickups}
+            {stats.totalBulkSalesKg} kg ({stats.totalBulkSalesCount} batches)
           </p>
         </div>
 
         <div className="rounded-xl bg-ledger-recessed p-5">
           <p className="text-xs text-ledger-secondary">
-            {lang === "bn" ? "রিসাইকেলড ওজন" : "Recycled weight"}
+            {t.admin.overview.hubStockKg}
           </p>
           <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-ledger-ink">
-            {stats.totalVolumeKg.toLocaleString("en-BD")} {t.common.kg}
+            {stats.totalHubStockKg.toLocaleString("en-BD")} {t.common.kg}
           </p>
           <p className="mt-1 text-xs text-ledger-muted">
-            {lang === "bn" ? "যাচাইকৃত ওজন" : "Verified weight"}
+            {stats.pendingHubIntake} {t.admin.overview.pendingHubIntakes}
           </p>
         </div>
 
         <div className="rounded-xl bg-ledger-recessed p-5">
-          <p className="text-xs text-ledger-secondary">{t.admin.sections.posts}</p>
+          <p className="text-xs text-ledger-secondary">
+            {lang === "bn" ? "পয়েন্ট ইস্যু বনাম রিডিম" : "Points Issued / Redeemed"}
+          </p>
           <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-ledger-ink">
-            {stats.totalPosts}
+            {stats.totalPointsIssued.toLocaleString()} /{" "}
+            {stats.totalPointsRedeemed.toLocaleString()}
           </p>
           <p className="mt-1 font-mono text-xs tabular-nums text-ledger-muted">
-            {stats.openPosts} {t.common.open} · {stats.activePickups}{" "}
-            {t.statuses.ACTIVE}
+            {stats.pendingRedemptions} {t.admin.overview.pendingRedemptions}
           </p>
         </div>
 
@@ -114,8 +126,8 @@ export function OverviewSection({
             {stats.totalUsers}
           </p>
           <p className="mt-1 font-mono text-xs tabular-nums text-ledger-muted">
-            {stats.householdCount} {t.roles.HOUSEHOLD} · {stats.verifiedRecyclers}/
-            {stats.recyclerCount} {t.roles.RECYCLER}
+            {stats.householdCount} {t.roles.HOUSEHOLD} · {stats.verifiedCollectors}/
+            {stats.collectorCount} {t.roles.COLLECTOR}
           </p>
         </div>
       </div>
@@ -151,15 +163,15 @@ export function OverviewSection({
 
         <button
           type="button"
-          onClick={() => onNavigate("posts")}
+          onClick={() => onNavigate("hubs")}
           className="rounded-xl border border-ledger-border bg-ledger-surface p-4 text-left transition hover:bg-ledger-recessed"
         >
-          <p className="text-xs text-ledger-secondary">Marketplace bids</p>
+          <p className="text-xs text-ledger-secondary">Collected Volume</p>
           <p className="mt-1 font-mono text-xl font-bold tabular-nums text-ledger-ink">
-            {stats.totalBids}
+            {stats.totalVolumeKg} kg
           </p>
           <p className="mt-1 font-mono text-[11px] tabular-nums text-ledger-muted">
-            {stats.hiddenPosts} hidden posts
+            {stats.completedPickups} completed · {stats.hiddenPosts} hidden
           </p>
         </button>
 
@@ -262,7 +274,7 @@ export function OverviewSection({
             </button>
           </div>
 
-          {recentTransactions.length === 0 ? (
+          {recentCollections.length === 0 ? (
             <div className="p-6">
               <EmptyState
                 title="No completed pickups"
@@ -287,38 +299,38 @@ export function OverviewSection({
                       Amount
                     </th>
                     <th scope="col" className="px-4 py-3 font-medium">
-                      Method
+                      Points
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-ledger-border">
-                  {recentTransactions.map((tx) => (
+                  {recentCollections.map((col) => (
                     <tr
-                      key={tx.id}
+                      key={col.id}
                       className="transition hover:bg-ledger-recessed/50"
                     >
                       <td className="px-4 py-3">
                         <p className="font-semibold text-ledger-ink">
-                          {tx.postTitle}
+                          {col.postTitle}
                         </p>
                         <p className="mt-0.5 text-[11px] text-ledger-muted">
-                          {WASTE_CATEGORY_META[tx.category].shortLabel} · {tx.area}
+                          {WASTE_CATEGORY_META[col.category].shortLabel} · {col.area}
                         </p>
                       </td>
                       <td className="px-4 py-3">
-                        <p className="text-ledger-ink">{tx.sellerName}</p>
+                        <p className="text-ledger-ink">{col.sellerName}</p>
                         <p className="text-[11px] text-ledger-muted">
-                          → {tx.recyclerName}
+                          → {col.collectorName}
                         </p>
                       </td>
                       <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-ledger-ink">
-                        {tx.actualWeightKg} kg
+                        {col.hubVerifiedWeightKg ?? col.actualWeightKg} kg
                       </td>
                       <td className="px-4 py-3 text-right font-mono font-bold tabular-nums text-ledger-forest">
-                        ৳{Math.round(tx.totalAmountBdt).toLocaleString("en-BD")}
+                        ৳{Math.round(col.totalValueBdt).toLocaleString("en-BD")}
                       </td>
-                      <td className="px-4 py-3 text-ledger-secondary">
-                        {PAYMENT_METHOD_LABELS[tx.paymentMethod] ?? tx.paymentMethod}
+                      <td className="px-4 py-3 font-mono text-xs text-amber-600 dark:text-amber-400">
+                        +{col.householdPointsAwarded} / +{col.collectorPointsAwarded}
                       </td>
                     </tr>
                   ))}

@@ -56,19 +56,18 @@ export async function GET(
         seller: {
           select: { id: true, fullName: true, phone: true, area: true },
         },
-        bids: {
-          orderBy: { createdAt: "desc" },
-          include: {
-            recycler: {
-              select: {
-                id: true,
-                fullName: true,
-                phone: true,
-                recycler: { select: { businessName: true } },
-              },
-            },
+        assignedCollector: {
+          select: {
+            id: true,
+            fullName: true,
+            phone: true,
+            collector: { select: { businessName: true } },
           },
         },
+        assignedHub: {
+          select: { id: true, name: true, area: true },
+        },
+        collectionRecord: true,
         comments: {
           orderBy: { createdAt: "desc" },
           include: {
@@ -123,16 +122,17 @@ export async function GET(
         photos: post.photos,
         createdAt: post.createdAt.toISOString(),
         seller: post.seller,
-        bids: post.bids.map((b) => ({
-          id: b.id,
-          pricePerKg: b.pricePerKg,
-          estimatedTotalBdt: b.estimatedTotalBdt,
-          note: b.note,
-          pickupEta: b.pickupEta,
-          status: b.status,
-          createdAt: b.createdAt.toISOString(),
-          recycler: b.recycler,
-        })),
+        assignedCollector: post.assignedCollector,
+        assignedHub: post.assignedHub,
+        collectionRecord: post.collectionRecord
+          ? {
+              ...post.collectionRecord,
+              otpVerifiedAt: post.collectionRecord.otpVerifiedAt.toISOString(),
+              hubVerifiedAt:
+                post.collectionRecord.hubVerifiedAt?.toISOString() ?? null,
+              createdAt: post.collectionRecord.createdAt.toISOString(),
+            }
+          : null,
         comments: post.comments.map((c) => ({
           id: c.id,
           parentId: c.parentId,

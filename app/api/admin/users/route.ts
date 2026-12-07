@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 
     if (
       roleParam === "HOUSEHOLD" ||
-      roleParam === "RECYCLER" ||
+      roleParam === "COLLECTOR" ||
       roleParam === "ADMIN"
     ) {
       where.role = roleParam as UserRole;
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
         { email: { contains: query, mode: "insensitive" } },
         { area: { contains: query, mode: "insensitive" } },
         {
-          recycler: {
+          collector: {
             businessName: { contains: query, mode: "insensitive" },
           },
         },
@@ -66,19 +66,21 @@ export async function GET(request: NextRequest) {
           ratingCount: true,
           isSuspended: true,
           commentBannedUntil: true,
+          rewardPoints: true,
           createdAt: true,
-          recycler: {
+          collector: {
             select: {
               id: true,
               businessName: true,
               verificationStatus: true,
               serviceRadiusKm: true,
+              assignedHubId: true,
             },
           },
           _count: {
             select: {
               wastePosts: true,
-              bids: true,
+              assignedPickups: true,
               disputes: true,
               postComments: true,
               postLikes: true,

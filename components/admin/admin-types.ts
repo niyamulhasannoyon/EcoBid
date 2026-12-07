@@ -1,14 +1,16 @@
+import type { VehicleType } from "@/types/auth";
 import type {
   DisputeItem,
   MarketRateItem,
-  PaymentMethod,
   PostStatus,
   WasteCategory,
 } from "@/types/marketplace";
 
 export type AdminSection =
   | "overview"
-  | "recyclers"
+  | "collectors"
+  | "hubs"
+  | "rewards"
   | "posts"
   | "community"
   | "reports"
@@ -18,13 +20,17 @@ export type AdminSection =
   | "rates"
   | "audit";
 
-export interface AdminRecyclerRecord {
+export interface AdminCollectorRecord {
   id: string;
   userId: string;
   businessName: string;
   nidNumber: string;
   nidPhotoUrl: string | null;
   serviceRadiusKm: number;
+  assignedHubId: string | null;
+  assignedHub: { id: string; name: string; area: string } | null;
+  vehicleType: VehicleType;
+  isAvailable: boolean;
   verificationStatus: "PENDING" | "VERIFIED" | "REJECTED";
   verifiedAt: string | null;
   createdAt: string;
@@ -36,6 +42,7 @@ export interface AdminRecyclerRecord {
     area: string;
     ratingAvg: number;
     ratingCount: number;
+    rewardPoints: number;
     createdAt?: string;
   };
 }
@@ -51,16 +58,25 @@ export interface AdminStats {
   totalPosts: number;
   openPosts: number;
   activePickups: number;
+  pendingHubIntake: number;
   cancelledPosts: number;
   completedPickups: number;
+  totalCollections: number;
   hiddenPosts: number;
   totalVolumeKg: number;
-  totalGmvBdt: number;
+  totalValueBdt: number;
+  totalHubStockKg: number;
+  totalBulkSalesCount: number;
+  totalBulkSalesKg: number;
+  totalBulkRevenueBdt: number;
+  totalPointsIssued: number;
+  totalPointsRedeemed: number;
+  pendingRedemptions: number;
   totalUsers: number;
   householdCount: number;
-  recyclerCount: number;
-  verifiedRecyclers: number;
-  pendingRecyclers: number;
+  collectorCount: number;
+  verifiedCollectors: number;
+  pendingCollectors: number;
   suspendedUsers: number;
   mutedUsers: number;
   openDisputes: number;
@@ -70,7 +86,6 @@ export interface AdminStats {
   hiddenComments: number;
   totalPostLikes: number;
   totalCommentLikes: number;
-  totalBids: number;
 }
 
 export interface CategoryBreakdownItem {
@@ -79,31 +94,36 @@ export interface CategoryBreakdownItem {
   completedCount: number;
   totalWeightKg: number;
   totalAmountBdt: number;
+  hubAvailableKg: number;
 }
 
-export interface RecentTransactionItem {
+export interface RecentCollectionItem {
   id: string;
   postId: string;
   postTitle: string;
+  postStatus: PostStatus;
   category: WasteCategory;
   area: string;
   sellerName: string;
-  recyclerName: string;
+  collectorName: string;
+  hubName: string | null;
   actualWeightKg: number;
-  pricePerKg: number;
-  totalAmountBdt: number;
-  paymentMethod: PaymentMethod;
-  completedAt: string;
+  hubVerifiedWeightKg: number | null;
+  ratePerKgBdt: number;
+  totalValueBdt: number;
+  householdPointsAwarded: number;
+  collectorPointsAwarded: number;
+  createdAt: string;
 }
 
 export interface AdminOverviewResponse {
-  recyclers: AdminRecyclerRecord[];
+  collectors: AdminCollectorRecord[];
   rates: MarketRateItem[];
   disputes: DisputeItem[];
   passwordResets: PasswordResetRecord[];
   stats: AdminStats;
   categoryBreakdown: CategoryBreakdownItem[];
-  recentTransactions: RecentTransactionItem[];
+  recentCollections: RecentCollectionItem[];
 }
 
 export interface AdminUserRecord {
@@ -112,21 +132,23 @@ export interface AdminUserRecord {
   phone: string;
   email: string;
   area: string;
-  role: "HOUSEHOLD" | "RECYCLER" | "ADMIN";
+  role: "HOUSEHOLD" | "COLLECTOR" | "ADMIN";
   ratingAvg: number;
   ratingCount: number;
+  rewardPoints?: number;
   isSuspended?: boolean;
   commentBannedUntil?: string | null;
   createdAt: string;
-  recycler: {
+  collector: {
     id: string;
     businessName: string;
     verificationStatus: "PENDING" | "VERIFIED" | "REJECTED";
     serviceRadiusKm: number;
+    assignedHubId?: string | null;
   } | null;
   _count: {
     wastePosts: number;
-    bids: number;
+    assignedPickups: number;
     disputes: number;
     postComments?: number;
     postLikes?: number;
@@ -155,25 +177,28 @@ export interface AdminPostRecord {
     phone: string;
     area: string;
   };
-  acceptedBid: {
+  assignedCollector: {
     id: string;
-    pricePerKg: number;
-    estimatedTotalBdt: number;
-    recycler: {
-      id: string;
-      fullName: string;
-      phone: string;
-      recycler: { businessName: string } | null;
-    };
+    fullName: string;
+    phone: string;
+    collector: { businessName: string } | null;
   } | null;
-  transaction: {
+  assignedHub: {
+    id: string;
+    name: string;
+    area: string;
+  } | null;
+  collectionRecord: {
     id: string;
     actualWeightKg: number;
-    totalAmountBdt: number;
-    paymentMethod: PaymentMethod;
-    completedAt: string;
+    hubVerifiedWeightKg: number | null;
+    ratePerKgBdt: number;
+    totalValueBdt: number;
+    householdPointsAwarded: number;
+    collectorPointsAwarded: number;
+    otpVerifiedAt: string;
+    hubVerifiedAt: string | null;
   } | null;
-  bidCount: number;
   disputeCount: number;
 }
 
@@ -193,25 +218,29 @@ export interface AdminUserDetail {
   area: string;
   lat: number | null;
   lng: number | null;
-  role: "HOUSEHOLD" | "RECYCLER" | "ADMIN";
+  role: "HOUSEHOLD" | "COLLECTOR" | "ADMIN";
   ratingAvg: number;
   ratingCount: number;
+  rewardPoints?: number;
+  lifetimePointsEarned?: number;
   isSuspended: boolean;
   commentBannedUntil: string | null;
   createdAt: string;
   updatedAt: string;
-  recycler: {
+  collector: {
     id: string;
     businessName: string;
     nidNumber: string;
     nidPhotoUrl: string | null;
     serviceRadiusKm: number;
+    assignedHubId: string | null;
+    vehicleType: VehicleType;
     verificationStatus: "PENDING" | "VERIFIED" | "REJECTED";
     verifiedAt: string | null;
   } | null;
   counts: {
     wastePosts: number;
-    bids: number;
+    assignedPickups: number;
     postComments: number;
     postLikes: number;
     commentLikes: number;
@@ -240,13 +269,12 @@ export interface AdminUserDetail {
     createdAt: string;
     post: { id: string; title: string };
   }>;
-  recentBids: Array<{
+  recentPickups: Array<{
     id: string;
-    pricePerKg: number;
-    estimatedTotalBdt: number;
-    status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+    title: string;
+    status: PostStatus;
+    estimatedWeightKg: number;
     createdAt: string;
-    post: { id: string; title: string; status: PostStatus };
   }>;
   recentLikes: Array<{
     id: string;
@@ -269,7 +297,7 @@ export interface AdminCommentRecord {
     id: string;
     fullName: string;
     phone: string;
-    role: "HOUSEHOLD" | "RECYCLER" | "ADMIN";
+    role: "HOUSEHOLD" | "COLLECTOR" | "ADMIN";
     isSuspended: boolean;
     commentBannedUntil: string | null;
   };
@@ -289,7 +317,7 @@ export interface AdminLikeRecord {
     id: string;
     fullName: string;
     phone: string;
-    role: "HOUSEHOLD" | "RECYCLER" | "ADMIN";
+    role: "HOUSEHOLD" | "COLLECTOR" | "ADMIN";
   };
   target: {
     id: string;

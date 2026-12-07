@@ -3,15 +3,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { AuditLogsSection } from "@/components/admin/audit-logs-section";
+import { CollectorsSection } from "@/components/admin/collectors-section";
 import { CommunitySection } from "@/components/admin/community-section";
+import { HubInventorySection } from "@/components/admin/hub-inventory-section";
 import type {
+  AdminCollectorRecord,
   AdminOverviewResponse,
-  AdminRecyclerRecord,
   AdminSection,
   AdminStats,
   CategoryBreakdownItem,
   PasswordResetRecord,
-  RecentTransactionItem,
+  RecentCollectionItem,
 } from "@/components/admin/admin-types";
 import {
   DisputesSection,
@@ -20,8 +22,8 @@ import {
 } from "@/components/admin/moderation-sections";
 import { OverviewSection } from "@/components/admin/overview-section";
 import { PostsSection } from "@/components/admin/posts-section";
-import { RecyclersSection } from "@/components/admin/recyclers-section";
 import { ReportsSection } from "@/components/admin/reports-section";
+import { RewardsSection } from "@/components/admin/rewards-section";
 import { UsersSection } from "@/components/admin/users-section";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { useToast } from "@/components/ui/toast";
@@ -40,16 +42,25 @@ const INITIAL_STATS: AdminStats = {
   totalPosts: 0,
   openPosts: 0,
   activePickups: 0,
+  pendingHubIntake: 0,
   cancelledPosts: 0,
   completedPickups: 0,
+  totalCollections: 0,
   hiddenPosts: 0,
   totalVolumeKg: 0,
-  totalGmvBdt: 0,
+  totalValueBdt: 0,
+  totalHubStockKg: 0,
+  totalBulkSalesCount: 0,
+  totalBulkSalesKg: 0,
+  totalBulkRevenueBdt: 0,
+  totalPointsIssued: 0,
+  totalPointsRedeemed: 0,
+  pendingRedemptions: 0,
   totalUsers: 0,
   householdCount: 0,
-  recyclerCount: 0,
-  verifiedRecyclers: 0,
-  pendingRecyclers: 0,
+  collectorCount: 0,
+  verifiedCollectors: 0,
+  pendingCollectors: 0,
   suspendedUsers: 0,
   mutedUsers: 0,
   openDisputes: 0,
@@ -59,13 +70,13 @@ const INITIAL_STATS: AdminStats = {
   hiddenComments: 0,
   totalPostLikes: 0,
   totalCommentLikes: 0,
-  totalBids: 0,
 };
 
 export function AdminDashboard() {
   const { showToast } = useToast();
   const [activeSection, setActiveSection] = useState<AdminSection>("overview");
-  const [recyclers, setRecyclers] = useState<AdminRecyclerRecord[]>([]);
+  const [collectors, setCollectors] = useState<AdminCollectorRecord[]>([]);
+  const [hubs, setHubs] = useState<Array<{ id: string; name: string; area: string }>>([]);
   const [rates, setRates] = useState<MarketRateItem[]>([]);
   const [disputes, setDisputes] = useState<DisputeItem[]>([]);
   const [passwordResets, setPasswordResets] = useState<PasswordResetRecord[]>(
@@ -75,8 +86,8 @@ export function AdminDashboard() {
   const [categoryBreakdown, setCategoryBreakdown] = useState<
     CategoryBreakdownItem[]
   >([]);
-  const [recentTransactions, setRecentTransactions] = useState<
-    RecentTransactionItem[]
+  const [recentCollections, setRecentCollections] = useState<
+    RecentCollectionItem[]
   >([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -95,19 +106,26 @@ export function AdminDashboard() {
   const loadData = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     try {
-      const { response, result } = await apiFetch<AdminOverviewResponse>(
-        "/api/admin/overview",
-      );
+      const [{ response, result }, hubsRes] = await Promise.all([
+        apiFetch<AdminOverviewResponse>("/api/admin/overview"),
+        apiFetch<{ hubs: Array<{ id: string; name: string; area: string }> }>(
+          "/api/admin/hubs",
+        ),
+      ]);
+
+      if (hubsRes.response.ok && hubsRes.result.success && hubsRes.result.data) {
+        setHubs(hubsRes.result.data.hubs);
+      }
 
       if (response.ok && result.success && result.data) {
         const overview = result.data;
-        setRecyclers(overview.recyclers);
+        setCollectors(overview.collectors);
         setRates(overview.rates);
         setDisputes(overview.disputes);
         setPasswordResets(overview.passwordResets ?? []);
         setStats(overview.stats);
         setCategoryBreakdown(overview.categoryBreakdown ?? []);
-        setRecentTransactions(overview.recentTransactions ?? []);
+        setRecentCollections(overview.recentCollections ?? []);
         setLastSyncedAt(new Date());
 
         const drafts: Record<string, { min: string; max: string }> = {};
@@ -135,8 +153,8 @@ export function AdminDashboard() {
       event.type === "community:post_created" ||
       event.type === "community:post_updated" ||
       event.type === "community:post_deleted" ||
-      event.type === "marketplace:bid_created" ||
-      event.type === "marketplace:bid_accepted" ||
+      event.type === "marketplace:pickup_claimed" ||
+      event.type === "marketplace:hub_verified" ||
       event.type === "marketplace:pickup_updated"
     ) {
       void loadData(false);
@@ -158,13 +176,13 @@ export function AdminDashboard() {
   };
 
   const handleVerify = async (
-    recyclerProfileId: string,
+    collectorProfileId: string,
     status: "VERIFIED" | "REJECTED",
   ) => {
-    setBusyId(recyclerProfileId);
+    setBusyId(collectorProfileId);
     try {
       const { response } = await apiFetch(
-        `/api/admin/recyclers/${recyclerProfileId}`,
+        `/api/admin/collectors/${collectorProfileId}`,
         {
           method: "PATCH",
           body: JSON.stringify({ status }),
@@ -173,16 +191,38 @@ export function AdminDashboard() {
       if (response.ok) {
         void triggerHaptic(status === "VERIFIED" ? "success" : "warning");
         if (status === "VERIFIED") {
-          setJustConfirmedId(recyclerProfileId);
+          setJustConfirmedId(collectorProfileId);
           window.setTimeout(() => setJustConfirmedId(null), 2200);
         }
         showToast({
           title:
-            status === "VERIFIED" ? "Recycler approved" : "Recycler rejected",
+            status === "VERIFIED" ? "Collector approved" : "Collector rejected",
           tone: status === "VERIFIED" ? "success" : "ochre",
         });
       }
       await loadData();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleAssignHub = async (
+    collectorProfileId: string,
+    assignedHubId: string | null,
+  ) => {
+    setBusyId(collectorProfileId);
+    try {
+      const { response } = await apiFetch(
+        `/api/admin/collectors/${collectorProfileId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ assignedHubId }),
+        },
+      );
+      if (response.ok) {
+        showToast({ title: "Collector hub updated", tone: "success" });
+        await loadData();
+      }
     } finally {
       setBusyId(null);
     }
@@ -284,21 +324,31 @@ export function AdminDashboard() {
         <OverviewSection
           stats={stats}
           categoryBreakdown={categoryBreakdown}
-          recentTransactions={recentTransactions}
+          recentCollections={recentCollections}
           loading={loading}
           onNavigate={setActiveSection}
         />
       ) : null}
 
-      {activeSection === "recyclers" ? (
-        <RecyclersSection
-          recyclers={recyclers}
+      {activeSection === "collectors" ? (
+        <CollectorsSection
+          collectors={collectors}
+          hubs={hubs}
           loading={loading}
           busyId={busyId}
           justConfirmedId={justConfirmedId}
           onVerify={(id, status) => void handleVerify(id, status)}
+          onAssignHub={(id, hubId) => void handleAssignHub(id, hubId)}
           onInspectNid={(src, title) => setNidLightbox({ src, title })}
         />
+      ) : null}
+
+      {activeSection === "hubs" ? (
+        <HubInventorySection onChanged={() => void loadData()} />
+      ) : null}
+
+      {activeSection === "rewards" ? (
+        <RewardsSection onChanged={() => void loadData()} />
       ) : null}
 
       {activeSection === "posts" ? (

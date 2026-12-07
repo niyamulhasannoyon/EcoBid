@@ -17,16 +17,16 @@ export async function GET(request: NextRequest) {
 
   try {
     const [
-      recyclers,
+      collectors,
       rates,
       disputes,
       passwordResets,
       postCountsByStatus,
       userCountsByRole,
-      transactionAggregate,
-      recentTransactions,
+      collectionAggregate,
+      recentCollections,
       postsByCategory,
-      completedTransactionsByPost,
+      completedCollectionsByPost,
       openReportsCount,
       hiddenPostsCount,
       suspendedUsersCount,
@@ -35,10 +35,18 @@ export async function GET(request: NextRequest) {
       hiddenCommentsCount,
       totalPostLikesCount,
       totalCommentLikesCount,
-      totalBidsCount,
+      hubInventoryByCategory,
+      bulkSaleAggregate,
+      pointsIssuedAggregate,
+      pointsRedeemedAggregate,
+      pendingRedemptionsCount,
+      pendingHubIntakeCount,
     ] = await Promise.all([
-      prisma.recyclerProfile.findMany({
+      prisma.collectorProfile.findMany({
         include: {
+          assignedHub: {
+            select: { id: true, name: true, area: true },
+          },
           user: {
             select: {
               id: true,
@@ -48,6 +56,7 @@ export async function GET(request: NextRequest) {
               area: true,
               ratingAvg: true,
               ratingCount: true,
+              rewardPoints: true,
               createdAt: true,
             },
           },
@@ -84,16 +93,16 @@ export async function GET(request: NextRequest) {
         by: ["role"],
         _count: { _all: true },
       }),
-      prisma.pickupTransaction.aggregate({
+      prisma.collectionRecord.aggregate({
         _count: { _all: true },
         _sum: {
           actualWeightKg: true,
-          totalAmountBdt: true,
+          totalValueBdt: true,
         },
       }),
-      prisma.pickupTransaction.findMany({
-        take: 8,
-        orderBy: { completedAt: "desc" },
+      prisma.collectionRecord.findMany({
+        take: 10,
+        orderBy: { createdAt: "desc" },
         include: {
           post: {
             select: {
@@ -101,19 +110,19 @@ export async function GET(request: NextRequest) {
               title: true,
               category: true,
               area: true,
+              status: true,
               seller: { select: { id: true, fullName: true, phone: true } },
             },
           },
-          bid: {
+          collector: {
             select: {
-              recycler: {
-                select: {
-                  id: true,
-                  fullName: true,
-                  recycler: { select: { businessName: true } },
-                },
-              },
+              id: true,
+              fullName: true,
+              collector: { select: { businessName: true } },
             },
+          },
+          hub: {
+            select: { id: true, name: true },
           },
         },
       }),
@@ -122,10 +131,10 @@ export async function GET(request: NextRequest) {
         _count: { _all: true },
         _sum: { estimatedWeightKg: true },
       }),
-      prisma.pickupTransaction.findMany({
+      prisma.collectionRecord.findMany({
         select: {
           actualWeightKg: true,
-          totalAmountBdt: true,
+          totalValueBdt: true,
           post: { select: { category: true } },
         },
       }),
@@ -147,7 +156,35 @@ export async function GET(request: NextRequest) {
       }),
       prisma.postLike.count(),
       prisma.commentLike.count(),
-      prisma.bid.count(),
+      prisma.hubInventory.groupBy({
+        by: ["category"],
+        _sum: {
+          availableWeightKg: true,
+          totalCollectedKg: true,
+          totalSoldKg: true,
+        },
+      }),
+      prisma.bulkSaleBatch.aggregate({
+        _count: { _all: true },
+        _sum: {
+          weightSoldKg: true,
+          totalRevenueBdt: true,
+        },
+      }),
+      prisma.pointTransaction.aggregate({
+        where: { points: { gt: 0 } },
+        _sum: { points: true },
+      }),
+      prisma.pointTransaction.aggregate({
+        where: { type: "REDEEM_BENEFIT" },
+        _sum: { points: true },
+      }),
+      prisma.rewardRedemption.count({
+        where: { status: "PENDING" },
+      }),
+      prisma.wastePost.count({
+        where: { status: "COLLECTED" },
+      }),
     ]);
 
     rates.sort(
@@ -179,6 +216,7 @@ export async function GET(request: NextRequest) {
         completedCount: number;
         totalWeightKg: number;
         totalAmountBdt: number;
+        hubAvailableKg: number;
       }
     >();
 
@@ -189,6 +227,7 @@ export async function GET(request: NextRequest) {
         completedCount: 0,
         totalWeightKg: 0,
         totalAmountBdt: 0,
+        hubAvailableKg: 0,
       });
     }
 
@@ -199,29 +238,46 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    for (const tx of completedTransactionsByPost) {
+    for (const tx of completedCollectionsByPost) {
       const entry = categoryStatsMap.get(tx.post.category);
       if (entry) {
         entry.completedCount += 1;
         entry.totalWeightKg += tx.actualWeightKg;
-        entry.totalAmountBdt += tx.totalAmountBdt;
+        entry.totalAmountBdt += tx.totalValueBdt;
       }
     }
 
+    let totalHubStockKg = 0;
+    for (const inv of hubInventoryByCategory) {
+      const avail = inv._sum.availableWeightKg ?? 0;
+      totalHubStockKg += avail;
+      const entry = categoryStatsMap.get(inv.category);
+      if (entry) {
+        entry.hubAvailableKg = Math.round(avail * 10) / 10;
+      }
+    }
+
+    const totalPointsIssued = pointsIssuedAggregate._sum.points ?? 0;
+    const totalPointsRedeemed = Math.abs(pointsRedeemedAggregate._sum.points ?? 0);
+
     return successResponse({
-      recyclers: recyclers.map((r) => ({
-        id: r.id,
-        userId: r.userId,
-        businessName: r.businessName,
-        nidNumber: r.nidNumber,
-        nidPhotoUrl: r.nidPhotoUrl,
-        serviceRadiusKm: r.serviceRadiusKm,
-        verificationStatus: r.verificationStatus,
-        verifiedAt: r.verifiedAt?.toISOString() ?? null,
-        createdAt: r.createdAt.toISOString(),
+      collectors: collectors.map((c) => ({
+        id: c.id,
+        userId: c.userId,
+        businessName: c.businessName,
+        nidNumber: c.nidNumber,
+        nidPhotoUrl: c.nidPhotoUrl,
+        serviceRadiusKm: c.serviceRadiusKm,
+        assignedHubId: c.assignedHubId,
+        assignedHub: c.assignedHub,
+        vehicleType: c.vehicleType,
+        isAvailable: c.isAvailable,
+        verificationStatus: c.verificationStatus,
+        verifiedAt: c.verifiedAt?.toISOString() ?? null,
+        createdAt: c.createdAt.toISOString(),
         user: {
-          ...r.user,
-          createdAt: r.user.createdAt.toISOString(),
+          ...c.user,
+          createdAt: c.user.createdAt.toISOString(),
         },
       })),
       rates,
@@ -239,21 +295,34 @@ export async function GET(request: NextRequest) {
         totalPosts,
         openPosts: statusCounts.OPEN ?? 0,
         activePickups:
-          (statusCounts.BID_ACCEPTED ?? 0) +
+          (statusCounts.COLLECTOR_ASSIGNED ?? 0) +
           (statusCounts.PICKUP_IN_PROGRESS ?? 0),
+        pendingHubIntake: pendingHubIntakeCount,
         cancelledPosts: statusCounts.CANCELLED ?? 0,
-        completedPickups: transactionAggregate._count._all,
+        completedPickups: statusCounts.COMPLETED ?? 0,
+        totalCollections: collectionAggregate._count._all,
         hiddenPosts: hiddenPostsCount,
-        totalVolumeKg: Math.round((transactionAggregate._sum.actualWeightKg ?? 0) * 10) / 10,
-        totalGmvBdt: Math.round(transactionAggregate._sum.totalAmountBdt ?? 0),
+        totalVolumeKg:
+          Math.round((collectionAggregate._sum.actualWeightKg ?? 0) * 10) / 10,
+        totalValueBdt: Math.round(collectionAggregate._sum.totalValueBdt ?? 0),
+        totalHubStockKg: Math.round(totalHubStockKg * 10) / 10,
+        totalBulkSalesCount: bulkSaleAggregate._count._all,
+        totalBulkSalesKg:
+          Math.round((bulkSaleAggregate._sum.weightSoldKg ?? 0) * 10) / 10,
+        totalBulkRevenueBdt: Math.round(
+          bulkSaleAggregate._sum.totalRevenueBdt ?? 0,
+        ),
+        totalPointsIssued,
+        totalPointsRedeemed,
+        pendingRedemptions: pendingRedemptionsCount,
         totalUsers,
         householdCount: roleCounts.HOUSEHOLD ?? 0,
-        recyclerCount: roleCounts.RECYCLER ?? 0,
-        verifiedRecyclers: recyclers.filter(
-          (r) => r.verificationStatus === "VERIFIED",
+        collectorCount: roleCounts.COLLECTOR ?? 0,
+        verifiedCollectors: collectors.filter(
+          (c) => c.verificationStatus === "VERIFIED",
         ).length,
-        pendingRecyclers: recyclers.filter(
-          (r) => r.verificationStatus === "PENDING",
+        pendingCollectors: collectors.filter(
+          (c) => c.verificationStatus === "PENDING",
         ).length,
         suspendedUsers: suspendedUsersCount,
         mutedUsers: mutedUsersCount,
@@ -265,23 +334,26 @@ export async function GET(request: NextRequest) {
         hiddenComments: hiddenCommentsCount,
         totalPostLikes: totalPostLikesCount,
         totalCommentLikes: totalCommentLikesCount,
-        totalBids: totalBidsCount,
       },
       categoryBreakdown: Array.from(categoryStatsMap.values()),
-      recentTransactions: recentTransactions.map((tx) => ({
-        id: tx.id,
-        postId: tx.postId,
-        postTitle: tx.post.title,
-        category: tx.post.category,
-        area: tx.post.area,
-        sellerName: tx.post.seller.fullName,
-        recyclerName:
-          tx.bid.recycler.recycler?.businessName ?? tx.bid.recycler.fullName,
-        actualWeightKg: tx.actualWeightKg,
-        pricePerKg: tx.pricePerKg,
-        totalAmountBdt: tx.totalAmountBdt,
-        paymentMethod: tx.paymentMethod,
-        completedAt: tx.completedAt.toISOString(),
+      recentCollections: recentCollections.map((col) => ({
+        id: col.id,
+        postId: col.postId,
+        postTitle: col.post.title,
+        postStatus: col.post.status,
+        category: col.post.category,
+        area: col.post.area,
+        sellerName: col.post.seller.fullName,
+        collectorName:
+          col.collector.collector?.businessName ?? col.collector.fullName,
+        hubName: col.hub?.name ?? null,
+        actualWeightKg: col.actualWeightKg,
+        hubVerifiedWeightKg: col.hubVerifiedWeightKg,
+        ratePerKgBdt: col.ratePerKgBdt,
+        totalValueBdt: col.totalValueBdt,
+        householdPointsAwarded: col.householdPointsAwarded,
+        collectorPointsAwarded: col.collectorPointsAwarded,
+        createdAt: col.createdAt.toISOString(),
       })),
     });
   } catch (error) {

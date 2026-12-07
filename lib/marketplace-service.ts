@@ -1,12 +1,24 @@
 import { randomInt } from "node:crypto";
-import type { PaymentMethod } from "@prisma/client";
+import type { WasteCategory } from "@prisma/client";
 import { errorResponse } from "@/lib/api-response";
+import { recordPickupSystemEvent } from "@/lib/chat-service";
 import { createNotificationRecord } from "@/lib/community-service";
-import { recordBidSystemEvent } from "@/lib/chat-service";
+import { WASTE_CATEGORY_META } from "@/lib/constants";
 import { prisma } from "@/lib/db";
-import { fullPostInclude, serializeWastePost } from "@/lib/post-serializer";
+import {
+  fullPostInclude,
+  type RateAndRewardLookup,
+  serializeWastePost,
+} from "@/lib/post-serializer";
 import { sendPushToUser } from "@/lib/push-notifications";
 import { publishRealtimeEvent } from "@/lib/realtime-bus";
+import {
+  awardPointsTx,
+  computeFixedRateBdt,
+  estimateCollectorPoints,
+  estimateHouseholdPoints,
+  getOrCreateRewardConfig,
+} from "@/lib/rewards-service";
 import type { WastePostItem } from "@/types/marketplace";
 
 class MarketplaceServiceError extends Error {
@@ -22,110 +34,129 @@ class MarketplaceServiceError extends Error {
 
 export function toMarketplaceErrorResponse(error: unknown) {
   if (error instanceof MarketplaceServiceError) {
-    return errorResponse(error.code, error.message, error.status, error.fieldErrors);
+    return errorResponse(
+      error.code,
+      error.message,
+      error.status,
+      error.fieldErrors,
+    );
   }
   return null;
 }
 
-export async function acceptBidForPost(params: {
+export async function getRateAndRewardLookup(): Promise<RateAndRewardLookup> {
+  const [rates, config] = await Promise.all([
+    prisma.marketRate.findMany(),
+    getOrCreateRewardConfig(),
+  ]);
+
+  const rateByCategory = new Map<WasteCategory, number>();
+  for (const rate of rates) {
+    rateByCategory.set(rate.category, computeFixedRateBdt(rate));
+  }
+
+  return {
+    rateByCategory,
+    householdPointsPerBdt: config.householdPointsPerBdt,
+    collectorPointsPerKg: config.collectorPointsPerKg,
+    collectorBasePickupPoints: config.collectorBasePickupPoints,
+  };
+}
+
+export async function claimPickupForPost(params: {
   postId: string;
-  bidId: string;
-  sellerId: string;
+  collectorId: string;
   viewerLat?: number | null;
   viewerLng?: number | null;
-}): Promise<{ post: WastePostItem; pickupOtp: string }> {
-  const { postId, bidId, sellerId, viewerLat, viewerLng } = params;
+}): Promise<{ post: WastePostItem }> {
+  const { postId, collectorId, viewerLat, viewerLng } = params;
   const pickupOtp = String(randomInt(1000, 10000));
 
   const updatedPost = await prisma.$transaction(async (tx) => {
-    const post = await tx.wastePost.findUnique({
-      where: { id: postId },
-      select: { id: true, sellerId: true, status: true },
+    const collectorUser = await tx.user.findUnique({
+      where: { id: collectorId },
+      include: { collector: true },
     });
 
-    if (!post) {
-      throw new MarketplaceServiceError("NOT_FOUND", "Listing not found.", 404);
-    }
-
-    if (post.sellerId !== sellerId) {
+    if (
+      !collectorUser ||
+      collectorUser.role !== "COLLECTOR" ||
+      collectorUser.collector?.verificationStatus !== "VERIFIED"
+    ) {
       throw new MarketplaceServiceError(
         "FORBIDDEN",
-        "Only the household seller can accept an offer.",
+        "Only verified collectors can claim pickups.",
         403,
       );
     }
 
-    const bid = await tx.bid.findUnique({
-      where: { id: bidId },
-      select: { id: true, postId: true, recyclerId: true, status: true },
-    });
-
-    if (!bid || bid.postId !== postId) {
-      throw new MarketplaceServiceError("NOT_FOUND", "Bid not found for this listing.", 404);
-    }
-
-    if (post.status !== "OPEN" || bid.status !== "PENDING") {
+    if (collectorUser.isSuspended) {
       throw new MarketplaceServiceError(
-        "INVALID_STATUS",
-        "This offer can no longer be accepted.",
-        409,
+        "ACCOUNT_SUSPENDED",
+        "Your account is currently suspended.",
+        403,
       );
     }
 
-    // Atomic conditional transition prevents concurrent double-acceptance races
-    const postClaim = await tx.wastePost.updateMany({
-      where: { id: postId, sellerId, status: "OPEN" },
+    const post = await tx.wastePost.findUnique({
+      where: { id: postId },
+      select: { id: true, sellerId: true, status: true, isHidden: true },
+    });
+
+    if (!post || post.isHidden) {
+      throw new MarketplaceServiceError("NOT_FOUND", "Listing not found.", 404);
+    }
+
+    if (post.sellerId === collectorId) {
+      throw new MarketplaceServiceError(
+        "FORBIDDEN",
+        "You cannot claim your own listing.",
+        403,
+      );
+    }
+
+    let assignedHubId = collectorUser.collector.assignedHubId ?? null;
+    if (!assignedHubId) {
+      const fallbackHub = await tx.hub.findFirst({
+        where: { isActive: true },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      assignedHubId = fallbackHub?.id ?? null;
+    }
+
+    const claimed = await tx.wastePost.updateMany({
+      where: { id: postId, status: "OPEN", isHidden: false },
       data: {
-        status: "BID_ACCEPTED",
-        acceptedBidId: bidId,
+        status: "COLLECTOR_ASSIGNED",
+        assignedCollectorId: collectorId,
+        assignedHubId,
         pickupOtp,
         otpFailedAttempts: 0,
         otpLockedUntil: null,
+        claimedAt: new Date(),
       },
     });
 
-    if (postClaim.count !== 1) {
+    if (claimed.count !== 1) {
       throw new MarketplaceServiceError(
-        "INVALID_STATUS",
-        "This listing was already accepted or closed.",
+        "ALREADY_CLAIMED",
+        "This pickup was already claimed by another collector.",
         409,
       );
     }
 
-    const bidClaim = await tx.bid.updateMany({
-      where: { id: bidId, postId, status: "PENDING" },
-      data: { status: "ACCEPTED" },
-    });
-
-    if (bidClaim.count !== 1) {
-      throw new MarketplaceServiceError(
-        "INVALID_STATUS",
-        "This bid is no longer pending.",
-        409,
-      );
-    }
-
-    await tx.bid.updateMany({
-      where: {
-        postId,
-        id: { not: bidId },
-        status: "PENDING",
-      },
-      data: { status: "REJECTED" },
-    });
-
-    await recordBidSystemEvent(tx, {
-      bidId,
-      senderId: sellerId,
-      body: "Offer accepted · Pickup OTP ready",
+    await recordPickupSystemEvent(tx, {
+      postId,
+      senderId: collectorId,
+      body: "Collector assigned · 4-digit pickup OTP ready",
     });
 
     await createNotificationRecord(tx, {
-      userId: bid.recyclerId,
-      type: "BID_ACCEPTED",
+      userId: post.sellerId,
+      type: "PICKUP_CLAIMED",
       postId,
-      bidId,
-      actorId: sellerId,
+      actorId: collectorId,
     });
 
     return tx.wastePost.findUniqueOrThrow({
@@ -134,267 +165,563 @@ export async function acceptBidForPost(params: {
     });
   });
 
+  const lookup = await getRateAndRewardLookup();
+
   publishRealtimeEvent({
-    type: "marketplace:bid_accepted",
+    type: "marketplace:pickup_claimed",
     payload: {
       postId,
-      acceptedBidId: bidId,
-      householdId: sellerId,
-      recyclerId: updatedPost.acceptedBid?.recyclerId ?? "",
+      householdId: updatedPost.sellerId,
+      collectorId,
     },
   });
   publishRealtimeEvent({
     type: "community:post_updated",
     payload: { postId, status: updatedPost.status },
   });
-  if (updatedPost.acceptedBid?.recyclerId) {
-    publishRealtimeEvent({
-      type: "notifications:new",
-      payload: { userId: updatedPost.acceptedBid.recyclerId },
-    });
-    void sendPushToUser({
-      userId: updatedPost.acceptedBid.recyclerId,
-      title: "Bid Accepted!",
-      body: `Your ৳${updatedPost.acceptedBid.pricePerKg}/kg offer for "${updatedPost.title}" was accepted. Pickup: ${updatedPost.pickupWindow} (${updatedPost.area}).`,
-      url: "/dashboard/recycler",
-      data: { type: "BID_ACCEPTED", postId },
-    });
-  }
   publishRealtimeEvent({
-    type: "admin:updated",
-    payload: { scope: "overview" },
+    type: "notifications:new",
+    payload: { userId: updatedPost.sellerId },
+  });
+
+  void sendPushToUser({
+    userId: updatedPost.sellerId,
+    title: "Collector Assigned!",
+    body: `${updatedPost.assignedCollector?.fullName ?? "A verified collector"} claimed "${updatedPost.title}".`,
+    url: `/dashboard/household?post=${encodeURIComponent(postId)}`,
+    data: {
+      type: "PICKUP_CLAIMED",
+      postId,
+    },
   });
 
   return {
     post: serializeWastePost(updatedPost, {
-      userId: sellerId,
+      userId: collectorId,
+      role: "COLLECTOR",
       lat: viewerLat,
       lng: viewerLng,
+      lookup,
     }),
-    pickupOtp,
   };
 }
 
-const MAX_OTP_ATTEMPTS = 5;
-const OTP_LOCK_MINUTES = 15;
-
-export async function completePickupForPost(params: {
+export async function startPickupForPost(params: {
   postId: string;
-  recyclerId: string;
-  actualWeightKg: number;
-  paymentMethod: PaymentMethod;
-  pickupOtp: string;
+  collectorId: string;
   viewerLat?: number | null;
   viewerLng?: number | null;
-}): Promise<WastePostItem> {
-  const {
-    postId,
-    recyclerId,
-    actualWeightKg,
-    paymentMethod,
-    pickupOtp,
-    viewerLat,
-    viewerLng,
-  } = params;
+}): Promise<{ post: WastePostItem }> {
+  const { postId, collectorId, viewerLat, viewerLng } = params;
 
-  const outcome = await prisma.$transaction(async (tx) => {
+  const updatedPost = await prisma.$transaction(async (tx) => {
     const post = await tx.wastePost.findUnique({
       where: { id: postId },
-      include: { acceptedBid: true, transaction: true },
+      select: {
+        id: true,
+        sellerId: true,
+        assignedCollectorId: true,
+        status: true,
+        title: true,
+      },
     });
 
-    if (!post || !post.acceptedBid) {
-      throw new MarketplaceServiceError(
-        "NOT_FOUND",
-        "Accepted pickup listing not found.",
-        404,
-      );
+    if (!post) {
+      throw new MarketplaceServiceError("NOT_FOUND", "Listing not found.", 404);
     }
 
-    if (post.acceptedBid.recyclerId !== recyclerId) {
+    if (post.assignedCollectorId !== collectorId) {
       throw new MarketplaceServiceError(
         "FORBIDDEN",
-        "You are not assigned to this pickup.",
+        "Only the assigned collector can start this pickup.",
         403,
       );
     }
 
-    if (post.transaction) {
+    if (post.status !== "COLLECTOR_ASSIGNED") {
       throw new MarketplaceServiceError(
-        "ALREADY_COMPLETED",
-        "Pickup transaction has already been recorded.",
+        "INVALID_STATUS",
+        "Pickup can only be started when collector is assigned.",
         409,
       );
     }
 
-    if (
-      post.status !== "BID_ACCEPTED" &&
-      post.status !== "PICKUP_IN_PROGRESS"
-    ) {
-      throw new MarketplaceServiceError(
-        "INVALID_STATUS",
-        "This pickup cannot be completed in its current status.",
-        400,
-      );
-    }
+    await tx.wastePost.update({
+      where: { id: postId },
+      data: {
+        status: "PICKUP_IN_PROGRESS",
+        pickupStartedAt: new Date(),
+      },
+    });
 
-    const now = new Date();
-    if (post.otpLockedUntil && post.otpLockedUntil > now) {
-      return {
-        status: "OTP_LOCKED" as const,
-        lockedUntil: post.otpLockedUntil,
-      };
-    }
+    await recordPickupSystemEvent(tx, {
+      postId,
+      senderId: collectorId,
+      body: "Collector is on the way to your pickup address",
+    });
 
-    if (!post.pickupOtp || post.pickupOtp !== pickupOtp) {
-      // If a previous lockout has expired, reset counter before incrementing
-      const lockExpired =
-        post.otpLockedUntil !== null && post.otpLockedUntil <= now;
-      const incremented = await tx.wastePost.update({
-        where: { id: postId },
-        data: lockExpired
-          ? { otpFailedAttempts: 1, otpLockedUntil: null }
-          : { otpFailedAttempts: { increment: 1 } },
-        select: { otpFailedAttempts: true },
-      });
+    await createNotificationRecord(tx, {
+      userId: post.sellerId,
+      type: "PICKUP_STARTED",
+      postId,
+      actorId: collectorId,
+    });
 
-      if (incremented.otpFailedAttempts >= MAX_OTP_ATTEMPTS) {
-        const lockedUntil = new Date(
-          now.getTime() + OTP_LOCK_MINUTES * 60 * 1000,
-        );
-        await tx.wastePost.update({
-          where: { id: postId },
-          data: { otpLockedUntil: lockedUntil },
-        });
-        return {
-          status: "OTP_LOCKED" as const,
-          lockedUntil,
-        };
-      }
+    return tx.wastePost.findUniqueOrThrow({
+      where: { id: postId },
+      include: fullPostInclude,
+    });
+  });
 
-      return {
-        status: "INVALID_OTP" as const,
-        attemptsRemaining: Math.max(
-          0,
-          MAX_OTP_ATTEMPTS - incremented.otpFailedAttempts,
-        ),
-      };
-    }
+  const lookup = await getRateAndRewardLookup();
 
-    // Atomic state transition prevents concurrent duplicate completions
-    const claimed = await tx.wastePost.updateMany({
+  publishRealtimeEvent({
+    type: "marketplace:pickup_updated",
+    payload: { postId, status: "PICKUP_IN_PROGRESS" },
+  });
+  publishRealtimeEvent({
+    type: "notifications:new",
+    payload: { userId: updatedPost.sellerId },
+  });
+
+  void sendPushToUser({
+    userId: updatedPost.sellerId,
+    title: "Collector on the Way",
+    body: `Your collector is heading to pick up "${updatedPost.title}".`,
+    url: `/dashboard/household?post=${encodeURIComponent(postId)}`,
+    data: {
+      type: "PICKUP_STARTED",
+      postId,
+    },
+  });
+
+  return {
+    post: serializeWastePost(updatedPost, {
+      userId: collectorId,
+      role: "COLLECTOR",
+      lat: viewerLat,
+      lng: viewerLng,
+      lookup,
+    }),
+  };
+}
+
+export async function completeDoorstepCollection(params: {
+  postId: string;
+  collectorId: string;
+  actualWeightKg: number;
+  pickupOtp: string;
+  viewerLat?: number | null;
+  viewerLng?: number | null;
+}): Promise<{
+  post: WastePostItem;
+  householdPointsAwarded: number;
+  totalValueBdt: number;
+}> {
+  const { postId, collectorId, actualWeightKg, pickupOtp, viewerLat, viewerLng } =
+    params;
+
+  const post = await prisma.wastePost.findUnique({
+    where: { id: postId },
+    select: {
+      id: true,
+      sellerId: true,
+      assignedCollectorId: true,
+      assignedHubId: true,
+      category: true,
+      title: true,
+      status: true,
+      pickupOtp: true,
+      otpFailedAttempts: true,
+      otpLockedUntil: true,
+    },
+  });
+
+  if (!post) {
+    throw new MarketplaceServiceError("NOT_FOUND", "Listing not found.", 404);
+  }
+
+  if (post.assignedCollectorId !== collectorId) {
+    throw new MarketplaceServiceError(
+      "FORBIDDEN",
+      "Only the assigned collector can complete doorstep handover.",
+      403,
+    );
+  }
+
+  if (
+    post.status !== "COLLECTOR_ASSIGNED" &&
+    post.status !== "PICKUP_IN_PROGRESS"
+  ) {
+    throw new MarketplaceServiceError(
+      "INVALID_STATUS",
+      "This pickup is not awaiting doorstep collection.",
+      409,
+    );
+  }
+
+  if (post.otpLockedUntil && post.otpLockedUntil.getTime() > Date.now()) {
+    throw new MarketplaceServiceError(
+      "OTP_LOCKED",
+      "Too many wrong OTP attempts. Wait 15 minutes before trying again.",
+      429,
+    );
+  }
+
+  if (!post.pickupOtp || post.pickupOtp !== pickupOtp) {
+    const nextAttempts = post.otpFailedAttempts + 1;
+    const lockedUntil =
+      nextAttempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
+
+    await prisma.wastePost.update({
+      where: { id: postId },
+      data: {
+        otpFailedAttempts: nextAttempts,
+        otpLockedUntil: lockedUntil,
+      },
+    });
+
+    throw new MarketplaceServiceError(
+      "INVALID_OTP",
+      lockedUntil
+        ? "Incorrect OTP. Too many failed attempts — locked for 15 minutes."
+        : `Incorrect 4-digit pickup OTP (${5 - nextAttempts} attempts left).`,
+      400,
+      { pickupOtp: ["Incorrect 4-digit pickup OTP"] },
+    );
+  }
+
+  const [marketRate, rewardConfig] = await Promise.all([
+    prisma.marketRate.findUnique({ where: { category: post.category } }),
+    getOrCreateRewardConfig(),
+  ]);
+
+  const ratePerKgBdt = marketRate
+    ? computeFixedRateBdt(marketRate)
+    : WASTE_CATEGORY_META[post.category].defaultFixed;
+  const totalValueBdt = Math.round(actualWeightKg * ratePerKgBdt * 100) / 100;
+  const householdPointsAwarded = estimateHouseholdPoints(
+    actualWeightKg,
+    ratePerKgBdt,
+    rewardConfig.householdPointsPerBdt,
+  );
+
+  const result = await prisma.$transaction(async (tx) => {
+    const transitioned = await tx.wastePost.updateMany({
       where: {
         id: postId,
-        status: { in: ["BID_ACCEPTED", "PICKUP_IN_PROGRESS"] },
+        assignedCollectorId: collectorId,
+        status: { in: ["COLLECTOR_ASSIGNED", "PICKUP_IN_PROGRESS"] },
       },
       data: {
-        status: "COMPLETED",
+        status: "COLLECTED",
+        collectedAt: new Date(),
         otpFailedAttempts: 0,
         otpLockedUntil: null,
       },
     });
 
-    if (claimed.count !== 1) {
+    if (transitioned.count !== 1) {
       throw new MarketplaceServiceError(
-        "ALREADY_COMPLETED",
-        "Pickup transaction has already been completed.",
+        "INVALID_STATUS",
+        "Pickup was already completed or modified.",
         409,
       );
     }
 
-    const pricePerKg = post.acceptedBid.pricePerKg;
-    const totalAmountBdt = Math.round(actualWeightKg * pricePerKg * 100) / 100;
-
-    await tx.pickupTransaction.create({
+    await tx.collectionRecord.create({
       data: {
-        postId: post.id,
-        bidId: post.acceptedBid.id,
+        postId,
+        collectorId,
+        hubId: post.assignedHubId,
         actualWeightKg,
-        pricePerKg,
-        totalAmountBdt,
-        paymentMethod,
-        otpVerifiedAt: now,
-        completedAt: now,
+        ratePerKgBdt,
+        totalValueBdt,
+        householdPointsAwarded,
+        otpVerifiedAt: new Date(),
       },
     });
 
-    await recordBidSystemEvent(tx, {
-      bidId: post.acceptedBid.id,
-      senderId: recyclerId,
-      body: `Pickup verified & settled (৳${totalAmountBdt})`,
+    const { balanceAfter } = await awardPointsTx(tx, {
+      userId: post.sellerId,
+      type: "EARN_HOUSEHOLD_SALE",
+      points: householdPointsAwarded,
+      postId,
+      description: `Recycled ${actualWeightKg} kg (${post.category}) — ৳${totalValueBdt}`,
+    });
+
+    await recordPickupSystemEvent(tx, {
+      postId,
+      senderId: collectorId,
+      body: `Handover verified · ${actualWeightKg} kg collected · +${householdPointsAwarded} pts credited`,
     });
 
     await createNotificationRecord(tx, {
       userId: post.sellerId,
-      type: "POST_SOLD",
-      postId: post.id,
-      bidId: post.acceptedBid.id,
-      actorId: recyclerId,
+      type: "PICKUP_COLLECTED",
+      postId,
+      actorId: collectorId,
     });
 
-    const completed = await tx.wastePost.findUniqueOrThrow({
-      where: { id: post.id },
+    await createNotificationRecord(tx, {
+      userId: post.sellerId,
+      type: "POINTS_EARNED",
+      postId,
+      actorId: collectorId,
+    });
+
+    const fullPost = await tx.wastePost.findUniqueOrThrow({
+      where: { id: postId },
+      include: fullPostInclude,
+    });
+
+    return { fullPost, balanceAfter };
+  });
+
+  const lookup = await getRateAndRewardLookup();
+
+  publishRealtimeEvent({
+    type: "marketplace:pickup_updated",
+    payload: { postId, status: "COLLECTED" },
+  });
+  publishRealtimeEvent({
+    type: "community:post_updated",
+    payload: { postId, status: "COLLECTED" },
+  });
+  publishRealtimeEvent({
+    type: "rewards:updated",
+    payload: { userId: post.sellerId, rewardPoints: result.balanceAfter },
+  });
+  publishRealtimeEvent({
+    type: "notifications:new",
+    payload: { userId: post.sellerId },
+  });
+  publishRealtimeEvent({
+    type: "admin:updated",
+    payload: { scope: "hubs" },
+  });
+
+  void sendPushToUser({
+    userId: post.sellerId,
+    title: `+${householdPointsAwarded} Reward Points Earned!`,
+    body: `Handover verified for "${post.title}" (${actualWeightKg} kg).`,
+    url: `/dashboard/household?post=${encodeURIComponent(postId)}`,
+    data: {
+      type: "PICKUP_COLLECTED",
+      postId,
+    },
+  });
+
+  return {
+    post: serializeWastePost(result.fullPost, {
+      userId: collectorId,
+      role: "COLLECTOR",
+      lat: viewerLat,
+      lng: viewerLng,
+      lookup,
+    }),
+    householdPointsAwarded,
+    totalValueBdt,
+  };
+}
+
+export async function verifyHubIntakeForPost(params: {
+  postId: string;
+  adminId: string;
+  hubVerifiedWeightKg: number;
+  hubId?: string;
+}): Promise<{
+  post: WastePostItem;
+  collectorPointsAwarded: number;
+}> {
+  const { postId, adminId, hubVerifiedWeightKg, hubId: overrideHubId } = params;
+
+  const rewardConfig = await getOrCreateRewardConfig();
+  const collectorPointsAwarded = estimateCollectorPoints(
+    hubVerifiedWeightKg,
+    rewardConfig.collectorPointsPerKg,
+    rewardConfig.collectorBasePickupPoints,
+  );
+
+  const result = await prisma.$transaction(async (tx) => {
+    const post = await tx.wastePost.findUnique({
+      where: { id: postId },
+      include: { collectionRecord: true },
+    });
+
+    if (!post) {
+      throw new MarketplaceServiceError("NOT_FOUND", "Listing not found.", 404);
+    }
+
+    if (post.status !== "COLLECTED" || !post.collectionRecord) {
+      throw new MarketplaceServiceError(
+        "INVALID_STATUS",
+        "Only collected pickups awaiting hub verification can be verified.",
+        409,
+      );
+    }
+
+    let resolvedHubId =
+      overrideHubId ?? post.collectionRecord.hubId ?? post.assignedHubId ?? null;
+    if (!resolvedHubId) {
+      const defaultHub = await tx.hub.findFirst({
+        where: { isActive: true },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      if (!defaultHub) {
+        throw new MarketplaceServiceError(
+          "HUB_NOT_FOUND",
+          "No active Hub found to receive inventory.",
+          400,
+        );
+      }
+      resolvedHubId = defaultHub.id;
+    }
+
+    const now = new Date();
+
+    await tx.wastePost.update({
+      where: { id: postId },
+      data: {
+        status: "COMPLETED",
+        assignedHubId: resolvedHubId,
+        hubVerifiedAt: now,
+      },
+    });
+
+    await tx.collectionRecord.update({
+      where: { id: post.collectionRecord.id },
+      data: {
+        hubId: resolvedHubId,
+        hubVerifiedWeightKg,
+        collectorPointsAwarded,
+        hubVerifiedAt: now,
+        verifiedByAdminId: adminId,
+      },
+    });
+
+    await tx.hubInventory.upsert({
+      where: {
+        hubId_category: {
+          hubId: resolvedHubId,
+          category: post.category,
+        },
+      },
+      update: {
+        availableWeightKg: { increment: hubVerifiedWeightKg },
+        totalCollectedKg: { increment: hubVerifiedWeightKg },
+      },
+      create: {
+        hubId: resolvedHubId,
+        category: post.category,
+        availableWeightKg: hubVerifiedWeightKg,
+        totalCollectedKg: hubVerifiedWeightKg,
+        totalSoldKg: 0,
+      },
+    });
+
+    const { balanceAfter } = await awardPointsTx(tx, {
+      userId: post.collectionRecord.collectorId,
+      type: "EARN_COLLECTOR_DROPOFF",
+      points: collectorPointsAwarded,
+      postId,
+      description: `Hub drop-off verified: ${hubVerifiedWeightKg} kg (${post.category})`,
+    });
+
+    await tx.adminAuditLog.create({
+      data: {
+        adminId,
+        action: "HUB_INTAKE_VERIFIED",
+        targetType: "WastePost",
+        targetId: postId,
+        meta: {
+          hubId: resolvedHubId,
+          hubVerifiedWeightKg,
+          collectorId: post.collectionRecord.collectorId,
+          collectorPointsAwarded,
+        },
+      },
+    });
+
+    await createNotificationRecord(tx, {
+      userId: post.collectionRecord.collectorId,
+      type: "HUB_VERIFIED",
+      postId,
+      actorId: adminId,
+    });
+
+    await createNotificationRecord(tx, {
+      userId: post.sellerId,
+      type: "HUB_VERIFIED",
+      postId,
+      actorId: adminId,
+    });
+
+    const fullPost = await tx.wastePost.findUniqueOrThrow({
+      where: { id: postId },
       include: fullPostInclude,
     });
 
     return {
-      status: "COMPLETED" as const,
-      post: completed,
+      fullPost,
+      resolvedHubId,
+      collectorId: post.collectionRecord.collectorId,
+      collectorBalance: balanceAfter,
     };
   });
 
-  if (outcome.status === "OTP_LOCKED") {
-    const minutesLeft = Math.max(
-      1,
-      Math.ceil((outcome.lockedUntil.getTime() - Date.now()) / 60_000),
-    );
-    throw new MarketplaceServiceError(
-      "OTP_LOCKED",
-      `Too many incorrect OTP attempts. Try again in ${minutesLeft} minute${minutesLeft === 1 ? "" : "s"}.`,
-      429,
-      { pickupOtp: ["OTP verification temporarily locked"] },
-    );
-  }
+  const lookup = await getRateAndRewardLookup();
 
-  if (outcome.status === "INVALID_OTP") {
-    throw new MarketplaceServiceError(
-      "INVALID_OTP",
-      `Incorrect 4-digit OTP. ${outcome.attemptsRemaining} attempt${outcome.attemptsRemaining === 1 ? "" : "s"} remaining before 15-minute lock.`,
-      400,
-      { pickupOtp: ["Incorrect 4-digit OTP"] },
-    );
-  }
-
+  publishRealtimeEvent({
+    type: "marketplace:hub_verified",
+    payload: {
+      postId,
+      hubId: result.resolvedHubId,
+      collectorId: result.collectorId,
+    },
+  });
   publishRealtimeEvent({
     type: "marketplace:pickup_updated",
     payload: { postId, status: "COMPLETED" },
   });
   publishRealtimeEvent({
-    type: "community:post_updated",
-    payload: { postId, status: "COMPLETED" },
+    type: "rewards:updated",
+    payload: {
+      userId: result.collectorId,
+      rewardPoints: result.collectorBalance,
+    },
   });
   publishRealtimeEvent({
     type: "notifications:new",
-    payload: { userId: outcome.post.sellerId },
+    payload: { userId: result.collectorId },
   });
-  const settledAmount = outcome.post.transaction
-    ? ` (৳${outcome.post.transaction.totalAmountBdt})`
-    : "";
-  void sendPushToUser({
-    userId: outcome.post.sellerId,
-    title: "Pickup Completed",
-    body: `Pickup for "${outcome.post.title}" is completed & settled${settledAmount}.`,
-    url: `/dashboard/household/posts/${postId}`,
-    data: { type: "POST_SOLD", postId },
+  publishRealtimeEvent({
+    type: "notifications:new",
+    payload: { userId: result.fullPost.sellerId },
   });
   publishRealtimeEvent({
     type: "admin:updated",
-    payload: { scope: "overview" },
+    payload: { scope: "hubs" },
   });
 
-  return serializeWastePost(outcome.post, {
-    userId: recyclerId,
-    lat: viewerLat,
-    lng: viewerLng,
+  void sendPushToUser({
+    userId: result.collectorId,
+    title: `Hub Drop-Off Verified (+${collectorPointsAwarded} pts)`,
+    body: `${hubVerifiedWeightKg} kg verified at hub for "${result.fullPost.title}".`,
+    url: "/dashboard/collector",
+    data: {
+      type: "HUB_VERIFIED",
+      postId,
+    },
   });
+
+  return {
+    post: serializeWastePost(result.fullPost, {
+      userId: adminId,
+      role: "ADMIN",
+      lookup,
+    }),
+    collectorPointsAwarded,
+  };
 }

@@ -9,8 +9,6 @@ export const wasteCategorySchema = z.enum([
   "E_WASTE",
 ]);
 
-export const paymentMethodSchema = z.enum(["CASH", "BKASH", "NAGAD"]);
-
 export function isValidWastePhoto(value: string): boolean {
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > 1024) return false;
@@ -76,37 +74,12 @@ export const createWastePostSchema = z.object({
     .pipe(z.string().min(3, "Select a pickup window").max(80)),
 });
 
-export const placeBidSchema = z.object({
-  pricePerKg: z.coerce
-    .number()
-    .finite()
-    .min(1, "Offer must be at least ৳1/kg")
-    .max(5000, "Offer cannot exceed ৳5,000/kg"),
-  note: z
-    .string()
-    .transform(normalizeWhitespace)
-    .pipe(z.string().max(240))
-    .optional()
-    .or(z.literal("")),
-  pickupEta: z
-    .string()
-    .transform(normalizeWhitespace)
-    .pipe(z.string().max(80))
-    .optional()
-    .or(z.literal("")),
-});
-
-export const acceptBidSchema = z.object({
-  bidId: z.string().trim().min(1, "Select a bid to accept"),
-});
-
 export const completePostPickupSchema = z.object({
   actualWeightKg: z.coerce
     .number()
     .finite()
     .min(0.1, "Actual weight must be at least 0.1 kg")
     .max(10000, "Actual weight exceeds maximum"),
-  paymentMethod: paymentMethodSchema,
   pickupOtp: z
     .string()
     .trim()
@@ -115,6 +88,15 @@ export const completePostPickupSchema = z.object({
 
 export const completePickupSchema = completePostPickupSchema.extend({
   postId: z.string().min(1),
+});
+
+export const hubVerifyIntakeSchema = z.object({
+  hubVerifiedWeightKg: z.coerce
+    .number()
+    .finite()
+    .min(0.1, "Verified weight must be at least 0.1 kg")
+    .max(10000, "Verified weight exceeds maximum"),
+  hubId: z.string().trim().min(1).optional(),
 });
 
 export const createRatingSchema = z.object({
@@ -140,8 +122,9 @@ export const createDisputeSchema = z.object({
     .pipe(z.string().min(5, "Describe what happened").max(600)),
 });
 
-export const adminVerifyRecyclerSchema = z.object({
-  status: z.enum(["VERIFIED", "REJECTED"]),
+export const adminVerifyCollectorSchema = z.object({
+  status: z.enum(["VERIFIED", "REJECTED"]).optional(),
+  assignedHubId: z.string().trim().min(1).nullable().optional(),
 });
 
 export const adminMarketRateSchema = z
@@ -149,6 +132,7 @@ export const adminMarketRateSchema = z
     category: wasteCategorySchema,
     minPriceBdt: z.coerce.number().finite().min(1).max(10000),
     maxPriceBdt: z.coerce.number().finite().min(1).max(20000),
+    fixedRateBdt: z.coerce.number().finite().min(1).max(20000).nullable().optional(),
   })
   .refine((v) => v.maxPriceBdt >= v.minPriceBdt, {
     message: "Maximum price must be greater than or equal to minimum price",

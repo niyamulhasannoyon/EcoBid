@@ -1,9 +1,9 @@
 import type { UserRole } from "@/types/auth";
-import type { BidStatus, PostStatus, WasteCategory } from "@/types/marketplace";
+import type { PostStatus, WasteCategory } from "@/types/marketplace";
 
-export type BidMessageKind = "TEXT" | "SYSTEM";
+export type PickupMessageKind = "TEXT" | "SYSTEM";
 
-export interface BidChatParticipant {
+export interface PickupChatParticipant {
   id: string;
   displayName: string;
   businessName: string | null;
@@ -17,27 +17,21 @@ export interface BidChatParticipant {
   phone: string;
 }
 
-export interface BidChatMessageItem {
+export interface PickupChatMessageItem {
   id: string;
-  bidId: string;
+  postId: string;
   senderId: string;
   body: string;
-  kind: BidMessageKind;
+  kind: PickupMessageKind;
   readAt: string | null;
   createdAt: string;
   isMine: boolean;
   senderName: string;
 }
 
-export interface BidChatThreadContext {
-  bidId: string;
+export interface PickupChatThreadContext {
   postId: string;
-  bidStatus: BidStatus;
   postStatus: PostStatus;
-  pricePerKg: number;
-  estimatedTotalBdt: number;
-  pickupEta: string | null;
-  bidNote: string | null;
   canSend: boolean;
   readOnlyReason: string | null;
   contactSharingUnlocked: boolean;
@@ -52,17 +46,12 @@ export interface BidChatThreadContext {
     pickupWindow: string;
     photo: string | null;
   };
-  counterpart: BidChatParticipant;
+  counterpart: PickupChatParticipant;
 }
 
 export interface ChatThreadSummary {
-  bidId: string;
   postId: string;
-  bidStatus: BidStatus;
   postStatus: PostStatus;
-  pricePerKg: number;
-  estimatedTotalBdt: number;
-  pickupEta: string | null;
   canSend: boolean;
   unreadCount: number;
   updatedAt: string;
@@ -74,11 +63,11 @@ export interface ChatThreadSummary {
     area: string;
     photo: string | null;
   };
-  counterpart: BidChatParticipant;
+  counterpart: PickupChatParticipant;
   lastMessage: {
     id: string;
     body: string;
-    kind: BidMessageKind;
+    kind: PickupMessageKind;
     senderId: string;
     createdAt: string;
     readAt: string | null;

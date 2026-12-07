@@ -46,12 +46,12 @@ import {
 } from "@/lib/validations/auth";
 import type { AuthResponse, User } from "@/types/auth";
 
-type RegistrationRole = "HOUSEHOLD" | "RECYCLER";
+type RegistrationRole = "HOUSEHOLD" | "COLLECTOR";
 
 const QUICK_AREAS = DHAKA_AREA_PRESETS.slice(0, 6);
 
 const HOUSEHOLD_STEPS = ["Account", "Location", "Security"];
-const RECYCLER_STEPS = ["Account", "Location", "Verification", "Security"];
+const COLLECTOR_STEPS = ["Account", "Location", "Verification", "Security"];
 
 function getStepForField(
   field: keyof RegisterInput,
@@ -64,15 +64,16 @@ function getStepForField(
     return 2;
   }
   if (
-    role === "RECYCLER" &&
+    role === "COLLECTOR" &&
     (field === "businessName" ||
       field === "nidNumber" ||
       field === "serviceRadiusKm" ||
+      field === "vehicleType" ||
       field === "nidPhotoUrl")
   ) {
     return 3;
   }
-  return role === "RECYCLER" ? 4 : 3;
+  return role === "COLLECTOR" ? 4 : 3;
 }
 
 export function RegisterForm({
@@ -136,6 +137,7 @@ export function RegisterForm({
       nidNumber: "",
       nidPhotoUrl: null,
       serviceRadiusKm: 10,
+      vehicleType: "VAN",
     },
   });
 
@@ -151,16 +153,16 @@ export function RegisterForm({
   const lng = watch("lng");
 
   const stepLabels =
-    role === "RECYCLER"
+    role === "COLLECTOR"
       ? lang === "bn"
         ? ["অ্যাকাউন্ট", "এলাকা", "যাচাই", "নিরাপত্তা"]
-        : RECYCLER_STEPS
+        : COLLECTOR_STEPS
       : lang === "bn"
         ? ["অ্যাকাউন্ট", "এলাকা", "নিরাপত্তা"]
         : HOUSEHOLD_STEPS;
   const totalSteps = stepLabels.length;
   const isFinalStep = step === totalSteps;
-  const isVerificationStep = role === "RECYCLER" && step === 3;
+  const isVerificationStep = role === "COLLECTOR" && step === 3;
   const isSecurityStep = step === totalSteps;
 
   const scrollToTop = () => {
@@ -302,7 +304,7 @@ export function RegisterForm({
       await saveSessionToken(token);
 
       // Upload NID photo securely with authenticated session token, then persist lightweight URL
-      if (values.role === "RECYCLER" && nidPhotoFiles) {
+      if (values.role === "COLLECTOR" && nidPhotoFiles) {
         try {
           const formData = new FormData();
           formData.append("file", nidPhotoFiles.file);
@@ -384,7 +386,7 @@ export function RegisterForm({
           Account created
         </h1>
         <p className="mt-2 max-w-xs text-sm text-ledger-secondary">
-          {role === "RECYCLER"
+          {role === "COLLECTOR"
             ? "Your profile is ready. ReValue is reviewing your NID details while taking you to your dashboard."
             : "Welcome to ReValue. Taking you to your household dashboard now."}
         </p>
@@ -446,13 +448,13 @@ export function RegisterForm({
                   }}
                 />
                 <RoleCard
-                  title={t.roles.RECYCLER}
+                  title={t.roles.COLLECTOR}
                   benefit={t.auth.recyclerRoleDesc}
                   icon={Recycle}
-                  selected={role === "RECYCLER"}
+                  selected={role === "COLLECTOR"}
                   onSelect={() => {
                     void triggerHaptic("light");
-                    setValue("role", "RECYCLER", {
+                    setValue("role", "COLLECTOR", {
                       shouldValidate: true,
                       shouldDirty: true,
                     });
@@ -588,7 +590,7 @@ export function RegisterForm({
         ) : null}
 
         {isVerificationStep ? (
-          <div key="step-3-recycler" className={`${stepAnimClass} space-y-4`}>
+          <div key="step-3-collector" className={`${stepAnimClass} space-y-4`}>
             <div className="flex items-start gap-2.5 rounded-2xl border border-ledger-glassBorder bg-ledger-forest/5 p-3.5 text-xs text-ledger-ink">
               <ShieldCheck
                 size={18}
@@ -597,8 +599,8 @@ export function RegisterForm({
               />
               <p className="font-semibold">
                 {lang === "bn"
-                  ? "বিড করার আগে এনআইডি যাচাই করা হবে।"
-                  : "NID is reviewed before you can bid."}
+                  ? "পিকআপ গ্রহণ করার আগে এনআইডি যাচাই করা হবে।"
+                  : "NID is reviewed before you can accept pickups."}
               </p>
             </div>
 
@@ -779,7 +781,7 @@ export function RegisterForm({
                     {lang === "bn" ? "ভূমিকা" : "Role"}
                   </dt>
                   <dd className="font-semibold text-ledger-ink">
-                    {role === "RECYCLER" ? t.roles.RECYCLER : t.roles.HOUSEHOLD}
+                    {role === "COLLECTOR" ? t.roles.COLLECTOR : t.roles.HOUSEHOLD}
                   </dd>
                 </div>
                 <div>
@@ -802,7 +804,7 @@ export function RegisterForm({
                     {area || "—"}
                   </dd>
                 </div>
-                {role === "RECYCLER" ? (
+                {role === "COLLECTOR" ? (
                   <>
                     <div>
                       <dt className="text-ledger-muted">Business</dt>
