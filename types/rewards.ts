@@ -22,6 +22,7 @@ export type RedemptionStatus = "PENDING" | "APPROVED" | "FULFILLED" | "REJECTED"
 export interface RewardConfigItem {
   id: string;
   householdPointsPerBdt: number;
+  collectorPointsPerBdt: number;
   collectorPointsPerKg: number;
   collectorBasePickupPoints: number;
   updatedAt: string;

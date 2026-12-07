@@ -337,8 +337,9 @@ model CollectionRecord {
 model RewardConfig {
   id                        String   @id @default("default")
   householdPointsPerBdt     Float    @default(1)
+  collectorPointsPerBdt     Float    @default(0.5)
   collectorPointsPerKg      Float    @default(5)
-  collectorBasePickupPoints Int      @default(20)
+  collectorBasePickupPoints Int      @default(0)
   updatedAt                 DateTime @updatedAt
 }
 

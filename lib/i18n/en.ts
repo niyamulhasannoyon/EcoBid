@@ -451,10 +451,12 @@ export const en = {
     pointsUnit: "pts",
     outOfStock: "Out of stock",
     insufficientPoints: "Need more points",
+    rateRuleHint:
+      "Hand cash paid on pickup · 1,000 pts = ৳10 · Min. top-up ৳100 (10,000 pts)",
     benefitTypes: {
       CASH_BKASH: "bKash Cashout",
       CASH_NAGAD: "Nagad Cashout",
-      MOBILE_RECHARGE: "Mobile Recharge",
+      MOBILE_RECHARGE: "Mobile Top-up",
       VOUCHER: "Voucher",
       BILL_DISCOUNT: "Bill Discount",
       COLLECTOR_PERK: "Collector Perk",

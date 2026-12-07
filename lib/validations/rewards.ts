@@ -71,11 +71,12 @@ export const createBulkSaleSchema = z.object({
 
 export const updateRewardConfigSchema = z.object({
   householdPointsPerBdt: z.coerce.number().finite().min(0.1).max(100),
-  collectorPointsPerKg: z.coerce.number().finite().min(0.1).max(500),
+  collectorPointsPerBdt: z.coerce.number().finite().min(0.1).max(100),
+  collectorPointsPerKg: z.coerce.number().finite().min(0.1).max(500).optional(),
   collectorBasePickupPoints: z.coerce.number().int().min(0).max(1000),
 });
 
-export const createBenefitSchema = z.object({
+const baseCreateBenefitSchema = z.object({
   titleEn: z
     .string()
     .transform(normalizeWhitespace)
@@ -100,7 +101,29 @@ export const createBenefitSchema = z.object({
   isActive: z.boolean().optional().default(true),
 });
 
-export const updateBenefitSchema = createBenefitSchema.partial();
+export const createBenefitSchema = baseCreateBenefitSchema.superRefine(
+  (data, ctx) => {
+    if (data.benefitType === "MOBILE_RECHARGE") {
+      if (data.monetaryValueBdt == null || data.monetaryValueBdt < 100) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["monetaryValueBdt"],
+          message: "Minimum mobile top-up is ৳100.",
+        });
+      }
+      if (data.pointsRequired < 10000) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["pointsRequired"],
+          message:
+            "Minimum mobile top-up requires at least 10,000 points (৳100 at 1,000 pts = ৳10).",
+        });
+      }
+    }
+  },
+);
+
+export const updateBenefitSchema = baseCreateBenefitSchema.partial();
 
 export const redeemBenefitSchema = z.object({
   benefitId: z.string().trim().min(1, "Select a benefit to redeem"),

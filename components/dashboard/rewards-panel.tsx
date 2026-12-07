@@ -186,6 +186,9 @@ export function RewardsPanel({
                 {lifetime.toLocaleString()} {t.rewards.pointsUnit}
               </span>
             </p>
+            <p className="mt-1 text-[11px] font-medium text-emerald-200/90">
+              {t.rewards.rateRuleHint}
+            </p>
           </div>
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-sm">
             <Award size={26} className="text-amber-300" />

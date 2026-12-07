@@ -453,10 +453,12 @@ export const bn: TranslationDictionary = {
     pointsUnit: "পয়েন্ট",
     outOfStock: "স্টক শেষ",
     insufficientPoints: "আরও পয়েন্ট প্রয়োজন",
+    rateRuleHint:
+      "পিকআপে সরাসরি নগদ টাকা · ১,০০০ পয়েন্ট = ৳১০ · ন্যূনতম টপআপ ৳১০০ (১০,০০০ পয়েন্ট)",
     benefitTypes: {
       CASH_BKASH: "বিকাশ ক্যাশআউট",
       CASH_NAGAD: "নগদ ক্যাশআউট",
-      MOBILE_RECHARGE: "মোবাইল রিচার্জ",
+      MOBILE_RECHARGE: "মোবাইল টপআপ",
       VOUCHER: "ভাউচার",
       BILL_DISCOUNT: "বিল ছাড়",
       COLLECTOR_PERK: "কালেক্টর সুবিধা",

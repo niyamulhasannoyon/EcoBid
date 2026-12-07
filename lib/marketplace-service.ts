@@ -58,6 +58,7 @@ export async function getRateAndRewardLookup(): Promise<RateAndRewardLookup> {
   return {
     rateByCategory,
     householdPointsPerBdt: config.householdPointsPerBdt,
+    collectorPointsPerBdt: config.collectorPointsPerBdt,
     collectorPointsPerKg: config.collectorPointsPerKg,
     collectorBasePickupPoints: config.collectorBasePickupPoints,
   };
@@ -447,13 +448,13 @@ export async function completeDoorstepCollection(params: {
       type: "EARN_HOUSEHOLD_SALE",
       points: householdPointsAwarded,
       postId,
-      description: `Recycled ${actualWeightKg} kg (${post.category}) — ৳${totalValueBdt}`,
+      description: `Sold ${actualWeightKg} kg (${post.category}) — ৳${totalValueBdt} hand cash`,
     });
 
     await recordPickupSystemEvent(tx, {
       postId,
       senderId: collectorId,
-      body: `Handover verified · ${actualWeightKg} kg collected · +${householdPointsAwarded} pts credited`,
+      body: `Handover verified · ${actualWeightKg} kg · ৳${totalValueBdt} hand cash · +${householdPointsAwarded} pts credited`,
     });
 
     await createNotificationRecord(tx, {
@@ -537,11 +538,6 @@ export async function verifyHubIntakeForPost(params: {
   const { postId, adminId, hubVerifiedWeightKg, hubId: overrideHubId } = params;
 
   const rewardConfig = await getOrCreateRewardConfig();
-  const collectorPointsAwarded = estimateCollectorPoints(
-    hubVerifiedWeightKg,
-    rewardConfig.collectorPointsPerKg,
-    rewardConfig.collectorBasePickupPoints,
-  );
 
   const result = await prisma.$transaction(async (tx) => {
     const post = await tx.wastePost.findUnique({
@@ -560,6 +556,16 @@ export async function verifyHubIntakeForPost(params: {
         409,
       );
     }
+
+    const verifiedValueBdt =
+      Math.round(
+        hubVerifiedWeightKg * post.collectionRecord.ratePerKgBdt * 100,
+      ) / 100;
+    const collectorPointsAwarded = estimateCollectorPoints(
+      verifiedValueBdt,
+      rewardConfig.collectorPointsPerBdt,
+      rewardConfig.collectorBasePickupPoints,
+    );
 
     let resolvedHubId =
       overrideHubId ?? post.collectionRecord.hubId ?? post.assignedHubId ?? null;
@@ -595,7 +601,7 @@ export async function verifyHubIntakeForPost(params: {
       data: {
         hubId: resolvedHubId,
         hubVerifiedWeightKg,
-        collectorPointsAwarded,
+        collectorPointsAwarded: result.collectorPointsAwarded,
         hubVerifiedAt: now,
         verifiedByAdminId: adminId,
       },
@@ -626,7 +632,7 @@ export async function verifyHubIntakeForPost(params: {
       type: "EARN_COLLECTOR_DROPOFF",
       points: collectorPointsAwarded,
       postId,
-      description: `Hub drop-off verified: ${hubVerifiedWeightKg} kg (${post.category})`,
+      description: `Hub drop-off verified: ${hubVerifiedWeightKg} kg (${post.category}) — ৳${verifiedValueBdt}`,
     });
 
     await tx.adminAuditLog.create({
@@ -639,7 +645,7 @@ export async function verifyHubIntakeForPost(params: {
           hubId: resolvedHubId,
           hubVerifiedWeightKg,
           collectorId: post.collectionRecord.collectorId,
-          collectorPointsAwarded,
+          collectorPointsAwarded: result.collectorPointsAwarded,
         },
       },
     });
@@ -668,6 +674,7 @@ export async function verifyHubIntakeForPost(params: {
       resolvedHubId,
       collectorId: post.collectionRecord.collectorId,
       collectorBalance: balanceAfter,
+      collectorPointsAwarded,
     };
   });
 
@@ -707,7 +714,7 @@ export async function verifyHubIntakeForPost(params: {
 
   void sendPushToUser({
     userId: result.collectorId,
-    title: `Hub Drop-Off Verified (+${collectorPointsAwarded} pts)`,
+    title: `Hub Drop-Off Verified (+${result.collectorPointsAwarded} pts)`,
     body: `${hubVerifiedWeightKg} kg verified at hub for "${result.fullPost.title}".`,
     url: "/dashboard/collector",
     data: {
@@ -722,6 +729,6 @@ export async function verifyHubIntakeForPost(params: {
       role: "ADMIN",
       lookup,
     }),
-    collectorPointsAwarded,
+    collectorPointsAwarded: result.collectorPointsAwarded,
   };
 }

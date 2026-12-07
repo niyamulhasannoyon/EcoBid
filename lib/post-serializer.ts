@@ -70,6 +70,7 @@ export type FullWastePost = Prisma.WastePostGetPayload<{
 export interface RateAndRewardLookup {
   rateByCategory?: Map<WasteCategory, number>;
   householdPointsPerBdt?: number;
+  collectorPointsPerBdt?: number;
   collectorPointsPerKg?: number;
   collectorBasePickupPoints?: number;
 }
@@ -105,9 +106,9 @@ export function serializeWastePost(
   );
   const estimatedValueBdt = Math.round(post.estimatedWeightKg * ratePerKg);
   const householdPointsPerBdt = viewer.lookup?.householdPointsPerBdt ?? 1;
-  const collectorPointsPerKg = viewer.lookup?.collectorPointsPerKg ?? 5;
+  const collectorPointsPerBdt = viewer.lookup?.collectorPointsPerBdt ?? 0.5;
   const collectorBasePickupPoints =
-    viewer.lookup?.collectorBasePickupPoints ?? 20;
+    viewer.lookup?.collectorBasePickupPoints ?? 0;
 
   return {
     id: post.id,
@@ -143,8 +144,8 @@ export function serializeWastePost(
       householdPointsPerBdt,
     ),
     estimatedCollectorPoints: estimateCollectorPoints(
-      post.estimatedWeightKg,
-      collectorPointsPerKg,
+      estimatedValueBdt,
+      collectorPointsPerBdt,
       collectorBasePickupPoints,
     ),
     ...(viewer.unreadChatMap
@@ -389,9 +390,9 @@ export function serializeFeedPost(
   const estimatedPoints =
     viewer.role === "COLLECTOR"
       ? estimateCollectorPoints(
-          post.estimatedWeightKg,
-          viewer.lookup?.collectorPointsPerKg ?? 5,
-          viewer.lookup?.collectorBasePickupPoints ?? 20,
+          estimatedValueBdt,
+          viewer.lookup?.collectorPointsPerBdt ?? 0.5,
+          viewer.lookup?.collectorBasePickupPoints ?? 0,
         )
       : estimateHouseholdPoints(
           post.estimatedWeightKg,

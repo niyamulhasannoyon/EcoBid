@@ -7,6 +7,10 @@ import { prisma } from "@/lib/db";
 import { sendPushToUser } from "@/lib/push-notifications";
 import { publishRealtimeEvent } from "@/lib/realtime-bus";
 
+export const POINTS_PER_REWARD_BDT = 100; // 1,000 points = ৳10 reward
+export const MIN_TOPUP_BDT = 100; // Minimum mobile top-up is ৳100
+export const MIN_TOPUP_POINTS = MIN_TOPUP_BDT * POINTS_PER_REWARD_BDT; // 10,000 points
+
 export async function getOrCreateRewardConfig() {
   return prisma.rewardConfig.upsert({
     where: { id: "default" },
@@ -14,8 +18,9 @@ export async function getOrCreateRewardConfig() {
     create: {
       id: "default",
       householdPointsPerBdt: 1,
+      collectorPointsPerBdt: 0.5,
       collectorPointsPerKg: 5,
-      collectorBasePickupPoints: 20,
+      collectorBasePickupPoints: 0,
     },
   });
 }
@@ -43,13 +48,13 @@ export function estimateHouseholdPoints(
 }
 
 export function estimateCollectorPoints(
-  weightKg: number,
-  collectorPointsPerKg: number,
-  collectorBasePickupPoints: number,
+  totalValueBdt: number,
+  collectorPointsPerBdt: number,
+  collectorBasePickupPoints = 0,
 ): number {
   return Math.max(
     1,
-    Math.round(weightKg * collectorPointsPerKg + collectorBasePickupPoints),
+    Math.round(totalValueBdt * collectorPointsPerBdt + collectorBasePickupPoints),
   );
 }
 
@@ -142,6 +147,19 @@ export async function redeemRewardBenefit(params: {
         "OUT_OF_STOCK",
         "This benefit is currently out of stock",
         409,
+      );
+    }
+
+    if (
+      benefit.benefitType === "MOBILE_RECHARGE" &&
+      ((benefit.monetaryValueBdt !== null &&
+        benefit.monetaryValueBdt < MIN_TOPUP_BDT) ||
+        benefit.pointsRequired < MIN_TOPUP_POINTS)
+    ) {
+      throw new RewardsServiceError(
+        "MIN_TOPUP_NOT_MET",
+        `Minimum mobile top-up is ৳${MIN_TOPUP_BDT} (${MIN_TOPUP_POINTS.toLocaleString()} points).`,
+        400,
       );
     }
 

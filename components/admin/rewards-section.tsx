@@ -32,8 +32,8 @@ export function RewardsSection({ onChanged }: { onChanged: () => void }) {
 
   // Config drafts
   const [householdPtsPerBdt, setHouseholdPtsPerBdt] = useState("1");
-  const [collectorPtsPerKg, setCollectorPtsPerKg] = useState("5");
-  const [collectorBasePts, setCollectorBasePts] = useState("20");
+  const [collectorPtsPerBdt, setCollectorPtsPerBdt] = useState("0.5");
+  const [collectorBasePts, setCollectorBasePts] = useState("0");
   const [savingConfig, setSavingConfig] = useState(false);
 
   // New Benefit form
@@ -42,8 +42,8 @@ export function RewardsSection({ onChanged }: { onChanged: () => void }) {
   const [titleBn, setTitleBn] = useState("");
   const [descEn, setDescEn] = useState("");
   const [descBn, setDescBn] = useState("");
-  const [benefitType, setBenefitType] = useState<BenefitType>("CASH_BKASH");
-  const [pointsRequired, setPointsRequired] = useState("100");
+  const [benefitType, setBenefitType] = useState<BenefitType>("MOBILE_RECHARGE");
+  const [pointsRequired, setPointsRequired] = useState("10000");
   const [monetaryValueBdt, setMonetaryValueBdt] = useState("100");
   const [targetRole, setTargetRole] = useState<BenefitTargetRole>("ALL");
   const [creatingBenefit, setCreatingBenefit] = useState(false);
@@ -65,7 +65,7 @@ export function RewardsSection({ onChanged }: { onChanged: () => void }) {
         const c = cfgRes.result.data.config;
         setConfig(c);
         setHouseholdPtsPerBdt(String(c.householdPointsPerBdt));
-        setCollectorPtsPerKg(String(c.collectorPointsPerKg));
+        setCollectorPtsPerBdt(String(c.collectorPointsPerBdt));
         setCollectorBasePts(String(c.collectorBasePickupPoints));
       }
       if (benRes.response.ok && benRes.result.success && benRes.result.data) {
@@ -90,7 +90,7 @@ export function RewardsSection({ onChanged }: { onChanged: () => void }) {
       method: "PATCH",
       body: JSON.stringify({
         householdPointsPerBdt: Number(householdPtsPerBdt),
-        collectorPointsPerKg: Number(collectorPtsPerKg),
+        collectorPointsPerBdt: Number(collectorPtsPerBdt),
         collectorBasePickupPoints: Number(collectorBasePts),
       }),
     });
@@ -217,12 +217,12 @@ export function RewardsSection({ onChanged }: { onChanged: () => void }) {
             onChange={(e) => setHouseholdPtsPerBdt(e.target.value)}
           />
           <Field
-            label="Collector Pts / kg"
+            label="Collector Pts / BDT"
             type="number"
-            step="0.5"
+            step="0.1"
             min="0.1"
-            value={collectorPtsPerKg}
-            onChange={(e) => setCollectorPtsPerKg(e.target.value)}
+            value={collectorPtsPerBdt}
+            onChange={(e) => setCollectorPtsPerBdt(e.target.value)}
           />
           <Field
             label="Collector Base / Drop-Off"
@@ -380,7 +380,7 @@ export function RewardsSection({ onChanged }: { onChanged: () => void }) {
               >
                 <option value="CASH_BKASH">bKash Cashout</option>
                 <option value="CASH_NAGAD">Nagad Cashout</option>
-                <option value="MOBILE_RECHARGE">Mobile Recharge</option>
+                <option value="MOBILE_RECHARGE">Mobile Top-up (Min ৳100)</option>
                 <option value="VOUCHER">Voucher</option>
                 <option value="BILL_DISCOUNT">Bill Discount</option>
                 <option value="COLLECTOR_PERK">Collector Perk</option>
@@ -405,15 +405,19 @@ export function RewardsSection({ onChanged }: { onChanged: () => void }) {
             <Field
               label="Points Required"
               type="number"
-              min="1"
+              min={benefitType === "MOBILE_RECHARGE" ? "10000" : "1"}
               required
               value={pointsRequired}
               onChange={(e) => setPointsRequired(e.target.value)}
             />
             <Field
-              label="Monetary Value (BDT, optional)"
+              label={
+                benefitType === "MOBILE_RECHARGE"
+                  ? "Monetary Value (Min ৳100)"
+                  : "Monetary Value (BDT, optional)"
+              }
               type="number"
-              min="1"
+              min={benefitType === "MOBILE_RECHARGE" ? "100" : "1"}
               value={monetaryValueBdt}
               onChange={(e) => setMonetaryValueBdt(e.target.value)}
             />
