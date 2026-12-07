@@ -40,7 +40,7 @@ export function MobileAppShell<T extends string>({
   onTabChange,
   children,
 }: MobileAppShellProps<T>) {
-  const visibleTabs = tabs.slice(0, 4);
+  const visibleTabs = tabs;
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const pullStartYRef = useRef<number | null>(null);
