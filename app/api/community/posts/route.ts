@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import {
   errorResponse,
   getErrorMessage,
@@ -9,8 +9,15 @@ import {
   getCommunityFeed,
   toCommunityErrorResponse,
 } from "@/lib/community-service";
+import {
+  buildWeakEtag,
+  isEtagMatch,
+  toCompactFeedPost,
+} from "@/lib/payload-opt";
 import { authenticateRequest } from "@/lib/server-auth";
 import { feedQuerySchema } from "@/lib/validations/community";
+
+const PRIVATE_FEED_CACHE_CONTROL = "private, no-cache";
 
 export async function GET(request: NextRequest) {
   const auth = await authenticateRequest(request);
@@ -52,7 +59,29 @@ export async function GET(request: NextRequest) {
       status: parsed.data.status,
     });
 
-    return successResponse(data);
+    const isCompactView = url.searchParams.get("view") === "compact";
+    const responseData = isCompactView
+      ? {
+          ...data,
+          posts: data.posts.map((post) => toCompactFeedPost(post)),
+        }
+      : data;
+
+    const etag = buildWeakEtag(responseData);
+    if (isEtagMatch(request.headers.get("if-none-match"), etag)) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: {
+          ETag: etag,
+          "Cache-Control": PRIVATE_FEED_CACHE_CONTROL,
+        },
+      });
+    }
+
+    const response = successResponse(responseData);
+    response.headers.set("ETag", etag);
+    response.headers.set("Cache-Control", PRIVATE_FEED_CACHE_CONTROL);
+    return response;
   } catch (error) {
     const handled = toCommunityErrorResponse(error);
     if (handled) return handled;

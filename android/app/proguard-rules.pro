@@ -34,3 +34,11 @@
 -keep class com.google.android.gms.tasks.** { *; }
 -dontwarn com.google.firebase.**
 -dontwarn com.google.android.gms.**
+
+# Strip verbose, debug, and info Log calls in release builds while keeping Log.w and Log.e
+-assumenosideeffects class android.util.Log {
+    public static boolean isLoggable(java.lang.String, int);
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
