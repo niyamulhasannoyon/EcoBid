@@ -18,7 +18,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { BidChatSheet } from "@/components/chat/BidChatSheet";
 import { CommunityFeed } from "@/components/community/CommunityFeed";
-import { MarketRatesStrip } from "@/components/dashboard/market-rates-strip";
 import { RewardsPanel } from "@/components/dashboard/rewards-panel";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
@@ -32,7 +31,7 @@ import {
 } from "@/components/mobile/shared-ui";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { HeroLedgerSkeleton, ListingCardSkeleton } from "@/components/ui/skeleton";
+import { ListingCardSkeleton } from "@/components/ui/skeleton";
 import { apiFetch } from "@/lib/api-client";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
 import { getCategoryMeta, getPickupWindowCompactLabel } from "@/lib/i18n";
@@ -176,8 +175,6 @@ export function HouseholdDashboard() {
     return true;
   });
 
-  const firstName = user?.fullName?.split(" ")[0] ?? "ReValue";
-
   return (
     <MobileAppShell<HouseholdTab>
       title={
@@ -221,78 +218,9 @@ export function HouseholdDashboard() {
         </div>
       ) : null}
 
-      <div className={activeTab === "community" ? "space-y-3" : "hidden"}>
-        {loading ? (
-          <HeroLedgerSkeleton />
-        ) : (
-          <section
-            aria-label="Summary"
-            className="relative overflow-hidden rounded-3xl bg-hero-gradient p-4 text-white shadow-elevated"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-white/80">
-                  {t.household.welcomeUser} {firstName}
-                </p>
-                <div className="mt-1 flex items-baseline gap-2">
-                  <span className="font-mono text-2xl font-extrabold tracking-tight tabular-nums text-white">
-                    {stats.rewardPoints.toLocaleString()} {t.rewards.pointsUnit}
-                  </span>
-                </div>
-              </div>
-              <Link
-                href="/dashboard/household/post"
-                onClick={() => void triggerHaptic("light")}
-                className="eco-btn-shimmer inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl bg-white px-3 text-xs font-bold text-emerald-950 shadow-soft transition active:scale-[0.98]"
-              >
-                <PlusCircle size={15} className="shrink-0" />{" "}
-                {t.household.newPostBtn}
-              </Link>
-            </div>
-
-            <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-black/15 p-2.5 text-center">
-              <div>
-                <p className="text-[10px] font-medium text-white/75">
-                  {t.household.statsRewardPoints}
-                </p>
-                <p className="font-mono text-xs font-extrabold tabular-nums text-amber-200">
-                  {stats.rewardPoints.toLocaleString()}
-                </p>
-              </div>
-              <div className="border-x border-white/15">
-                <p className="text-[10px] font-medium text-white/75">
-                  {t.household.statsRecycledKg}
-                </p>
-                <p className="font-mono text-xs font-extrabold tabular-nums text-white">
-                  {stats.totalRecycledKg} {t.common.kg}
-                </p>
-              </div>
-              <div>
-                <p className="text-[10px] font-medium text-white/75">
-                  {t.household.statsInProgress}
-                </p>
-                <p className="font-mono text-xs font-extrabold tabular-nums text-white">
-                  {stats.activePostsCount}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("rewards")}
-              className="mt-2.5 flex w-full items-center justify-between rounded-xl border border-white/15 bg-black/15 px-3 py-2 text-xs font-semibold text-white/95"
-            >
-              <span className="flex items-center gap-1.5">
-                <Award size={14} className="text-amber-300" />
-                {t.rewards.tabTitle}
-              </span>
-              <ChevronRight size={14} />
-            </button>
-          </section>
-        )}
-
+      <div className={activeTab === "community" ? "space-y-2.5" : "hidden"}>
         {activeOtpPosts.length > 0 ? (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {activeOtpPosts.map((post) => (
               <OtpHandoverPassCard
                 key={post.id}
@@ -315,8 +243,6 @@ export function HouseholdDashboard() {
             ))}
           </div>
         ) : null}
-
-        <MarketRatesStrip rates={rates} />
 
         <section aria-label="Community marketplace feed">
           <CommunityFeed

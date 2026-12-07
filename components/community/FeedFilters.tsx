@@ -1,14 +1,13 @@
 "use client";
 
 import {
-  ArrowUpDown,
   Bookmark,
-  ChevronDown,
   Clock,
   LoaderCircle,
   MapPin,
   Search,
   SlidersHorizontal,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -71,6 +70,7 @@ interface FeedFiltersProps {
   onToggleSaved: () => void;
   userArea?: string;
   defaultStatus?: FeedStatusFilter;
+  onOpenRates?: () => void;
 }
 
 export function FeedFilters({
@@ -90,6 +90,7 @@ export function FeedFilters({
   onToggleSaved,
   userArea,
   defaultStatus = "ALL",
+  onOpenRates,
 }: FeedFiltersProps) {
   const { lang, t } = useLanguage();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -474,36 +475,13 @@ export function FeedFilters({
               setDropdownOpen(false);
               setSheetOpen(true);
             }}
-            aria-label={`Sort by ${currentSortLabel}`}
-            className="inline-flex h-[40px] shrink-0 items-center gap-1 rounded-xl border border-ledger-border bg-ledger-surface px-2.5 text-xs font-bold text-ledger-ink shadow-ledger transition hover:border-ledger-forest/30 active:scale-[0.98]"
-          >
-            <ArrowUpDown
-              size={13}
-              className="text-ledger-accentInk"
-              aria-hidden="true"
-            />
-            <span>{currentSortLabel}</span>
-            <ChevronDown
-              size={12}
-              className="text-ledger-muted"
-              aria-hidden="true"
-            />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              void triggerHaptic("light");
-              setDropdownOpen(false);
-              setSheetOpen(true);
-            }}
             aria-label={
-              activeFilterCount > 0
-                ? `Filters (${activeFilterCount} active)`
-                : "Filters"
+              activeFilterCount > 0 || sort !== "newest"
+                ? `Sort and filter (${currentSortLabel}${activeFilterCount > 0 ? `, ${activeFilterCount} active` : ""})`
+                : "Sort and filter"
             }
-            className={`relative inline-flex h-[40px] shrink-0 items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-bold shadow-ledger transition active:scale-[0.98] ${
-              activeFilterCount > 0
+            className={`relative inline-flex h-[40px] shrink-0 items-center justify-center gap-1 rounded-xl border px-3 text-xs font-bold shadow-ledger transition active:scale-[0.98] ${
+              activeFilterCount > 0 || sort !== "newest"
                 ? "border-ledger-forest bg-ledger-forest text-ledger-forestInk"
                 : "border-ledger-border bg-ledger-surface text-ledger-secondary hover:border-ledger-forest/30 hover:text-ledger-ink"
             }`}
@@ -517,22 +495,21 @@ export function FeedFilters({
           </button>
         </div>
 
-        {/* Row 2: 1-tap Quick & Category Pills */}
-        <div className="no-scrollbar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-0.5">
+        {/* Row 2: Single horizontal scrollable chip strip (All, Nearby, Open, Categories, Rates ৳/kg) */}
+        <div className="no-scrollbar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4">
           <button
             type="button"
-            aria-pressed={statusFilter === "OPEN"}
             onClick={() => {
               void triggerHaptic("light");
-              onStatusChange(statusFilter === "OPEN" ? "ALL" : "OPEN");
+              onCategoryChange("ALL");
             }}
-            className={`inline-flex h-[32px] shrink-0 items-center gap-1 rounded-full border px-3 text-[11px] font-bold transition active:scale-[0.98] ${
-              statusFilter === "OPEN"
-                ? "border-ledger-forest bg-ledger-forest/12 text-ledger-accentInk"
+            className={`h-[32px] shrink-0 rounded-full border px-3 text-[11px] font-bold transition active:scale-[0.98] ${
+              category === "ALL" && statusFilter === "ALL" && sort !== "nearby"
+                ? "border-ledger-forest bg-ledger-forest text-ledger-forestInk shadow-sm"
                 : "border-ledger-border bg-ledger-surface text-ledger-secondary"
             }`}
           >
-            {t.common.open}
+            {t.common.all}
           </button>
 
           <button
@@ -552,22 +529,24 @@ export function FeedFilters({
             {t.nav.nearby}
           </button>
 
-          <span className="mx-0.5 h-4 w-px shrink-0 bg-ledger-border" aria-hidden="true" />
-
           <button
             type="button"
+            aria-pressed={statusFilter === "OPEN"}
             onClick={() => {
               void triggerHaptic("light");
-              onCategoryChange("ALL");
+              onStatusChange(statusFilter === "OPEN" ? "ALL" : "OPEN");
             }}
-            className={`h-[32px] shrink-0 rounded-full border px-3 text-[11px] font-bold transition active:scale-[0.98] ${
-              category === "ALL"
-                ? "border-ledger-forest bg-ledger-forest text-ledger-forestInk shadow-sm"
+            className={`inline-flex h-[32px] shrink-0 items-center gap-1 rounded-full border px-3 text-[11px] font-bold transition active:scale-[0.98] ${
+              statusFilter === "OPEN"
+                ? "border-ledger-forest bg-ledger-forest/12 text-ledger-accentInk"
                 : "border-ledger-border bg-ledger-surface text-ledger-secondary"
             }`}
           >
-            {t.common.all}
+            {t.common.open}
           </button>
+
+          <span className="mx-0.5 h-4 w-px shrink-0 bg-ledger-border" aria-hidden="true" />
+
           {WASTE_CATEGORIES.map((cat) => {
             const locMeta = getCategoryMeta(cat, lang);
             const selected = category === cat;
@@ -577,7 +556,7 @@ export function FeedFilters({
                 type="button"
                 onClick={() => {
                   void triggerHaptic("light");
-                  onCategoryChange(cat);
+                  onCategoryChange(selected ? "ALL" : cat);
                 }}
                 className={`inline-flex h-[32px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition active:scale-[0.98] ${
                   selected
@@ -589,6 +568,20 @@ export function FeedFilters({
               </button>
             );
           })}
+
+          {onOpenRates ? (
+            <button
+              type="button"
+              onClick={() => {
+                void triggerHaptic("light");
+                onOpenRates();
+              }}
+              className="inline-flex h-[32px] shrink-0 items-center gap-1 rounded-full border border-ledger-glassBorder bg-ledger-forest/10 px-3 text-[11px] font-bold text-ledger-accentInk transition hover:bg-ledger-forest/15 active:scale-[0.98]"
+            >
+              <TrendingUp size={11} aria-hidden="true" />
+              <span>{lang === "bn" ? "দর ৳/কেজি" : "Rates ৳/kg"}</span>
+            </button>
+          ) : null}
         </div>
       </div>
 

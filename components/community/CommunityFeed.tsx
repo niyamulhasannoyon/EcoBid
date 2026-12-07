@@ -10,6 +10,7 @@ import { FeedPostCard } from "@/components/community/FeedPostCard";
 import { FeedSkeleton } from "@/components/community/FeedSkeleton";
 import { LikesSheet } from "@/components/community/LikesSheet";
 import { ReportSheet } from "@/components/community/ReportSheet";
+import { MarketRatesSheet } from "@/components/dashboard/market-rates-strip";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -57,7 +58,9 @@ export function CommunityFeed({
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [totalCount, setTotalCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [ratesSheetOpen, setRatesSheetOpen] = useState(false);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const [newPostsAvailable, setNewPostsAvailable] = useState(0);
 
@@ -157,6 +160,7 @@ export function CommunityFeed({
       const reqId = ++requestSeqRef.current;
 
       if (opts?.isRefresh) setPullRefreshing(true);
+      setFetchError(null);
       try {
         const { response, result } = await apiFetch<{
           posts: CommunityPostItem[];
@@ -176,10 +180,16 @@ export function CommunityFeed({
               : result.data.posts.length,
           );
           setNewPostsAvailable(0);
+          setFetchError(null);
+        } else {
+          setFetchError(result.error?.message ?? "FETCH_FAILED");
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") {
           return;
+        }
+        if (reqId === requestSeqRef.current) {
+          setFetchError("NETWORK_ERROR");
         }
       } finally {
         if (reqId === requestSeqRef.current) {
@@ -521,7 +531,7 @@ export function CommunityFeed({
 
   return (
     <div
-      className="space-y-3"
+      className="space-y-2.5"
       onTouchStart={(e) => {
         if (window.scrollY <= 4) {
           touchStartYRef.current = e.touches[0]?.clientY ?? null;
@@ -554,27 +564,30 @@ export function CommunityFeed({
         </div>
       ) : null}
 
-      <FeedFilters
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onSearchSubmit={handleSearchSubmit}
-        isSearching={
-          searchQuery.trim() !== debouncedQuery ||
-          (loading && debouncedQuery.length > 0)
-        }
-        category={category}
-        onCategoryChange={setCategory}
-        sort={sort}
-        onSortChange={setSort}
-        selectedArea={selectedArea}
-        onAreaChange={setSelectedArea}
-        statusFilter={statusFilter}
-        onStatusChange={setStatusFilter}
-        savedOnly={savedOnly}
-        onToggleSaved={() => setSavedOnly((v) => !v)}
-        userArea={user?.area}
-        defaultStatus={defaultStatus}
-      />
+      <div className="sticky top-[52px] z-20 -mx-4 bg-ledger-bg/95 px-4 pb-1.5 pt-0.5 backdrop-blur-sm">
+        <FeedFilters
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onSearchSubmit={handleSearchSubmit}
+          isSearching={
+            searchQuery.trim() !== debouncedQuery ||
+            (loading && debouncedQuery.length > 0)
+          }
+          category={category}
+          onCategoryChange={setCategory}
+          sort={sort}
+          onSortChange={setSort}
+          selectedArea={selectedArea}
+          onAreaChange={setSelectedArea}
+          statusFilter={statusFilter}
+          onStatusChange={setStatusFilter}
+          savedOnly={savedOnly}
+          onToggleSaved={() => setSavedOnly((v) => !v)}
+          userArea={user?.area}
+          defaultStatus={defaultStatus}
+          onOpenRates={rates.length > 0 ? () => setRatesSheetOpen(true) : undefined}
+        />
+      </div>
 
       {/* Active Search / Filter Summary Bar */}
       {debouncedQuery ||
@@ -678,6 +691,36 @@ export function CommunityFeed({
 
       {loading ? (
         <FeedSkeleton />
+      ) : fetchError ? (
+        <div className="rounded-2xl border border-ledger-border bg-ledger-surface px-4 py-5 text-center shadow-ledger">
+          <p className="text-sm font-bold text-ledger-ink">
+            {lang === "bn" ? "ফিড লোড হয়নি" : "Unable to load feed"}
+          </p>
+          <p className="mt-1 text-xs text-ledger-secondary">
+            {fetchError === "NETWORK_ERROR"
+              ? lang === "bn"
+                ? "নেটওয়ার্ক ত্রুটি। আবার চেষ্টা করুন।"
+                : "Network error. Please try again."
+              : fetchError === "FETCH_FAILED"
+                ? lang === "bn"
+                  ? "ফিড লোড করা যায়নি।"
+                  : "Could not load community feed."
+                : fetchError}
+          </p>
+          <div className="mt-3 flex justify-center">
+            <Button
+              size="small"
+              onClick={() => {
+                void triggerHaptic("light");
+                setLoading(true);
+                void loadFeed();
+              }}
+            >
+              <RefreshCw size={13} aria-hidden="true" />
+              {lang === "bn" ? "আবার চেষ্টা করুন" : "Retry"}
+            </Button>
+          </div>
+        </div>
       ) : posts.length === 0 ? (
         <EmptyState
           title={
@@ -751,7 +794,7 @@ export function CommunityFeed({
           }
         />
       ) : (
-        <div className="space-y-3.5">
+        <div className="space-y-2.5">
           {posts.map((post) => (
             <FeedPostCard
               key={post.id}
@@ -858,6 +901,12 @@ export function CommunityFeed({
         postId={chatPostId}
         onClose={() => setChatPostId(null)}
         onMessagesRead={() => void syncFeedSnapshot()}
+      />
+
+      <MarketRatesSheet
+        open={ratesSheetOpen}
+        onClose={() => setRatesSheetOpen(false)}
+        rates={rates}
       />
     </div>
   );

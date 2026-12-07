@@ -8,10 +8,8 @@ import {
   MapPin,
   MessageCircle,
   Navigation,
-  Package,
   Phone,
   ShieldAlert,
-  ShieldCheck,
   Star,
   Truck,
   User as UserIcon,
@@ -22,7 +20,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { BidChatSheet } from "@/components/chat/BidChatSheet";
 import { CommunityFeed } from "@/components/community/CommunityFeed";
-import { MarketRatesStrip } from "@/components/dashboard/market-rates-strip";
 import { RewardsPanel } from "@/components/dashboard/rewards-panel";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { WasteCategoryGlyph } from "@/components/marketing/waste-category-glyph";
@@ -37,7 +34,7 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
-import { HeroLedgerSkeleton, ListingCardSkeleton } from "@/components/ui/skeleton";
+import { ListingCardSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch } from "@/lib/api-client";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
@@ -61,7 +58,7 @@ export function CollectorDashboard() {
   const [rates, setRates] = useState<MarketRateItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [rewardPoints, setRewardPoints] = useState(user?.rewardPoints ?? 0);
+  const [, setRewardPoints] = useState(user?.rewardPoints ?? 0);
 
   const [completeTarget, setCompleteTarget] = useState<WastePostItem | null>(null);
   const [actualWeight, setActualWeight] = useState("");
@@ -269,68 +266,7 @@ export function CollectorDashboard() {
       ) : null}
 
       {/* Feed Tab */}
-      <div className={activeTab === "community" ? "space-y-3" : "hidden"}>
-        {loading ? (
-          <HeroLedgerSkeleton />
-        ) : (
-          <section className="rounded-3xl bg-hero-gradient p-4 text-white shadow-elevated">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-semibold text-white/80">
-                    {user?.collectorProfile?.businessName ?? user?.fullName}
-                  </span>
-                  {isVerified ? (
-                    <ShieldCheck size={14} className="text-emerald-300" />
-                  ) : null}
-                </div>
-                <p className="mt-1 font-mono text-2xl font-extrabold tracking-tight tabular-nums text-white">
-                  {rewardPoints.toLocaleString()} {t.rewards.pointsUnit}
-                </p>
-              </div>
-              {assignedHub ? (
-                <div className="rounded-2xl bg-black/20 px-3 py-2 text-right">
-                  <p className="text-[10px] text-white/75">
-                    {t.collector.assignedHubLabel}
-                  </p>
-                  <p className="text-xs font-bold text-white">
-                    {assignedHub.name}
-                  </p>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-black/15 p-2.5 text-center">
-              <div>
-                <p className="text-[10px] text-white/75">
-                  {t.collector.pickupsTab}
-                </p>
-                <p className="font-mono text-xs font-extrabold tabular-nums">
-                  {activePickups.length}
-                </p>
-              </div>
-              <div className="border-x border-white/15">
-                <p className="text-[10px] text-white/75">
-                  {t.collector.hubDropoffTab}
-                </p>
-                <p className="font-mono text-xs font-extrabold tabular-nums text-amber-200">
-                  {pendingHubDropoffs.length}
-                </p>
-              </div>
-              <div>
-                <p className="text-[10px] text-white/75">
-                  {t.collector.completedHubDrops}
-                </p>
-                <p className="font-mono text-xs font-extrabold tabular-nums">
-                  {completedPickups.length}
-                </p>
-              </div>
-            </div>
-          </section>
-        )}
-
-        <MarketRatesStrip rates={rates} />
-
+      <div className={activeTab === "community" ? "space-y-2.5" : "hidden"}>
         <CommunityFeed
           rates={rates}
           refreshSignal={communityRefreshKey}

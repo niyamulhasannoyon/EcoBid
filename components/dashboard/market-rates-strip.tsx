@@ -14,6 +14,60 @@ interface MarketRatesStripProps {
   rates: MarketRateItem[];
 }
 
+export function MarketRatesSheet({
+  open,
+  onClose,
+  rates,
+}: {
+  open: boolean;
+  onClose: () => void;
+  rates: MarketRateItem[];
+}) {
+  const { lang, t } = useLanguage();
+
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      title={t.welcome.liveRatesTitle}
+      subtitle={
+        lang === "bn"
+          ? "কেজি প্রতি নির্দেশক বাজার দর (৳)"
+          : "Reference scrap prices in BDT per kg"
+      }
+    >
+      <div className="grid grid-cols-2 gap-2.5">
+        {rates.map((rate) => {
+          const meta = WASTE_CATEGORY_META[rate.category];
+          const locMeta = getCategoryMeta(rate.category, lang);
+          return (
+            <div
+              key={rate.category}
+              className="flex items-center gap-2.5 rounded-2xl border border-ledger-border bg-ledger-recessed/50 p-3"
+            >
+              <span
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                style={{ backgroundColor: `${meta.swatchColor}18` }}
+              >
+                <WasteCategoryGlyph category={rate.category} size={17} />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-ledger-ink">
+                  {locMeta.short}
+                </p>
+                <p className="font-mono text-xs font-extrabold tabular-nums text-ledger-accentInk">
+                  ৳{rate.minPriceBdt}–{rate.maxPriceBdt}
+                  {t.common.perKg}
+                </p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </BottomSheet>
+  );
+}
+
 export function MarketRatesStrip({ rates }: MarketRatesStripProps) {
   const { lang, t } = useLanguage();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -74,45 +128,11 @@ export function MarketRatesStrip({ rates }: MarketRatesStripProps) {
         </div>
       </section>
 
-      <BottomSheet
+      <MarketRatesSheet
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        title={t.welcome.liveRatesTitle}
-        subtitle={
-          lang === "bn"
-            ? "কেজি প্রতি নির্দেশক বাজার দর (৳)"
-            : "Reference scrap prices in BDT per kg"
-        }
-      >
-        <div className="grid grid-cols-2 gap-2.5">
-          {rates.map((rate) => {
-            const meta = WASTE_CATEGORY_META[rate.category];
-            const locMeta = getCategoryMeta(rate.category, lang);
-            return (
-              <div
-                key={rate.category}
-                className="flex items-center gap-2.5 rounded-2xl border border-ledger-border bg-ledger-recessed/50 p-3"
-              >
-                <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: `${meta.swatchColor}18` }}
-                >
-                  <WasteCategoryGlyph category={rate.category} size={17} />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-ledger-ink">
-                    {locMeta.short}
-                  </p>
-                  <p className="font-mono text-xs font-extrabold tabular-nums text-ledger-accentInk">
-                    ৳{rate.minPriceBdt}–{rate.maxPriceBdt}
-                    {t.common.perKg}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </BottomSheet>
+        rates={rates}
+      />
     </>
   );
 }
