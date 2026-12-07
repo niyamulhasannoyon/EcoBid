@@ -5,6 +5,7 @@ import { onValue, ref, type Database } from "firebase/database";
 import { useAuth } from "@/components/auth/auth-provider";
 import { getSessionToken } from "@/lib/api-client";
 import { getFirebaseDatabase, isFirebaseRtdbEnabled } from "@/lib/firebase";
+import { resolveRuntimeActivity } from "@/lib/mobile-perf";
 import { registerAppStateChangeListener } from "@/lib/native";
 import type { RealtimeEvent } from "@/lib/realtime-bus";
 
@@ -113,7 +114,10 @@ const listeners = new Set<EventListener>();
 const connectionListeners = new Set<ConnectionListener>();
 
 let activeSource: EventSource | null = null;
+let isOpeningStream = false;
 let reconnectTimer: number | null = null;
+let foregroundDebounceTimer: number | null = null;
+let lastResolvedActive: boolean | null = null;
 let subscriberCount = 0;
 let isConnected = false;
 let broadcastChannel: BroadcastChannel | null = null;
@@ -145,10 +149,12 @@ function getApiBaseUrl(): string {
 }
 
 function isForegroundActive(): boolean {
-  if (typeof document !== "undefined" && document.visibilityState !== "visible") {
-    return false;
-  }
-  return isNativeAppActive;
+  const isDocumentHidden =
+    typeof document !== "undefined" && document.visibilityState !== "visible";
+  return resolveRuntimeActivity({
+    isAppActive: isNativeAppActive,
+    isDocumentHidden,
+  }).isActive;
 }
 
 function setConnectionState(next: boolean) {
@@ -371,51 +377,57 @@ async function openStream() {
   if (
     typeof window === "undefined" ||
     activeSource ||
+    isOpeningStream ||
     subscriberCount <= 0 ||
     !isForegroundActive()
   ) {
     return;
   }
 
-  const token = await getSessionToken();
-  if (subscriberCount <= 0 || activeSource || !isForegroundActive()) return;
+  isOpeningStream = true;
+  try {
+    const token = await getSessionToken();
+    if (subscriberCount <= 0 || activeSource || !isForegroundActive()) return;
 
-  const base = getApiBaseUrl();
-  const url = token
-    ? `${base}/api/realtime/stream?token=${encodeURIComponent(token)}`
-    : `${base}/api/realtime/stream`;
+    const base = getApiBaseUrl();
+    const url = token
+      ? `${base}/api/realtime/stream?token=${encodeURIComponent(token)}`
+      : `${base}/api/realtime/stream`;
 
-  const source = new EventSource(url, { withCredentials: true });
-  activeSource = source;
+    const source = new EventSource(url, { withCredentials: true });
+    activeSource = source;
 
-  source.addEventListener("connected", () => {
-    setConnectionState(true);
-  });
+    source.addEventListener("connected", () => {
+      setConnectionState(true);
+    });
 
-  source.addEventListener("message", (evt) => {
-    try {
-      const parsed = JSON.parse(evt.data) as RealtimeEvent;
-      if (parsed && typeof parsed.type === "string") {
-        dispatchRealtimeEvent(parsed);
+    source.addEventListener("message", (evt) => {
+      try {
+        const parsed = JSON.parse(evt.data) as RealtimeEvent;
+        if (parsed && typeof parsed.type === "string") {
+          dispatchRealtimeEvent(parsed);
+        }
+      } catch {
+        // Ignore malformed payload
       }
-    } catch {
-      // Ignore malformed payload
-    }
-  });
+    });
 
-  source.onerror = () => {
-    setConnectionState(false);
-    source.close();
-    if (activeSource === source) {
-      activeSource = null;
-    }
-    if (subscriberCount > 0 && isForegroundActive() && reconnectTimer === null) {
-      reconnectTimer = window.setTimeout(() => {
-        reconnectTimer = null;
-        void openStream();
-      }, 2500);
-    }
-  };
+    source.onerror = () => {
+      setConnectionState(false);
+      source.close();
+      if (activeSource === source) {
+        activeSource = null;
+      }
+      if (subscriberCount > 0 && isForegroundActive() && reconnectTimer === null) {
+        reconnectTimer = window.setTimeout(() => {
+          reconnectTimer = null;
+          void openStream();
+        }, 2500);
+      }
+    };
+  } finally {
+    isOpeningStream = false;
+  }
 }
 
 function closeStream() {
@@ -448,12 +460,42 @@ function pauseTransport(resetRtdbBaselines = false) {
 }
 
 function handleForegroundChange() {
-  if (isForegroundActive()) {
-    startTransport();
-  } else {
+  const isDocumentHidden =
+    typeof document !== "undefined" && document.visibilityState !== "visible";
+  const activity = resolveRuntimeActivity({
+    isAppActive: isNativeAppActive,
+    isDocumentHidden,
+  });
+
+  if (typeof document !== "undefined") {
+    document.documentElement.dataset.tabHidden = activity.shouldPauseAnimations
+      ? "true"
+      : "false";
+  }
+
+  if (foregroundDebounceTimer !== null) {
+    window.clearTimeout(foregroundDebounceTimer);
+    foregroundDebounceTimer = null;
+  }
+
+  if (activity.shouldPauseRealtime) {
+    if (lastResolvedActive === false) return;
+    lastResolvedActive = false;
     // Preserve last seen timestamps across background/foreground transitions so missed signals catch up on resume
     pauseTransport(false);
+    return;
   }
+
+  if (lastResolvedActive === true && (activeSource || isOpeningStream)) {
+    return;
+  }
+
+  foregroundDebounceTimer = window.setTimeout(() => {
+    foregroundDebounceTimer = null;
+    if (subscriberCount <= 0 || !isForegroundActive()) return;
+    lastResolvedActive = true;
+    startTransport();
+  }, 120);
 }
 
 function handleNativeAppStateChange(isActive: boolean) {
@@ -522,6 +564,11 @@ export function useRealtimeEvents(
       connectionListeners.delete(connListener);
       subscriberCount = Math.max(0, subscriberCount - 1);
       if (subscriberCount === 0) {
+        if (foregroundDebounceTimer !== null) {
+          window.clearTimeout(foregroundDebounceTimer);
+          foregroundDebounceTimer = null;
+        }
+        lastResolvedActive = null;
         document.removeEventListener("visibilitychange", handleForegroundChange);
         window.removeEventListener("online", handleForegroundChange);
         removeNativeAppStateListener?.();

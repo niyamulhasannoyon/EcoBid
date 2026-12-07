@@ -1,22 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useRuntimeActivity } from "@/hooks/use-runtime-activity";
 
 export function TabVisibilityWatcher() {
-  useEffect(() => {
-    const sync = () => {
-      document.documentElement.dataset.tabHidden = document.hidden
-        ? "true"
-        : "false";
-    };
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      document.removeEventListener("visibilitychange", sync);
-      delete document.documentElement.dataset.tabHidden;
-    };
-  }, []);
-
+  useRuntimeActivity();
   return null;
 }
 

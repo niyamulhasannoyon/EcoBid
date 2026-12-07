@@ -22,6 +22,7 @@ import {
   registerAppUrlOpenListener,
   registerBackButtonListener,
 } from "@/lib/native";
+import { clearUserSnapshots } from "@/lib/snapshot-storage";
 import type { User } from "@/types/auth";
 
 interface AuthContextValue {
@@ -122,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    const currentUserId = user?.id ?? null;
     try {
       if (isNativePlatform()) {
         const pushToken = await getPushToken();
@@ -137,10 +139,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Proceed to clear local session state even if network request fails
     } finally {
+      if (currentUserId) {
+        await clearUserSnapshots(currentUserId).catch(() => {});
+      }
       await clearSessionToken();
       setUser(null);
     }
-  }, []);
+  }, [user?.id]);
 
   return (
     <AuthContext.Provider

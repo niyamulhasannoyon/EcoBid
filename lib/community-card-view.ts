@@ -1,3 +1,5 @@
+import { optimizeImageUrl } from "./mobile-perf";
+
 export interface CommunityCardViewInput {
   title: string;
   description: string;
@@ -113,8 +115,8 @@ export function buildCommunityCardView(
         : "New";
 
   const validPhotos = input.photos
-    .map((p) => (typeof p === "string" ? p.trim() : ""))
-    .filter((p) => p.length > 0);
+    .map((p) => optimizeImageUrl(p, { width: 320 }))
+    .filter((p): p is string => p !== null);
 
   const primaryPhoto = validPhotos[0] ?? null;
   const extraPhotoCount = Math.max(0, validPhotos.length - 1);

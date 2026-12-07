@@ -20,6 +20,7 @@ import { apiFetch } from "@/lib/api-client";
 import { WASTE_CATEGORY_META } from "@/lib/constants";
 import { formatNumber, getCategoryMeta } from "@/lib/i18n";
 import { triggerHaptic } from "@/lib/native";
+import { getFeedSnapshotCache } from "@/lib/snapshot-storage";
 import { useForegroundPolling } from "@/lib/use-polling";
 import {
   broadcastRealtimeEvent,
@@ -75,6 +76,15 @@ export function CommunityFeed({
   const collectorDefaultAppliedRef = useRef(user?.role === "COLLECTOR");
   const requestSeqRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const postsRef = useRef<CommunityPostItem[]>([]);
+  postsRef.current = posts;
+
+  const isDefaultSnapshotView =
+    sort === "newest" &&
+    category === "ALL" &&
+    !debouncedQuery &&
+    !selectedArea &&
+    !savedOnly;
 
   useEffect(() => {
     if (!collectorDefaultAppliedRef.current && user?.role === "COLLECTOR") {
@@ -174,13 +184,28 @@ export function CommunityFeed({
         if (response.ok && result.success && result.data) {
           setPosts(result.data.posts);
           setNextCursor(result.data.nextCursor);
-          setTotalCount(
+          const resolvedTotal =
             typeof result.data.totalCount === "number"
               ? result.data.totalCount
-              : result.data.posts.length,
-          );
+              : result.data.posts.length;
+          setTotalCount(resolvedTotal);
           setNewPostsAvailable(0);
           setFetchError(null);
+
+          if (user?.id && isDefaultSnapshotView) {
+            void getFeedSnapshotCache().write({
+              key: `community:${statusFilter}`,
+              userId: user.id,
+              data: {
+                posts: result.data.posts.slice(0, 15).map((post) => ({
+                  ...post,
+                  recentComments: [],
+                })),
+                nextCursor: result.data.nextCursor,
+                totalCount: resolvedTotal,
+              },
+            });
+          }
         } else {
           setFetchError(result.error?.message ?? "FETCH_FAILED");
         }
@@ -198,7 +223,7 @@ export function CommunityFeed({
         }
       }
     },
-    [buildFeedParams],
+    [buildFeedParams, isDefaultSnapshotView, statusFilter, user?.id],
   );
 
   useEffect(() => {
@@ -208,9 +233,45 @@ export function CommunityFeed({
   }, []);
 
   useEffect(() => {
-    setLoading(true);
+    let cancelled = false;
+    const shouldTrySnapshot = Boolean(user?.id) && isDefaultSnapshotView;
+
+    if (!shouldTrySnapshot) {
+      setLoading(true);
+      void loadFeed();
+      return;
+    }
+
+    if (postsRef.current.length === 0) {
+      setLoading(true);
+    }
+
+    void getFeedSnapshotCache()
+      .read<{
+        posts: CommunityPostItem[];
+        nextCursor: string | null;
+        totalCount: number;
+      }>({
+        key: `community:${statusFilter}`,
+        userId: user!.id,
+      })
+      .then((cached) => {
+        if (cancelled) return;
+        if (cached.status === "HIT" && cached.data.posts.length > 0) {
+          setPosts(cached.data.posts);
+          setNextCursor(cached.data.nextCursor);
+          setTotalCount(cached.data.totalCount);
+          setLoading(false);
+        }
+      })
+      .catch(() => {});
+
     void loadFeed();
-  }, [loadFeed, refreshSignal]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isDefaultSnapshotView, loadFeed, refreshSignal, statusFilter, user]);
 
   const loadMore = useCallback(async () => {
     if (!nextCursor || loadingMore) return;
