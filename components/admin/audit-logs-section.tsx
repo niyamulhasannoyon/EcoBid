@@ -19,10 +19,11 @@ const TARGET_TYPES = [
   "LIKE",
   "REPORT",
   "COLLECTOR",
-  "Hub",
-  "BulkSaleBatch",
-  "RewardBenefit",
-  "RewardRedemption",
+  "HUB",
+  "BULK_SALE",
+  "REWARD_BENEFIT",
+  "REWARD_REDEMPTION",
+  "REWARD_CONFIG",
   "DISPUTE",
 ] as const;
 

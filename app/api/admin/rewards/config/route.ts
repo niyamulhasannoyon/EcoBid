@@ -56,7 +56,7 @@ export async function PATCH(request: NextRequest) {
         data: {
           adminId: auth.user.id,
           action: "UPDATE_REWARD_CONFIG",
-          targetType: "RewardConfig",
+          targetType: "REWARD_CONFIG",
           targetId: "default",
           meta: parsed.data,
         },

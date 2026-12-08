@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
         data: {
           adminId: auth.user.id,
           action: "CREATE_HUB",
-          targetType: "Hub",
+          targetType: "HUB",
           targetId: created.id,
           meta: { name: created.name, area: created.area },
         },

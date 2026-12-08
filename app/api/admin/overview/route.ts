@@ -1,15 +1,12 @@
 import { NextRequest } from "next/server";
+import {
+  buildCategoryStatsFromAggregates,
+  CATEGORY_ORDER,
+  type CollectionCategoryAggregateInput,
+} from "@/lib/admin-audit-filter";
 import { errorResponse, getErrorMessage, successResponse } from "@/lib/api-response";
 import { prisma } from "@/lib/db";
 import { authenticateRequest } from "@/lib/server-auth";
-
-const CATEGORY_ORDER = [
-  "PLASTIC",
-  "PAPER_CARDBOARD",
-  "METAL_IRON",
-  "GLASS",
-  "E_WASTE",
-] as const;
 
 export async function GET(request: NextRequest) {
   const auth = await authenticateRequest(request, ["ADMIN"]);
@@ -41,8 +38,12 @@ export async function GET(request: NextRequest) {
       pointsRedeemedAggregate,
       pendingRedemptionsCount,
       pendingHubIntakeCount,
+      collectorCountsByStatus,
+      openDisputesCount,
+      pendingResetsCount,
     ] = await Promise.all([
       prisma.collectorProfile.findMany({
+        take: 50,
         include: {
           assignedHub: {
             select: { id: true, name: true, area: true },
@@ -65,6 +66,7 @@ export async function GET(request: NextRequest) {
       }),
       prisma.marketRate.findMany(),
       prisma.dispute.findMany({
+        take: 50,
         include: {
           reporter: {
             select: { id: true, fullName: true, phone: true, role: true },
@@ -131,13 +133,16 @@ export async function GET(request: NextRequest) {
         _count: { _all: true },
         _sum: { estimatedWeightKg: true },
       }),
-      prisma.collectionRecord.findMany({
-        select: {
-          actualWeightKg: true,
-          totalValueBdt: true,
-          post: { select: { category: true } },
-        },
-      }),
+      prisma.$queryRaw<CollectionCategoryAggregateInput[]>`
+        SELECT
+          p."category"::text AS "category",
+          COUNT(*)::int AS "completedCount",
+          COALESCE(SUM(c."actualWeightKg"), 0)::float8 AS "totalWeightKg",
+          COALESCE(SUM(c."totalValueBdt"), 0)::float8 AS "totalAmountBdt"
+        FROM "CollectionRecord" c
+        INNER JOIN "WastePost" p ON p."id" = c."postId"
+        GROUP BY p."category"
+      `,
       prisma.contentReport.count({
         where: { status: "OPEN" },
       }),
@@ -185,6 +190,16 @@ export async function GET(request: NextRequest) {
       prisma.wastePost.count({
         where: { status: "COLLECTED" },
       }),
+      prisma.collectorProfile.groupBy({
+        by: ["verificationStatus"],
+        _count: { _all: true },
+      }),
+      prisma.dispute.count({
+        where: { status: "OPEN" },
+      }),
+      prisma.passwordResetRequest.count({
+        where: { status: "PENDING" },
+      }),
     ]);
 
     rates.sort(
@@ -208,54 +223,23 @@ export async function GET(request: NextRequest) {
       0,
     );
 
-    const categoryStatsMap = new Map<
-      string,
-      {
-        category: string;
-        postCount: number;
-        completedCount: number;
-        totalWeightKg: number;
-        totalAmountBdt: number;
-        hubAvailableKg: number;
-      }
-    >();
+    const collectorStatusCounts = Object.fromEntries(
+      collectorCountsByStatus.map((item) => [
+        item.verificationStatus,
+        item._count._all,
+      ]),
+    );
 
-    for (const cat of CATEGORY_ORDER) {
-      categoryStatsMap.set(cat, {
-        category: cat,
-        postCount: 0,
-        completedCount: 0,
-        totalWeightKg: 0,
-        totalAmountBdt: 0,
-        hubAvailableKg: 0,
-      });
-    }
+    const categoryBreakdown = buildCategoryStatsFromAggregates({
+      postsByCategory,
+      collectionsByCategory: completedCollectionsByPost,
+      hubInventoryByCategory,
+    });
 
-    for (const row of postsByCategory) {
-      const entry = categoryStatsMap.get(row.category);
-      if (entry) {
-        entry.postCount = row._count._all;
-      }
-    }
-
-    for (const tx of completedCollectionsByPost) {
-      const entry = categoryStatsMap.get(tx.post.category);
-      if (entry) {
-        entry.completedCount += 1;
-        entry.totalWeightKg += tx.actualWeightKg;
-        entry.totalAmountBdt += tx.totalValueBdt;
-      }
-    }
-
-    let totalHubStockKg = 0;
-    for (const inv of hubInventoryByCategory) {
-      const avail = inv._sum.availableWeightKg ?? 0;
-      totalHubStockKg += avail;
-      const entry = categoryStatsMap.get(inv.category);
-      if (entry) {
-        entry.hubAvailableKg = Math.round(avail * 10) / 10;
-      }
-    }
+    const totalHubStockKg = hubInventoryByCategory.reduce(
+      (acc, inv) => acc + (inv._sum.availableWeightKg ?? 0),
+      0,
+    );
 
     const totalPointsIssued = pointsIssuedAggregate._sum.points ?? 0;
     const totalPointsRedeemed = Math.abs(pointsRedeemedAggregate._sum.points ?? 0);
@@ -318,24 +302,19 @@ export async function GET(request: NextRequest) {
         totalUsers,
         householdCount: roleCounts.HOUSEHOLD ?? 0,
         collectorCount: roleCounts.COLLECTOR ?? 0,
-        verifiedCollectors: collectors.filter(
-          (c) => c.verificationStatus === "VERIFIED",
-        ).length,
-        pendingCollectors: collectors.filter(
-          (c) => c.verificationStatus === "PENDING",
-        ).length,
+        verifiedCollectors: collectorStatusCounts.VERIFIED ?? 0,
+        pendingCollectors: collectorStatusCounts.PENDING ?? 0,
         suspendedUsers: suspendedUsersCount,
         mutedUsers: mutedUsersCount,
-        openDisputes: disputes.filter((d) => d.status === "OPEN").length,
-        pendingResets: passwordResets.filter((r) => r.status === "PENDING")
-          .length,
+        openDisputes: openDisputesCount,
+        pendingResets: pendingResetsCount,
         openReports: openReportsCount,
         totalComments: totalCommentsCount,
         hiddenComments: hiddenCommentsCount,
         totalPostLikes: totalPostLikesCount,
         totalCommentLikes: totalCommentLikesCount,
       },
-      categoryBreakdown: Array.from(categoryStatsMap.values()),
+      categoryBreakdown,
       recentCollections: recentCollections.map((col) => ({
         id: col.id,
         postId: col.postId,

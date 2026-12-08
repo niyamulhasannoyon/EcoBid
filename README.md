@@ -1,19 +1,22 @@
-# EcoBid
+# ReValue (EcoBid)
 
-Hyperlocal recyclable waste marketplace for Bangladesh (`BDT/kg` reverse-bidding platform), built with Next.js 15, Prisma, PostgreSQL, and packaged for Android with Capacitor (`bd.ecobid.app`).
+Hyperlocal recyclable waste marketplace for Bangladesh (`BDT/kg` fixed-rate collection, local drop-off hubs, and green rewards), built with Next.js 15, Prisma, PostgreSQL, and packaged for Android with Capacitor (`bd.ecobid.app`).
 
 ## Features
 
-- **Household Seller App (`/dashboard/household`)**:
-  - Real DB-backed summary metrics (Total Recycled `kg`, Total Earned `৳`, Active Posts), live `MarketRate` reference cards, and active listings with bid counts.
+- **Household App (`/dashboard/household`)**:
+  - Real DB-backed summary metrics (Total Recycled `kg`, Total Earned `৳`, Green Points, Active Posts), live `MarketRate` reference cards, and active listings.
   - Create Waste Post (`/dashboard/household/post`) with category chips, up to 3 compressed photos (Android Camera/Gallery + web fallback), weight steppers (`+1`, `+5`), GPS capture, and pickup time windows.
-  - Post Details & Bid Comparison (`/dashboard/household/posts/[id]`) sorted by highest `৳/kg` and recycler rating, transactional bid acceptance (`POST /api/posts/[id]/accept-bid`), 4-digit `pickupOtp` (visible only to seller), direct `tel:` buyer call, 1–5 star ratings, and dispute filing.
-- **Recycler Buyer App (`/dashboard/recycler`)**:
-  - NID verification gating (`PENDING`/`REJECTED` banner + `403 FORBIDDEN` API enforcement).
+  - Post Details (`/dashboard/household/posts/[id]`) with fixed-rate `৳/kg` calculation, assigned collector details, 4-digit `pickupOtp` (visible only to seller), direct `tel:` collector call, 1–5 star ratings, and dispute filing.
+- **Collector App (`/dashboard/collector`)**:
+  - NID verification gating (`PENDING`/`REJECTED` banner + `403 FORBIDDEN` API enforcement) and Hub assignment.
   - Nearby `OPEN` waste feed filtered by category, area/search query, and Haversine distance within `serviceRadiusKm`.
-  - Reverse-bid submission (`POST /api/posts/[id]/bids`), pickup navigation (`tel:` + Google Maps directions), digital scale weighing, payment selection (`Cash`, `bKash`, `Nagad`), and atomic 4-digit OTP completion (`POST /api/posts/[id]/complete`).
+  - Direct pickup claiming (`POST /api/posts/[id]/claim`), pickup navigation (`tel:` + Google Maps directions), digital scale weighing, atomic 4-digit OTP completion (`POST /api/posts/[id]/complete`), and hub drop-off intake.
+- **Hubs, Bulk Sales & Green Rewards (`/rewards`, `/admin`)**:
+  - Local collection hubs track category-level `HubInventory`, verified drop-offs, and `BulkSaleBatch` dispatches.
+  - Households and collectors earn green reward points on completed collections and redeem benefits via `/rewards`.
 - **Admin Panel (`/admin`)**:
-  - Strictly `ADMIN`-protected workspace for NID recycler verification (`GET /api/admin/recyclers`, `PATCH /api/admin/recyclers/[id]`), daily BDT/kg reference rates (`PATCH /api/admin/rates`), and dispute resolution (`GET /api/admin/disputes`, `PATCH /api/admin/disputes/[id]`).
+  - Strictly `ADMIN`-protected workspace for NID collector verification, daily BDT/kg reference rates, hub inventory & bulk sales, green rewards configuration & redemptions, dispute resolution, and audit logs.
 
 ## Requirements
 

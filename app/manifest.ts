@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "ReValue — Local Recyclables Marketplace",
     short_name: "ReValue",
     description:
-      "Hyperlocal BDT/kg recyclable waste marketplace for households and verified recyclers in Bangladesh.",
+      "Hyperlocal BDT/kg recyclable waste marketplace for households and verified collectors with local hubs and green rewards in Bangladesh.",
     start_url: "/",
     display: "standalone",
     background_color: "#F6F4EE",

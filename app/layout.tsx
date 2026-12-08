@@ -34,21 +34,21 @@ const hindSiliguri = Hind_Siliguri({
 
 export const metadata: Metadata = {
   applicationName: "ReValue",
-  title: "ReValue — Recycle · Bid · Earn",
+  title: "ReValue — Recycle · Collect · Earn",
   description:
-    "Hyperlocal BDT/kg recyclable waste marketplace for households and verified recyclers in Bangladesh.",
+    "Hyperlocal BDT/kg recyclable waste marketplace for households and verified collectors with local hubs and green rewards in Bangladesh.",
   openGraph: {
     type: "website",
     siteName: "ReValue",
-    title: "ReValue — Recycle · Bid · Earn",
+    title: "ReValue — Recycle · Collect · Earn",
     description:
-      "Hyperlocal BDT/kg recyclable waste marketplace for households and verified recyclers in Bangladesh.",
+      "Hyperlocal BDT/kg recyclable waste marketplace for households and verified collectors with local hubs and green rewards in Bangladesh.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "ReValue — Recycle · Bid · Earn",
+    title: "ReValue — Recycle · Collect · Earn",
     description:
-      "Hyperlocal BDT/kg recyclable waste marketplace for households and verified recyclers in Bangladesh.",
+      "Hyperlocal BDT/kg recyclable waste marketplace for households and verified collectors with local hubs and green rewards in Bangladesh.",
   },
 };
 

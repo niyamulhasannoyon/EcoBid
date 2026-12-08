@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Download ReValue Android App — Latest APK Release",
   description:
-    "Download the latest official ReValue Android APK for households and NID-verified recyclers in Bangladesh.",
+    "Download the latest official ReValue Android APK for households and NID-verified collectors using local hubs and green rewards in Bangladesh.",
 };
 
 export default async function DownloadPage() {

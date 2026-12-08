@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
         data: {
           adminId: auth.user.id,
           action: "RECORD_BULK_SALE",
-          targetType: "BulkSaleBatch",
+          targetType: "BULK_SALE",
           targetId: created.id,
           meta: {
             hubId,

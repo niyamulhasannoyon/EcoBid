@@ -1,5 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { NextRequest } from "next/server";
+import {
+  getAuditTargetTypeAliases,
+  normalizeAuditTargetType,
+} from "@/lib/admin-audit-filter";
 import { errorResponse, getErrorMessage, successResponse } from "@/lib/api-response";
 import { prisma } from "@/lib/db";
 import { authenticateRequest } from "@/lib/server-auth";
@@ -10,23 +14,39 @@ export async function GET(request: NextRequest) {
 
   try {
     const { searchParams } = new URL(request.url);
-    const targetType = searchParams.get("targetType")?.trim().toUpperCase();
+    const targetType = normalizeAuditTargetType(searchParams.get("targetType"));
     const query = searchParams.get("q")?.trim() ?? "";
     const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
     const limit = Math.min(50, Math.max(1, Number(searchParams.get("limit") ?? "25") || 25));
 
-    const where: Prisma.AdminAuditLogWhereInput = {};
-    if (targetType && targetType !== "ALL") {
-      where.targetType = targetType;
+    const andFilters: Prisma.AdminAuditLogWhereInput[] = [];
+    if (targetType) {
+      const aliases = getAuditTargetTypeAliases(targetType);
+      if (aliases.length === 1) {
+        andFilters.push({
+          targetType: { equals: aliases[0], mode: "insensitive" },
+        });
+      } else {
+        andFilters.push({
+          OR: aliases.map((alias) => ({
+            targetType: { equals: alias, mode: "insensitive" },
+          })),
+        });
+      }
     }
     if (query) {
-      where.OR = [
-        { action: { contains: query, mode: "insensitive" } },
-        { targetId: { contains: query, mode: "insensitive" } },
-        { admin: { fullName: { contains: query, mode: "insensitive" } } },
-        { admin: { email: { contains: query, mode: "insensitive" } } },
-      ];
+      andFilters.push({
+        OR: [
+          { action: { contains: query, mode: "insensitive" } },
+          { targetId: { contains: query, mode: "insensitive" } },
+          { admin: { fullName: { contains: query, mode: "insensitive" } } },
+          { admin: { email: { contains: query, mode: "insensitive" } } },
+        ],
+      });
     }
+
+    const where: Prisma.AdminAuditLogWhereInput =
+      andFilters.length > 0 ? { AND: andFilters } : {};
 
     const [total, logs] = await Promise.all([
       prisma.adminAuditLog.count({ where }),

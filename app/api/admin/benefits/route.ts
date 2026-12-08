@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
         data: {
           adminId: auth.user.id,
           action: "CREATE_REWARD_BENEFIT",
-          targetType: "RewardBenefit",
+          targetType: "REWARD_BENEFIT",
           targetId: created.id,
           meta: { titleEn: created.titleEn, pointsRequired: created.pointsRequired },
         },

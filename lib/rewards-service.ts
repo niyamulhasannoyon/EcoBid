@@ -332,7 +332,7 @@ export async function processRewardRedemption(params: {
       data: {
         adminId: params.adminId,
         action: `REDEMPTION_${params.status}`,
-        targetType: "RewardRedemption",
+        targetType: "REWARD_REDEMPTION",
         targetId: existing.id,
         meta: {
           benefitTitle: existing.benefit.titleEn,
