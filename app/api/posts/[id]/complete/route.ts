@@ -10,6 +10,7 @@ import {
   toMarketplaceErrorResponse,
 } from "@/lib/marketplace-service";
 import { authenticateRequest } from "@/lib/server-auth";
+import { checkRateLimit, rateLimitErrorResponse } from "@/lib/rate-limit";
 import { completePostPickupSchema } from "@/lib/validations/marketplace";
 
 export async function POST(
@@ -27,6 +28,19 @@ export async function POST(
     );
   }
 
+  const { id } = await context.params;
+  const rl = await checkRateLimit({
+    key: `pickup:complete:${auth.user.id}:${id}`,
+    limit: 8,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(
+      rl,
+      "Too many pickup completion attempts. Please wait a few minutes and try again.",
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -36,8 +50,6 @@ export async function POST(
 
   const parsed = completePostPickupSchema.safeParse(body);
   if (!parsed.success) return validationErrorResponse(parsed.error);
-
-  const { id } = await context.params;
 
   try {
     const result = await completeDoorstepCollection({

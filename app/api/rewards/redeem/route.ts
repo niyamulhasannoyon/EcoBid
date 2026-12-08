@@ -10,6 +10,7 @@ import {
   RewardsServiceError,
 } from "@/lib/rewards-service";
 import { authenticateRequest } from "@/lib/server-auth";
+import { checkRateLimit, rateLimitErrorResponse } from "@/lib/rate-limit";
 import { redeemBenefitSchema } from "@/lib/validations/rewards";
 
 export async function POST(request: NextRequest) {
@@ -21,6 +22,18 @@ export async function POST(request: NextRequest) {
       "ACCOUNT_SUSPENDED",
       "Your account is currently suspended in read-only mode.",
       403,
+    );
+  }
+
+  const rl = await checkRateLimit({
+    key: `rewards:redeem:${auth.user.id}`,
+    limit: 5,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(
+      rl,
+      "Too many reward redemption attempts. Please wait a few minutes and try again.",
     );
   }
 

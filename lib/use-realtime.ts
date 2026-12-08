@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { onValue, ref, type Database } from "firebase/database";
 import { useAuth } from "@/components/auth/auth-provider";
-import { getSessionToken } from "@/lib/api-client";
 import { getFirebaseDatabase, isFirebaseRtdbEnabled } from "@/lib/firebase";
 import { resolveRuntimeActivity } from "@/lib/mobile-perf";
 import { registerAppStateChangeListener } from "@/lib/native";
@@ -386,13 +385,8 @@ async function openStream() {
 
   isOpeningStream = true;
   try {
-    const token = await getSessionToken();
-    if (subscriberCount <= 0 || activeSource || !isForegroundActive()) return;
-
     const base = getApiBaseUrl();
-    const url = token
-      ? `${base}/api/realtime/stream?token=${encodeURIComponent(token)}`
-      : `${base}/api/realtime/stream`;
+    const url = `${base}/api/realtime/stream`;
 
     const source = new EventSource(url, { withCredentials: true });
     activeSource = source;

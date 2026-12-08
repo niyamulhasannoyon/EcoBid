@@ -1,14 +1,13 @@
 "use client";
 
-import { Download, KeyRound, Scale, ShieldCheck, Smartphone } from "lucide-react";
-import Link from "next/link";
+import { KeyRound, Scale, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { TabVisibilityWatcher } from "@/components/marketing/gradient-blob";
 import { HeroOfferStack } from "@/components/marketing/hero-offer-stack";
-import { SmartMinimalHeader } from "@/components/mobile/minimal-header";
+import { HeaderApkPill, SmartMinimalHeader } from "@/components/mobile/minimal-header";
 import { Brand } from "@/components/site/brand";
-import { isNativePlatform, triggerHaptic } from "@/lib/native";
+import { isNativePlatform } from "@/lib/native";
 
 interface AuthSplitLayoutProps {
   children: ReactNode;
@@ -39,29 +38,13 @@ export function AuthSplitLayout({
           subtitle={mode === "login" ? t.common.signIn : t.common.createAccount}
           backHref={backHref}
           backLabel={t.notFound.goHome}
+          extraRight={showWebApkLink ? <HeaderApkPill /> : null}
         />
 
         <main className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center px-5 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:px-8 sm:py-8">
           <div className="rounded-3xl border border-ledger-border bg-ledger-surface p-5 shadow-soft max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:p-7">
             {children}
           </div>
-
-          {showWebApkLink ? (
-            <div className="mt-5 flex justify-center lg:hidden">
-              <Link
-                href="/download"
-                onClick={() => void triggerHaptic("light")}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-ledger-border bg-ledger-surface/90 px-4 text-xs font-medium text-ledger-secondary shadow-ledger transition hover:border-ledger-forest/35 hover:text-ledger-ink active:scale-[0.98]"
-              >
-                <Smartphone size={14} className="shrink-0 text-ledger-accentInk" aria-hidden="true" />
-                <span>{t.download.authPrompt}</span>
-                <span className="inline-flex items-center gap-1 font-bold text-ledger-accentInk">
-                  <Download size={12} aria-hidden="true" />
-                  {t.download.authCta}
-                </span>
-              </Link>
-            </div>
-          ) : null}
         </main>
       </div>
 

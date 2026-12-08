@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Moon, Sun } from "lucide-react";
+import { ArrowLeft, Download, Moon, Sun } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChatInboxButton } from "@/components/chat/ChatInboxSheet";
@@ -54,6 +54,22 @@ export function MinimalHeaderActions({
       {showNotifications ? <NotificationBell variant="ghost" /> : null}
       {extra}
     </div>
+  );
+}
+
+export function HeaderApkPill() {
+  const { t } = useLanguage();
+
+  return (
+    <Link
+      href="/download"
+      onClick={() => void triggerHaptic("light")}
+      aria-label={t.nav.downloadApk}
+      className="ml-0.5 inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ledger-glassBorder bg-ledger-forest/10 px-2.5 text-xs font-bold text-ledger-accentInk transition hover:bg-ledger-forest/15 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
+    >
+      <Download size={13} aria-hidden="true" className="shrink-0" />
+      <span>{t.download.headerApkPill}</span>
+    </Link>
   );
 }
 

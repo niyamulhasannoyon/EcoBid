@@ -1,10 +1,9 @@
 "use client";
 
-import { ArrowRight, Download, Home, Recycle } from "lucide-react";
+import { ArrowRight, Home, Recycle } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/components/i18n/language-provider";
-import { ApkDownloadCard } from "@/components/mobile/apk-download-card";
-import { SmartMinimalHeader } from "@/components/mobile/minimal-header";
+import { HeaderApkPill, SmartMinimalHeader } from "@/components/mobile/minimal-header";
 import type { ApkReleaseSummary } from "@/lib/app-release-shared";
 import { triggerHaptic } from "@/lib/native";
 import type { WasteCategory } from "@/types/marketplace";
@@ -17,7 +16,7 @@ interface RateRow {
 
 export function NativeWelcome({
   rates: _rates,
-  apkRelease = null,
+  apkRelease: _apkRelease = null,
   showApkDownload = false,
 }: {
   rates?: RateRow[];
@@ -25,6 +24,7 @@ export function NativeWelcome({
   showApkDownload?: boolean;
 }) {
   void _rates;
+  void _apkRelease;
   const { lang, t } = useLanguage();
 
   return (
@@ -51,19 +51,7 @@ export function NativeWelcome({
             {lang === "bn" ? "ঢাকা · লাইভ" : "Dhaka · Live"}
           </span>
         }
-        extraRight={
-          showApkDownload ? (
-            <Link
-              href="/download"
-              onClick={() => void triggerHaptic("light")}
-              aria-label={t.nav.downloadApk}
-              className="ml-0.5 inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-ledger-glassBorder bg-ledger-forest/10 px-2.5 text-xs font-bold text-ledger-accentInk transition hover:bg-ledger-forest/15 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ledger-ringFocus"
-            >
-              <Download size={13} aria-hidden="true" className="shrink-0" />
-              <span>{t.download.headerApkPill}</span>
-            </Link>
-          ) : null
-        }
+        extraRight={showApkDownload ? <HeaderApkPill /> : null}
       />
 
       {/* Centered Animated Hero Statement */}
@@ -115,15 +103,6 @@ export function NativeWelcome({
             style={{ animationDelay: "300ms" }}
             className="eco-line-expand mt-4 h-1 w-14 rounded-full bg-gradient-to-r from-emerald-700 via-emerald-500 to-emerald-400"
           />
-
-          {showApkDownload ? (
-            <div
-              style={{ animationDelay: "340ms" }}
-              className="eco-fade-up mt-6 flex w-full justify-center"
-            >
-              <ApkDownloadCard release={apkRelease} variant="hero" />
-            </div>
-          ) : null}
         </div>
       </main>
 

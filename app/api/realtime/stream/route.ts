@@ -9,8 +9,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  const queryToken = request.nextUrl.searchParams.get("token")?.trim() || null;
-  const token = getAuthTokenFromRequest(request) ?? queryToken;
+  const token = getAuthTokenFromRequest(request);
 
   if (!token) {
     return new Response("Unauthorized", { status: 401 });
